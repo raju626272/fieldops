@@ -30,6 +30,7 @@ for default_origin in (
     "https://fieldops-qry5.onrender.com",
     "https://fieldops-vpd-nb4u.onrender.com",
     "https://fieldops-4rja.onrender.com",
+    "https://fieldops-nexus-ugoo.onrender.com",
 ):
     if default_origin not in CSRF_TRUSTED_ORIGINS:
         CSRF_TRUSTED_ORIGINS.append(default_origin)
@@ -39,6 +40,7 @@ for default_host in (
     "fieldops-qry5.onrender.com",
     "fieldops-vpd-nb4u.onrender.com",
     "fieldops-4rja.onrender.com",
+    "fieldops-nexus-ugoo.onrender.com",
 ):
     if default_host not in ALLOWED_HOSTS:
         ALLOWED_HOSTS.append(default_host)

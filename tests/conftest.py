@@ -13,6 +13,15 @@ User = get_user_model()
 PASSWORD = "Correct-Horse-Battery-9"  # test-only value
 
 
+@pytest.fixture(autouse=True)
+def _reset_web_login_fallback_throttle():
+    from apps.accounts.views import _WEB_LOGIN_FALLBACK_CACHE
+
+    _WEB_LOGIN_FALLBACK_CACHE.clear()
+    yield
+    _WEB_LOGIN_FALLBACK_CACHE.clear()
+
+
 @pytest.fixture
 def platform_admin(db):
     return User.objects.filter(email="root@platform.test").first() or User.objects.create_user(

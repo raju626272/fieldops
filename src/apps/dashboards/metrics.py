@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, F, Q, Sum
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 
@@ -972,18 +972,20 @@ def get_inventory_dashboard(organization: Organization, sites: list[Site], start
     """Consolidates Inventory Section metrics (Parts consumption, low stock count, pending requests)."""
     def _compute() -> dict[str, Any]:
         site_ids = [s.pk for s in sites]
-        balances = StockBalance.objects.filter(
+        low_stock_filter = Q(min_level__isnull=False, on_hand__lte=F("min_level") + F("reserved")) | Q(
+            min_level__isnull=True,
+            part__min_stock__isnull=False,
+            on_hand__lte=F("part__min_stock") + F("reserved"),
+        )
+        stock_summary = StockBalance.objects.filter(
             organization=organization,
             warehouse__site_id__in=site_ids,
-        ).select_related("part", "warehouse")
-        total_lines = balances.count()
-        low_stock_count = 0
-        for b in balances:
-            try:
-                if b.is_low:
-                    low_stock_count += 1
-            except Exception:
-                continue
+        ).aggregate(
+            total_lines=Count("id"),
+            low_stock_count=Count("id", filter=low_stock_filter),
+        )
+        total_lines = stock_summary["total_lines"] or 0
+        low_stock_count = stock_summary["low_stock_count"] or 0
 
         pending_requests_count = WorkOrderPart.objects.filter(
             organization=organization,

@@ -1,20 +1,114 @@
 import time
+from datetime import timedelta
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
+from django.core.cache import caches
+from django.core.cache.backends.locmem import LocMemCache
 from django.middleware.csrf import rotate_token
 from django.shortcuts import redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils.decorators import method_decorator
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 
 from apps.audit import services as audit
+from apps.core.net import client_ip
 
 from . import services
 from .forms import EmailAuthenticationForm, ProfileForm
+
+_WEB_LOGIN_FALLBACK_CACHE = LocMemCache("fieldops-web-login-throttle", {})
+_UNSAFE_NEXT_CHARS = frozenset({'"', "'", "<", ">", "\\", "\r", "\n"})
+
+
+def _is_safe_next_url(request, target: str) -> bool:
+    """Allow only internal relative paths with no HTML/script breakout characters."""
+    if not target or not isinstance(target, str):
+        return False
+    if not target.startswith("/") or target.startswith("//"):
+        return False
+    if any(ch in _UNSAFE_NEXT_CHARS for ch in target):
+        return False
+    return url_has_allowed_host_and_scheme(
+        target,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    )
+
+
+def _web_login_ip_cache():
+    if "login_throttle" in settings.CACHES:
+        try:
+            return caches["login_throttle"]
+        except Exception:
+            pass
+    return _WEB_LOGIN_FALLBACK_CACHE
+
+
+def _web_login_ip_key(request) -> str | None:
+    ip = client_ip(request) or request.META.get("REMOTE_ADDR")
+    return f"web_login_ip:{ip}" if ip else None
+
+
+def _web_login_ip_limits() -> tuple[int, int]:
+    limit = int(getattr(settings, "WEB_LOGIN_IP_FAILURE_LIMIT", 20))
+    window = int(getattr(settings, "WEB_LOGIN_IP_WINDOW_SECONDS", 300))
+    return max(1, limit), max(1, window)
+
+
+def _web_login_throttle_enabled() -> bool:
+    return bool(getattr(settings, "RATE_LIMITING_ENABLED", True) and getattr(settings, "AXES_ENABLED", True))
+
+
+def _render_web_login_lockout(request):
+    limit, window = _web_login_ip_limits()
+    template_name = getattr(settings, "AXES_LOCKOUT_TEMPLATE", "accounts/locked.html")
+    return render(
+        request,
+        template_name,
+        {"failure_limit": limit, "cooloff_timedelta": timedelta(seconds=window)},
+        status=429,
+    )
+
+
+def _is_web_login_ip_blocked(request) -> bool:
+    if not _web_login_throttle_enabled():
+        return False
+    key = _web_login_ip_key(request)
+    if not key:
+        return False
+    limit, _ = _web_login_ip_limits()
+    try:
+        count = _web_login_ip_cache().get(key) or 0
+        return int(count) >= limit
+    except Exception:
+        return False
+
+
+def _record_web_login_ip_failure(request) -> bool:
+    if not _web_login_throttle_enabled():
+        return False
+    key = _web_login_ip_key(request)
+    if not key:
+        return False
+    limit, window = _web_login_ip_limits()
+    backend = _web_login_ip_cache()
+    try:
+        if backend.add(key, 1, timeout=window):
+            count = 1
+        else:
+            try:
+                count = backend.incr(key)
+            except ValueError:
+                backend.set(key, 1, timeout=window)
+                count = 1
+        return int(count) >= limit
+    except Exception:
+        return False
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
@@ -25,6 +119,8 @@ class LoginView(auth_views.LoginView):
     redirect_authenticated_user = True
 
     def dispatch(self, request, *args, **kwargs):
+        if request.method == "POST" and _is_web_login_ip_blocked(request):
+            return _render_web_login_lockout(request)
         if request.method == "GET" and (request.GET.get("logout") or request.GET.get("logged_out")):
             if request.user.is_authenticated:
                 from django.contrib.auth import logout as auth_logout
@@ -34,6 +130,18 @@ class LoginView(auth_views.LoginView):
                 from django.contrib import messages
                 messages.info(request, "Your session has expired due to 5 minutes of inactivity. Please sign in again.")
         return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        raw_next = ctx.get("next") or self.request.GET.get(self.redirect_field_name, "")
+        ctx["next"] = raw_next if _is_safe_next_url(self.request, raw_next) else ""
+        return ctx
+
+    def form_invalid(self, form):
+        response = super().form_invalid(form)
+        if _record_web_login_ip_failure(self.request):
+            return _render_web_login_lockout(self.request)
+        return response
 
     def form_valid(self, form):
         user = form.get_user()

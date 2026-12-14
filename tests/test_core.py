@@ -107,7 +107,12 @@ def test_openapi_docs_are_public_but_data_endpoints_are_not(client, api):
     r = client.get("/api/v1/schema/")  # anonymous: endpoint names only
     assert r.status_code == 200 and b"/api/v1/members/" in r.content
     docs = client.get("/api/v1/docs/")
-    assert docs.status_code == 200 and "cdn.jsdelivr.net" in docs["Content-Security-Policy"]  # docs page only
+    csp = docs["Content-Security-Policy"]
+    assert docs.status_code == 200
+    assert "cdn.jsdelivr.net" not in csp
+    assert "script-src 'self' 'nonce-" in csp
+    assert "'unsafe-inline'" not in csp.split("style-src")[0]
+    assert b"cdn.jsdelivr.net" not in docs.content
     for url in ("/api/v1/members/", "/api/v1/sites/", "/api/v1/roles/", "/api/v1/audit-logs/"):
         assert api.get(url).status_code in (401, 403), url  # data stays behind the token
 

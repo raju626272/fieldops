@@ -1397,7 +1397,7 @@ def test_draft_save_and_status_scoped_edit_rules(org_a, site_a1, owner_a, make_a
     assert planned.status == WorkOrder.Status.PLANNED
     assert planned.events.filter(action="updated").exists()
     planned = services.assign_work_order(planned, membership=planner, actor=owner_a, assignee_id=technician.pk)
-    assert [item["operation"] for item in services.allowed_actions(planned, planner)] == ["dispatch"]
+    assert [item["operation"] for item in services.allowed_actions(planned, planner)] == ["dispatch", "reassign"]
     assert ui.get(reverse("workorders:edit", args=[planned.pk])).status_code == 403
 
 
@@ -1439,7 +1439,7 @@ def test_role_specific_actions_and_closed_work_order_is_view_only(org_a, site_a1
         planned_start=start, planned_end=start + timedelta(hours=2))
     assert [action["operation"] for action in services.allowed_actions(planned, planner)] == ["edit", "assign"]
     planned = services.assign_work_order(planned, membership=planner, actor=owner_a, assignee_id=technician.pk)
-    assert [action["operation"] for action in services.allowed_actions(planned, planner)] == ["dispatch"]
+    assert [action["operation"] for action in services.allowed_actions(planned, planner)] == ["dispatch", "reassign"]
     planned = services.dispatch_work_order(planned, membership=planner, actor=owner_a)
     planned = services.start_work_order(planned, membership=technician, actor=technician.user)
     actions = [action["operation"] for action in services.allowed_actions(planned, technician)]

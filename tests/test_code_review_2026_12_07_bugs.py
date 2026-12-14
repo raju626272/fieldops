@@ -217,14 +217,18 @@ def test_media_route_enforces_per_attachment_scope_and_rbac(
     assert client.get(f"/media/{att_role.file.name}").status_code == 403
     client.logout()
 
-    # Authorized org owner and platform admin succeed with 200 on both routes.
+    # Authorized org owner succeeds with 200 on both routes; platform_admin without org membership is denied.
     r_owner = client.get(media_s2, HTTP_AUTHORIZATION=f"Bearer {owner_token}")
     assert r_owner.status_code == 200
+    assert b"".join(r_owner.streaming_content) == PNG
+
+    r_owner_dl = client.get(dl_s2, HTTP_AUTHORIZATION=f"Bearer {owner_token}")
+    assert r_owner_dl.status_code == 200
+    assert b"".join(r_owner_dl.streaming_content) == PNG
 
     client.force_login(platform_admin)
-    r_admin = client.get(media_s2)
-    assert r_admin.status_code == 200
-    assert b"".join(r_admin.streaming_content) == PNG
+    assert client.get(media_s2).status_code == 403
+    assert client.get(dl_s2).status_code == 403
 
 
 def test_jwt_revocation_timeout_tracks_configured_access_lifetime():

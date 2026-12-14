@@ -5,7 +5,8 @@ from __future__ import annotations
 
 import uuid
 
-from django.db.models import Count, IntegerField, Q, Value
+from django.db.models import Count, IntegerField, OuterRef, Q, Subquery, Value
+from django.db.models.functions import Coalesce
 
 from apps.core.exceptions import NotFound, PermissionDenied
 from apps.rbac import services as rbac
@@ -36,11 +37,28 @@ def sites_for(membership, org, code: str = "site.view"):
 
 
 def with_site_counts(qs):
-    qs = qs.annotate(zone_count=Count("zones", distinct=True))
+    """Annotate zones and active assets via independent subqueries to avoid JOIN cartesian products."""
+    zone_sq = (
+        Zone.objects.filter(organization_id=OuterRef("organization_id"), site=OuterRef("pk"))
+        .order_by()
+        .values("site")
+        .annotate(c=Count("pk"))
+        .values("c")
+    )
+    qs = qs.annotate(zone_count=Coalesce(Subquery(zone_sq, output_field=IntegerField()), 0))
     if assets_installed():
+        from apps.assets.models import Asset
         from apps.assets.workflow import TERMINAL_STATES
 
-        return qs.annotate(asset_count=Count("assets", filter=~Q(assets__status__in=TERMINAL_STATES), distinct=True))
+        asset_sq = (
+            Asset.objects.filter(organization_id=OuterRef("organization_id"), site=OuterRef("pk"))
+            .exclude(status__in=TERMINAL_STATES)
+            .order_by()
+            .values("site")
+            .annotate(c=Count("pk"))
+            .values("c")
+        )
+        return qs.annotate(asset_count=Coalesce(Subquery(asset_sq, output_field=IntegerField()), 0))
     return qs.annotate(asset_count=Value(0, output_field=IntegerField()))
 
 
