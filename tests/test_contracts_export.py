@@ -395,3 +395,48 @@ def test_ui_templates_render_download_actions(client, org_a, owner_a, agreements
     html_detail = r_detail.content.decode("utf-8")
     assert f"/app/contracts/agreements/{ag1.pk}/download/" in html_detail
     assert "Download PDF" in html_detail
+
+
+def test_export_batches_checks_exclusions_and_composite_indexes(
+    client, org_a, owner_a, site_a, asset_a1, agreements_fixture
+):
+    """Verify batched check/exclusion export columns and -created_at composite indexes on Site & CoverageAgreement."""
+    from apps.contracts.models import CoverageAgreement, CoverageCheck
+    from apps.sites.models import Site
+    from apps.workorders.models import WorkOrder
+
+    assert "agreement_org_created_idx" in {idx.name for idx in CoverageAgreement._meta.indexes if idx.name}
+    assert "site_org_created_idx" in {idx.name for idx in Site._meta.indexes if idx.name}
+
+    ag1 = agreements_fixture[0]
+    contract_services.update_agreement(ag1, actor=owner_a, excluded_work_types=["INSTALLATION"])
+    wo = WorkOrder.objects.create(
+        organization=org_a,
+        site=site_a,
+        asset=asset_a1,
+        order_number="WO-CNT-EXP-1",
+        title="Coverage export check",
+    )
+    CoverageCheck.objects.create(
+        organization=org_a,
+        work_order=wo,
+        asset=asset_a1,
+        agreement=ag1,
+        work_type="CORRECTIVE",
+        reference_date=datetime.date(2026, 5, 1),
+        eligible=True,
+        reason="",
+        checked_by=owner_a,
+    )
+
+    _login_ui(client, owner_a, org_a)
+    resp = client.get("/app/contracts/agreements/export/?format=csv")
+    assert resp.status_code == 200
+    parsed = list(csv.reader(io.StringIO(resp.content.decode("utf-8-sig"))))
+    header, rows = parsed[0], parsed[1:]
+    row_by_ref = {r[0]: r for r in rows}
+    war_row = row_by_ref["WAR-2026-001"]
+    assert "INSTALLATION" in war_row[header.index("Excluded Work Types")]
+    assert "WO-CNT-EXP-1" in war_row[header.index("Recent Check Details")]
+    assert war_row[header.index("Total Coverage Checks")] == "1"
+    assert war_row[header.index("Eligible Checks Count")] == "1"
