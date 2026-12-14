@@ -81,3 +81,85 @@ def test_runtime_helpers_contain_no_mock_introspection(org_a, owner_a, make_memb
     assert rbac.is_owner(tech_membership) is False
     assert ui_utils.is_client_membership(owner_membership) is False
     assert ui_utils.is_client_membership(client_membership) is True
+
+
+@pytest.mark.django_db
+def test_api_docs_and_redoc_are_self_hosted_with_strict_nonce_csp(client):
+    for route, marker in (("/api/v1/docs/", b"swagger-ui"), ("/api/v1/redoc/", b"redoc")):
+        resp = client.get(route)
+        assert resp.status_code == 200
+        csp = resp["Content-Security-Policy"]
+        body = resp.content.decode("utf-8")
+        assert "cdn.jsdelivr.net" not in csp
+        assert "script-src 'self' 'nonce-" in csp
+        assert "'unsafe-inline'" not in csp.split("style-src")[0]
+        assert "cdn.jsdelivr.net" not in body
+        assert "fonts.googleapis.com" not in body
+        assert marker in resp.content.lower()
+
+
+@pytest.mark.django_db
+def test_robots_txt_plain_text_and_api_cors_and_session_httponly(client, settings):
+    robots = client.get("/robots.txt")
+    assert robots.status_code == 200
+    assert robots["Content-Type"].startswith("text/plain")
+    assert "User-agent: *" in robots.content.decode("utf-8")
+    assert "<form" not in robots.content.decode("utf-8").lower()
+    assert not robots.cookies
+
+    api_resp = client.get("/api/v1/schema/", HTTP_ORIGIN="https://evil.example")
+    assert api_resp.status_code == 200
+    assert "Access-Control-Allow-Origin" not in api_resp
+    assert settings.SESSION_COOKIE_HTTPONLY is True
+
+
+@pytest.mark.django_db
+def test_login_next_param_sanitizes_xss_and_external_urls(client, owner_a):
+    from tests.conftest import PASSWORD
+
+    owner_a.set_password(PASSWORD)
+    owner_a.save()
+
+    for payload in ('"><script>alert(1)</script>', "https://evil.com/phish", "//evil.com/phish"):
+        resp = client.get("/accounts/login/", {"next": payload})
+        body = resp.content.decode("utf-8")
+        assert resp.status_code == 200
+        assert "<script>alert(1)</script>" not in body
+        assert "evil.com" not in body
+        assert '<input type="hidden" name="next" value="/app/">' in body
+
+    safe_resp = client.get("/accounts/login/", {"next": "/app/work-orders/?tab=parts"})
+    assert '<input type="hidden" name="next" value="/app/work-orders/?tab=parts">' in safe_resp.content.decode("utf-8")
+
+
+@pytest.mark.django_db
+def test_web_login_per_ip_throttle_blocks_repeated_invalid_syntax_attempts(client, settings):
+    from apps.accounts.views import _WEB_LOGIN_FALLBACK_CACHE
+
+    _WEB_LOGIN_FALLBACK_CACHE.clear()
+    settings.WEB_LOGIN_IP_FAILURE_LIMIT = 5
+    try:
+        for i in range(4):
+            r = client.post(
+                "/accounts/login/",
+                {"username": f"not-an-email-{i}", "password": "wrong"},
+                REMOTE_ADDR="198.51.100.42",
+            )
+            assert r.status_code == 200
+
+        blocked = client.post(
+            "/accounts/login/",
+            {"username": "not-an-email-5", "password": "wrong"},
+            REMOTE_ADDR="198.51.100.42",
+        )
+        assert blocked.status_code == 429
+
+        # Different client IP remains unaffected
+        other = client.post(
+            "/accounts/login/",
+            {"username": "not-an-email-0", "password": "wrong"},
+            REMOTE_ADDR="198.51.100.99",
+        )
+        assert other.status_code == 200
+    finally:
+        _WEB_LOGIN_FALLBACK_CACHE.clear()

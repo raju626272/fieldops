@@ -32,12 +32,17 @@ def test_role_attribute_statements():
 def test_postgres_truncate_privilege_removal_verified():
     """Execute role creation, apply hardening statements, and query pg_catalog to verify TRUNCATE is revoked."""
     with connection.cursor() as cursor:
-        # Check current db engine
+        # Check current db engine and role DDL capability
         if connection.vendor != "postgresql":
             pytest.skip("Test requires PostgreSQL engine")
 
         cursor.execute("SELECT current_user;")
         cursor.fetchone()[0]
+
+        cursor.execute("SELECT rolsuper OR rolcreaterole FROM pg_roles WHERE rolname = current_user;")
+        role_caps = cursor.fetchone()
+        if not role_caps or not role_caps[0]:
+            pytest.skip("PostgreSQL CREATE ROLE verification requires SUPERUSER or CREATEROLE privilege")
 
         # Create temporary role for testing
         cursor.execute("""

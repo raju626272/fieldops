@@ -176,8 +176,17 @@ def _api_v1_not_found(request, *args, **kwargs):
 api_v1.append(re_path(r"^.*$", _api_v1_not_found))
 
 
+from django.http import HttpResponse  # noqa: E402
 from django.shortcuts import redirect  # noqa: E402
 from django.views import View  # noqa: E402
+
+
+def robots_txt(_request):
+    """Plain-text crawler policy avoiding unnecessary HTML 404 / CSRF cookies on /robots.txt."""
+    return HttpResponse(
+        "User-agent: *\nDisallow: /app/\nDisallow: /api/\nDisallow: /admin/\nDisallow: /platform/\n",
+        content_type="text/plain; charset=utf-8",
+    )
 
 
 class AdminLandingRedirectView(View):
@@ -190,6 +199,7 @@ class AdminLandingRedirectView(View):
         return redirect("ui:home")
 
 urlpatterns = [
+    path("robots.txt", robots_txt, name="robots_txt"),
     re_path(r"^auth/", include("apps.accounts.api_urls")),
     path("admin/", AdminLandingRedirectView.as_view(), name="admin_landing"),
     path("admin", RedirectView.as_view(url="/admin/", permanent=False)),

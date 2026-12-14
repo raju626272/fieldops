@@ -180,8 +180,20 @@ def test_client_registration_flow(client):
     assert "Onboarding Request Received" in html
     assert "Test Client Corp" in html
 
-    # Verify audit record
-    assert AuditLog.objects.filter(action="portal.client_onboarding_requested", actor_email="requester@testclient.test").exists()
+    # Verify persisted onboarding request and PII-minimized audit record
+    from apps.ui.models import ClientOnboardingRequest
+
+    onboarding_req = ClientOnboardingRequest.objects.get(
+        email="requester@testclient.test",
+        company_name="Test Client Corp",
+    )
+    audit_log = AuditLog.objects.get(
+        action="portal.client_onboarding_requested",
+        target_id=str(onboarding_req.pk),
+    )
+    assert audit_log.target_repr == "Client Request: Test Client Corp"
+    assert audit_log.metadata["email_domain"] == "testclient.test"
+    assert audit_log.actor_email == ""
 
 
 def test_home_dashboard_renders_enhanced_kpi_cards(client, owner_a):

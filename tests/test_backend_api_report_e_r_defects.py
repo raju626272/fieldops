@@ -66,8 +66,8 @@ def test_def005_work_order_transition_wrong_action_type_returns_400(p3, owner_a,
         p3["org"],
         site_id=p3["site"].pk,
         asset=p3["asset"],
-        actor=owner_a,
-        membership=p3["ops"],
+        actor=p3["planner"].user,
+        membership=p3["planner"],
         title="Transition type error test",
         work_type=WorkOrder.WorkType.PREVENTIVE,
         priority=WorkOrder.Priority.HIGH,
@@ -174,8 +174,8 @@ def test_def012_work_order_free_text_fields_accept_digits_and_punctuation(p3, as
         p3["org"],
         site_id=p3["site"].pk,
         asset=p3["asset"],
-        actor=p3["ops"].user,
-        membership=p3["ops"],
+        actor=p3["planner"].user,
+        membership=p3["planner"],
         title="Pump maintenance",
         work_type=WorkOrder.WorkType.PREVENTIVE,
         priority=WorkOrder.Priority.HIGH,
@@ -228,10 +228,20 @@ def test_def012_work_order_free_text_fields_accept_digits_and_punctuation(p3, as
     )
     assert r_pure_digits.status_code == 400
 
-    # Cancel reason accepts digits too
-    owner_client = as_user(p3["ops"].user, p3["org"])
-    r_cancel = owner_client.post(
-        f"/api/v1/work-orders/{wo.pk}/cancel/",
+    # Cancel reason accepts digits too (target a planned/cancellable work order with a planner holding work_order.cancel)
+    wo_cancel = wo_services.create_work_order(
+        p3["org"],
+        site_id=p3["site"].pk,
+        asset=p3["asset"],
+        actor=p3["planner"].user,
+        membership=p3["planner"],
+        title="Pump duplicate check",
+        work_type=WorkOrder.WorkType.PREVENTIVE,
+        priority=WorkOrder.Priority.HIGH,
+    )
+    planner_client = as_user(p3["planner"].user, p3["org"])
+    r_cancel = planner_client.post(
+        f"/api/v1/work-orders/{wo_cancel.pk}/cancel/",
         {"reason": "Duplicate of WO-1234"},
         format="json",
     )

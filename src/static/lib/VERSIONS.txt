@@ -1,1 +1,1 @@
-bootstrap 5.3.3 (MIT), htmx 2.0.4 (BSD-2), @zxing/library 0.21.3 (Apache-2.0), animejs 3.2.2 (MIT). Re-create with scripts/fetch_static_libs.py
+bootstrap 5.3.3 (MIT), htmx 2.0.4 (BSD-2), @zxing/library 0.21.3 (Apache-2.0), animejs 3.2.2 (MIT), swagger-ui-dist 5.18.2 (Apache-2.0), redoc 2.2.0 (MIT). Re-create with scripts/fetch_static_libs.py

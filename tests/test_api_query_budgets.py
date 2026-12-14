@@ -6,9 +6,12 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
 from apps.assets.models import Asset, AssetCategory, AssetComponent
+from apps.dashboards import metrics as dashboard_metrics
 from apps.incidents import services as incident_services
 from apps.inventory import services as inv_services
-from apps.inventory.models import Part, Warehouse
+from apps.inventory.models import Part, StockBalance, Warehouse
+from apps.sites import selectors as site_selectors
+from apps.sites.models import Zone
 from apps.tenancy.models import Membership
 from apps.workorders.models import WorkOrder
 
@@ -62,12 +65,14 @@ def test_hot_api_list_endpoints_scale_in_constant_queries(as_user, org_a, site_a
     api = as_user(owner_a, org_a)
 
     endpoints_and_budgets = [
+        ("/api/v1/sites/?page_size=25", 12),
         ("/api/v1/assets/?page_size=25", 15),
         ("/api/v1/work-orders/?page_size=25", 18),
         ("/api/v1/service-requests/?page_size=25", 15),
         ("/api/v1/stock-balances/?page_size=25", 12),
         ("/api/v1/dashboards/operations/", 25),
         ("/api/v1/dashboards/assets/", 16),
+        ("/api/v1/dashboards/inventory/", 12),
     ]
 
     for url, max_queries in endpoints_and_budgets:
@@ -91,3 +96,59 @@ def test_postgres_explain_uses_composite_index_when_seqscan_disabled(org_a, site
         plan_json = cur.fetchone()[0]
     assert plan_json and isinstance(plan_json, list)
     assert "Plan" in plan_json[0]
+
+
+def test_site_counts_and_inventory_low_stock_sql_parity(org_a, site_a1, owner_a):
+    """Verify subquery site counts avoid cross-product distortion and SQL low-stock matches StockBalance.is_low."""
+    for idx in range(3):
+        Zone.objects.create(organization=org_a, site=site_a1, code=f"ZN-{idx}", name=f"Zone {idx}")
+    cat = AssetCategory.objects.create(organization=org_a, name="Subquery Cat")
+    for idx in range(4):
+        Asset.objects.create(
+            organization=org_a,
+            site=site_a1,
+            category=cat,
+            asset_tag=f"SQ-ASSET-{idx}",
+            name=f"Subquery Asset {idx}",
+            status=Asset.Status.RETIRED if idx == 3 else Asset.Status.ACTIVE,
+        )
+
+    owner_m = Membership.objects.get(organization=org_a, user=owner_a)
+    site_row = site_selectors.with_site_counts(site_selectors.sites_for(owner_m, org_a)).get(pk=site_a1.pk)
+    assert site_row.zone_count == 3
+    assert site_row.asset_count == 3
+
+    wh = Warehouse.objects.create(organization=org_a, site=site_a1, code="WH-LOW", name="Low Stock WH")
+    p_part_low = Part.objects.create(
+        organization=org_a, part_number="LOW-PART", name="Low Part Default", min_stock=Decimal("5.000")
+    )
+    p_override = Part.objects.create(
+        organization=org_a, part_number="OVR-PART", name="Override Part", min_stock=Decimal("2.000")
+    )
+    p_no_min = Part.objects.create(
+        organization=org_a, part_number="NONE-PART", name="No Min Part", min_stock=None
+    )
+
+    StockBalance.objects.create(
+        organization=org_a, warehouse=wh, part=p_part_low, on_hand=Decimal("6.000"), reserved=Decimal("2.000")
+    )  # available=4 <= 5 (low)
+    StockBalance.objects.create(
+        organization=org_a,
+        warehouse=wh,
+        part=p_override,
+        on_hand=Decimal("8.000"),
+        reserved=Decimal("0.000"),
+        min_level=Decimal("10.000"),
+    )  # available=8 <= balance min_level 10 (low)
+    StockBalance.objects.create(
+        organization=org_a, warehouse=wh, part=p_no_min, on_hand=Decimal("1.000"), reserved=Decimal("0.000")
+    )  # no min -> not low
+
+    from django.utils import timezone
+
+    end_dt = timezone.now()
+    start_dt = end_dt - timezone.timedelta(days=7)
+    data = dashboard_metrics.get_inventory_dashboard(org_a, [site_a1], start_dt, end_dt)
+    expected_low = sum(1 for b in StockBalance.objects.filter(organization=org_a, warehouse=wh) if b.is_low)
+    assert data["kpis"]["total_stock_lines"] == 3
+    assert data["kpis"]["low_stock_alerts"] == expected_low == 2
