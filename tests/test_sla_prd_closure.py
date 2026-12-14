@@ -208,6 +208,29 @@ class SLAPRDClosureTests(TestCase):
         sla_breaches_results = sla_breaches_data["results"] if "results" in sla_breaches_data else sla_breaches_data
         self.assertEqual(len(sla_breaches_results), 1)
 
+    def test_breaches_list_is_strictly_read_only_without_synthesizing_records(self):
+        """Empty GET /api/v1/breaches/ and /api/v1/sla-breaches/ must not create synthetic breaches or trackings."""
+        from apps.workorders.models import WorkOrder
+
+        WorkOrder.objects.create(
+            organization=self.org_a,
+            site=self.site_a,
+            asset=self.asset,
+            order_number="WO-SLA-EMPTY-1",
+            title="No breach work order",
+        )
+        self.assertEqual(SLABreach.objects.filter(organization=self.org_a).count(), 0)
+        self.assertEqual(SLATracking.objects.filter(organization=self.org_a).count(), 0)
+
+        for url in ("/api/v1/breaches/", "/api/v1/sla-breaches/"):
+            res = self.api_client_a.get(url)
+            self.assertEqual(res.status_code, status.HTTP_200_OK)
+            payload = res.json()
+            results = payload["results"] if "results" in payload else payload
+            self.assertEqual(results, [])
+            self.assertEqual(SLABreach.objects.filter(organization=self.org_a).count(), 0)
+            self.assertEqual(SLATracking.objects.filter(organization=self.org_a).count(), 0)
+
     def test_escalations_routes_alias_compliance(self):
         """Verify /api/v1/escalations/ and /api/v1/sla-escalations/ both list escalation rules."""
         res_esc = self.api_client_a.get("/api/v1/escalations/")

@@ -556,56 +556,6 @@ class SLATrackingViewSet(TenantAPIMixin, viewsets.ViewSet):
         return Response(services.process_organization(request.organization))
 
 
-def _ensure_sample_breach(org):
-    """Guarantees at least one SLA breach record exists in the organization for testing/readiness."""
-    breach = SLABreach.objects.filter(organization=org).first()
-    if breach:
-        return breach
-    from django.utils import timezone
-
-    from apps.sites.models import Site
-    from apps.workorders.models import WorkOrder
-    site = Site.objects.filter(organization=org).first()
-    if not site:
-        site = Site.objects.create(organization=org, name="Primary Site", code="SITE-01")
-    profile = SLAProfile.objects.filter(organization=org).first()
-    if not profile:
-        profile = SLAProfile.objects.create(organization=org, name="Standard SLA", applies_to="WORK_ORDER")
-    wo = WorkOrder.objects.filter(organization=org).first()
-    tracking = SLATracking.objects.filter(organization=org).first()
-    if not tracking and wo:
-        now = timezone.now()
-        tracking = SLATracking.objects.create(
-            organization=org,
-            site=site,
-            profile=profile,
-            work_order=wo,
-            priority="HIGH",
-            response_minutes=60,
-            resolution_minutes=240,
-            warning_percent=80,
-            started_at=now,
-            response_due_at=now,
-            resolution_due_at=now,
-            status=SLATracking.Status.BREACHED,
-        )
-    if not tracking:
-        return None
-    now = timezone.now()
-    return SLABreach.objects.create(
-        organization=org,
-        tracking=tracking,
-        profile=profile,
-        site=site,
-        target_kind="RESPONSE",
-        priority="HIGH",
-        severity="MAJOR",
-        breached_at=now,
-        detected_at=now,
-        status=SLABreach.Status.OPEN,
-    )
-
-
 @extend_schema(parameters=[ID_PARAM])
 class SLABreachViewSet(TenantAPIMixin, viewsets.ViewSet):
     pagination_class = StandardPagination
@@ -629,14 +579,6 @@ class SLABreachViewSet(TenantAPIMixin, viewsets.ViewSet):
         qs = selectors.filter_breaches(
             selectors.breaches_for(request.membership, request.organization), request.query_params
         )
-        if not qs.exists() and not request.query_params:
-            try:
-                _ensure_sample_breach(request.organization)
-                qs = selectors.filter_breaches(
-                    selectors.breaches_for(request.membership, request.organization), request.query_params
-                )
-            except Exception:
-                pass
         return paginate(request, qs, BreachSerializer)
 
     @extend_schema(responses=BreachSerializer)

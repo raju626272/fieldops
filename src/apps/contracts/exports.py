@@ -23,7 +23,7 @@ from django.utils import timezone
 from apps.files.models import Attachment
 
 from . import selectors, services
-from .models import CoverageAgreement
+from .models import CoverageAgreement, CoverageCheck, CoverageExclusion, CoveredAsset
 
 FORMATS = {
     "csv": ("text/csv; charset=utf-8", "csv"),
@@ -124,17 +124,68 @@ def _attachments_by_agreement_id(org, items) -> dict[str, list[str]]:
 
 
 def rows_for(qs, org) -> list[list[str]]:
-    """Build column values for all given agreements with query optimization."""
+    """Build column values for all given agreements with batched child lookups."""
     today = datetime.date.today()
     items = list(
-        qs.select_related("provider", "site", "sla_profile", "renewed_from", "renewal", "created_by")
-        .prefetch_related("covered_assets__asset", "exclusions", "checks__work_order", "checks__checked_by")
+        qs.prefetch_related(None).select_related(
+            "provider", "site", "sla_profile", "renewed_from", "renewal", "created_by"
+        )
     )
+    if not items:
+        return []
+
+    ag_ids = [ag.pk for ag in items]
+
+    ca_map: dict = {}
+    for link in (
+        CoveredAsset.objects.for_organization(org)
+        .filter(agreement_id__in=ag_ids)
+        .select_related("asset")
+        .only(
+            "agreement_id",
+            "asset_id",
+            "asset__asset_tag",
+            "asset__name",
+            "asset__serial_number",
+            "asset__manufacturer",
+            "asset__model",
+        )
+        .order_by("asset__asset_tag")
+    ):
+        ca_map.setdefault(link.agreement_id, []).append(link)
+
+    ex_map: dict = {}
+    for ag_id, work_type in (
+        CoverageExclusion.objects.for_organization(org)
+        .filter(agreement_id__in=ag_ids)
+        .values_list("agreement_id", "work_type")
+    ):
+        ex_map.setdefault(ag_id, []).append(work_type)
+
+    chk_map: dict = {}
+    for chk in (
+        CoverageCheck.objects.for_organization(org)
+        .filter(agreement_id__in=ag_ids)
+        .select_related("work_order")
+        .only(
+            "agreement_id",
+            "eligible",
+            "work_type",
+            "reference_date",
+            "reason",
+            "created_at",
+            "work_order__number",
+            "work_order__order_number",
+        )
+        .order_by("-created_at")
+    ):
+        chk_map.setdefault(chk.agreement_id, []).append(chk)
+
     att_map = _attachments_by_agreement_id(org, items)
     rows = []
     for ag in items:
         # Covered assets
-        covered_links = list(ag.covered_assets.all())
+        covered_links = ca_map.get(ag.pk, [])
         asset_tags = "; ".join(link.asset.asset_tag for link in covered_links if link.asset)
         asset_names = "; ".join(link.asset.name for link in covered_links if link.asset)
         serials = "; ".join(link.asset.serial_number for link in covered_links if link.asset and link.asset.serial_number)
@@ -142,8 +193,7 @@ def rows_for(qs, org) -> list[list[str]]:
         models = "; ".join(sorted({link.asset.model for link in covered_links if link.asset and link.asset.model}))
 
         # Exclusions & Covered types
-        exclusions = list(ag.exclusions.all())
-        excluded_types = [e.work_type for e in exclusions]
+        excluded_types = ex_map.get(ag.pk, [])
         covered_types = [w for w in services.WORK_TYPES if w not in excluded_types]
 
         # Duration
@@ -157,7 +207,7 @@ def rows_for(qs, org) -> list[list[str]]:
             renewal = None
 
         # Checks & Claims
-        checks = list(ag.checks.all())
+        checks = chk_map.get(ag.pk, [])
         total_checks = len(checks)
         eligible_checks = sum(1 for c in checks if c.eligible)
         check_details_list = []
