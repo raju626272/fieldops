@@ -46,10 +46,10 @@
       <input type="search" name="q" value="{{ q }}" class="form-control border-start-0" placeholder="Search by name, email, or title...">
     </div>
     
-    <select name="role" class="form-select form-select-sm" style="max-width: 220px;" data-auto-submit="change">
+    <select name="role" class="form-select form-select-sm" style="min-width: 190px; max-width: 240px;" data-auto-submit="change" aria-label="Filter by role">
       <option value="">All Roles</option>
-      {% for r in roles %}
-        <option value="{{ r.pk }}" {% if role_filter == r.pk|stringformat:"s" %}selected{% endif %}>{{ r.name }}</option>
+      {% for r in filter_roles %}
+        <option value="{{ r.pk }}" {% if role_filter == r.pk %}selected{% endif %}>{{ r.label }}</option>
       {% endfor %}
     </select>
 

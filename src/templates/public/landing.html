@@ -2,14 +2,11 @@
 
 {% block title %}FieldOps Nexus &middot; Enterprise Asset Management &amp; Field Service ERP{% endblock %}
 
-{% block meta_description %}FieldOps Nexus connects enterprise asset tracking, preventive maintenance scheduling, work
-orders, inventory, and field dispatch in one platform.{% endblock %}
+{% block meta_description %}FieldOps Nexus connects enterprise asset tracking, preventive maintenance scheduling, work orders, inventory, and field dispatch in one platform.{% endblock %}
 {% block canonical_url %}{% if request %}{{ request.scheme }}://{{ request.get_host }}{% endif %}/{% endblock %}
 {% block og_title %}FieldOps Nexus &middot; Enterprise Asset Management &amp; Field Service ERP{% endblock %}
-{% block og_description %}FieldOps Nexus connects enterprise asset tracking, preventive maintenance scheduling, work
-orders, inventory, and field dispatch in one platform.{% endblock %}
-{% block og_image %}{% if request %}{{ request.scheme }}://{{ request.get_host }}{% endif %}{% static
-'images/fieldops-nexus-horizontal.webp' %}{% endblock %}
+{% block og_description %}FieldOps Nexus connects enterprise asset tracking, preventive maintenance scheduling, work orders, inventory, and field dispatch in one platform.{% endblock %}
+{% block og_image %}{% if request %}{{ request.scheme }}://{{ request.get_host }}{% endif %}{% static 'images/fieldops-nexus-horizontal.webp' %}{% endblock %}
 
 {% block extra_css %}
 {{ block.super }}
@@ -25,10 +22,9 @@ orders, inventory, and field dispatch in one platform.{% endblock %}
      ========================================================================= -->
 
 <section class="fx-video-showcase-section" aria-label="Asset Management video showcase">
-  <video class="fx-showcase-video" autoplay muted loop playsinline preload="none"
-    poster="{% static 'images/fieldops-workflow-visual.webp' %}">
-    <source data-src="{% static 'images/rafieldopusnexus.webm' %}" type="video/webm">
-    <source data-src="{% static 'images/rafieldopusnexus.mp4' %}" type="video/mp4">
+  <video class="fx-showcase-video" autoplay muted loop playsinline preload="auto">
+    <source src="{% static 'images/rafieldopusnexus.webm' %}" type="video/webm">
+    <source src="{% static 'images/rafieldopusnexus.mp4' %}" type="video/mp4">
   </video>
 </section>
 
@@ -42,11 +38,10 @@ orders, inventory, and field dispatch in one platform.{% endblock %}
 
   <!-- Industrial Refinery Background -->
 
-  <div class="fx-co-background" style="
-
-      background-image: url('{% static " images/fieldops-workflow-visual.webp" %}'); "
-
-    role=" img" aria-label="Industrial operations network at dusk"></div>
+  {% static 'images/fieldops-workflow-visual.webp' as fx_co_bg_url %}
+  <div class="fx-co-background"
+    style="background-image: url('{{ fx_co_bg_url }}');"
+    role="img" aria-label="Industrial operations network at dusk"></div>
 
   <div class="fx-co-overlay-gradient"></div>
 
@@ -1158,7 +1153,7 @@ orders, inventory, and field dispatch in one platform.{% endblock %}
           <span class="fx-timeline-idx">01</span>
 
           <h3 class="fx-timeline-title">Service Request Raised</h3>
-          <p class="fx-timeline-desc">Instant omnichannel inc ident logging & customer confirmation</p>
+          <p class="fx-timeline-desc">Instant omnichannel incident logging &amp; customer confirmation</p>
         </div>
 
       </div>
@@ -1174,7 +1169,7 @@ orders, inventory, and field dispatch in one platform.{% endblock %}
           <span class="fx-timeline-idx">02</span>
 
           <h3 class="fx-timeline-title">Triage</h3>
-          <p class="fx-timeline-desc">AI & dispatcher assess urgency, severity, and contract SLA</p>
+          <p class="fx-timeline-desc">AI &amp; dispatcher assess urgency, severity, and contract SLA</p>
         </div>
 
       </div>
@@ -1222,7 +1217,7 @@ orders, inventory, and field dispatch in one platform.{% endblock %}
           <span class="fx-timeline-idx">05</span>
 
           <h3 class="fx-timeline-title">Execution of Service</h3>
-          <p class="fx-timeline-desc">On-site mobile checklist completion, live telemetry & parts logging</p>
+          <p class="fx-timeline-desc">On-site mobile checklist completion, live telemetry &amp; parts logging</p>
         </div>
 
       </div>
@@ -1238,7 +1233,7 @@ orders, inventory, and field dispatch in one platform.{% endblock %}
           <span class="fx-timeline-idx">06</span>
 
           <h3 class="fx-timeline-title">Supervisor Approval</h3>
-          <p class="fx-timeline-desc">Digital QA verification, photo evidence & quality audit</p>
+          <p class="fx-timeline-desc">Digital QA verification, photo evidence &amp; quality audit</p>
         </div>
 
       </div>
@@ -2400,17 +2395,7 @@ orders, inventory, and field dispatch in one platform.{% endblock %}
 
     </div>
 
-<<<<<<< HEAD
-    <p class="text-white-50 max-w-2xl mx-auto mb-4" style="line-height: 1.65; font-size: 1.1rem">
-=======
-    <p
-
-      class="text-white-50 max-w-2xl mx-auto mb-5"
-
-      style="line-height: 1.65; font-size: 1.1rem"
-
-    >
->>>>>>> 7538c3654701d3cdc298a2f996443661eb7a4358
+    <p class="text-white-50 max-w-2xl mx-auto mb-5" style="line-height: 1.65; font-size: 1.1rem">
 
       Connect your assets, people, services and operations within one platform.
 

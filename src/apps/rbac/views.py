@@ -13,7 +13,7 @@ from apps.core.exceptions import DomainError
 from apps.sites.models import Site
 from apps.tenancy import selectors
 from apps.tenancy import services as tenancy_services
-from apps.tenancy.forms import RoleForm
+from apps.tenancy.forms import WORKFLOW_ROLE_LABELS, WORKFLOW_ROLE_ORDER, RoleForm
 from apps.ui.mixins import TenantPermissionMixin
 
 from . import catalog, services
@@ -56,13 +56,6 @@ class RoleListView(TenantPermissionMixin, View):
                 | Q(job_title__icontains=q)
             )
 
-        if role_filter:
-            members_qs = members_qs.filter(membership_roles__role_id=role_filter).distinct()
-
-        page = Paginator(members_qs.order_by("user__full_name"), 25).get_page(
-            request.GET.get("page")
-        )
-
         from apps.rbac.role_templates import PRIMARY_ROLE_KEYS
 
         # Available roles in this organization (Owner first, system + custom roles)
@@ -73,6 +66,46 @@ class RoleListView(TenantPermissionMixin, View):
             .order_by("-is_owner", "name")
         )
         custom_roles = [r for r in all_roles if not r.is_system]
+
+        # Canonical role filter options: the 10 workflow roles in standard order, plus custom roles
+        filter_candidates = [
+            r for r in all_roles
+            if r.system_key in WORKFLOW_ROLE_LABELS or not r.system_key
+        ]
+        filter_candidates.sort(key=lambda r: (WORKFLOW_ROLE_ORDER.get(r.system_key, 99), r.name.lower()))
+        filter_roles = []
+        seen_labels = set()
+        for r in filter_candidates:
+            label = WORKFLOW_ROLE_LABELS.get(r.system_key, r.name)
+            norm = label.strip().lower()
+            if norm in seen_labels:
+                continue
+            seen_labels.add(norm)
+            filter_roles.append({"pk": str(r.pk), "label": label})
+
+        if role_filter:
+            try:
+                selected_uuid = uuid.UUID(role_filter)
+            except (ValueError, TypeError):
+                selected_role = None
+            else:
+                selected_role = next((r for r in all_roles if r.pk == selected_uuid), None)
+
+            if selected_role is not None:
+                if selected_role.system_key == "admin":
+                    members_qs = members_qs.filter(
+                        Q(membership_roles__role_id=selected_role.pk)
+                        | Q(membership_roles__role__is_owner=True)
+                        | Q(membership_roles__role__system_key="owner")
+                    ).distinct()
+                else:
+                    members_qs = members_qs.filter(membership_roles__role_id=selected_role.pk).distinct()
+            else:
+                members_qs = members_qs.none()
+
+        page = Paginator(members_qs.order_by("user__full_name"), 25).get_page(
+            request.GET.get("page")
+        )
 
         sites = list(Site.objects.filter(organization=org).order_by("name"))
 
@@ -130,6 +163,7 @@ class RoleListView(TenantPermissionMixin, View):
                 "q": q,
                 "role_filter": role_filter,
                 "roles": all_roles,
+                "filter_roles": filter_roles,
                 "custom_roles": custom_roles,
                 "role_presets": role_presets,
                 "matrix": matrix,

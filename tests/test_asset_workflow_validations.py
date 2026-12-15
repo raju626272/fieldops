@@ -169,18 +169,28 @@ def _make_asset_form(data=None, creating=True):
 def test_asset_form_required_fields_and_validations():
     form = _make_asset_form(data={}, creating=True)
     assert not form.is_valid()
-    assert 'asset_tag' in form.errors
-    assert 'name' in form.errors
-    assert 'category' in form.errors
-    assert 'site' in form.errors
-    assert form.fields['asset_tag'].widget.attrs.get('required') == 'required'
-    assert form.fields['name'].widget.attrs.get('required') == 'required'
-    assert form.fields['category'].widget.attrs.get('required') == 'required'
-    assert form.fields['site'].widget.attrs.get('required') == 'required'
-    assert form.fields['asset_tag'].required is True
-    assert form.fields['name'].required is True
-    assert form.fields['category'].required is True
-    assert form.fields['site'].required is True
+    required_fields = (
+        "asset_tag",
+        "name",
+        "category",
+        "site",
+        "manufacturer",
+        "model",
+        "serial_number",
+        "purchase_date",
+        "commission_date",
+        "owner",
+        "warranty_ref",
+    )
+    for field_name in required_fields:
+        assert field_name in form.errors, field_name
+        assert form.fields[field_name].required is True, field_name
+        assert form.fields[field_name].widget.attrs.get("required") == "required", field_name
+
+    assert form.fields["zone"].required is False
+    assert form.fields["description"].required is False
+    assert "zone" not in form.errors
+    assert "description" not in form.errors
 
 
 def test_asset_form_name_validation():

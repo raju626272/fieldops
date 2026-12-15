@@ -4,21 +4,12 @@
 {% block content %}
 <div class="fx-page-header">
   <div>
-    <nav aria-label="breadcrumb">
-      <ol class="breadcrumb mb-1 small">
-        <li class="breadcrumb-item"><a href="{% url 'platform_admin:overview' %}">Platform Overview</a></li>
-        <li class="breadcrumb-item active" aria-current="page">Audit Trail</li>
-      </ol>
-    </nav>
     <h1>Platform Audit Trail</h1>
     <div class="text-body-secondary">
       Security, authentication, and tenant lifecycle audit logs (Strictly isolated from tenant operational workflows).
     </div>
   </div>
   <div class="d-flex gap-2">
-    <a class="btn btn-outline-secondary" href="{% url 'platform_admin:overview' %}" data-action="go-back" data-fallback="{% url 'platform_admin:overview' %}">
-      {% icon 'arrow-left' 15 cls='me-1' %} Back
-    </a>
     <a class="btn btn-outline-secondary" href="{% url 'platform_admin:organizations' %}">
       {% icon 'building' 15 cls='me-1' %} Organizations
     </a>
