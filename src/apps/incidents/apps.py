@@ -14,7 +14,7 @@ class IncidentsConfig(AppConfig):
             if rbac.has_permission(membership, "incident.view", request_obj.site_id):
                 return True
             # Portal clients may download files they uploaded to their own requests (D-051)
-            if rbac.has_permission(membership, "portal.request.view"):
+            if rbac.has_permission(membership, "portal.request.view", request_obj.site_id):
                 if request_obj.reported_by_id == membership.pk:
                     if attachment is None or attachment.uploaded_by_id == membership.user_id:
                         return True

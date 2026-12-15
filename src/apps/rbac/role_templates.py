@@ -26,7 +26,7 @@ TEMPLATES: tuple[RoleTemplate, ...] = (
     RoleTemplate(
         "admin", "Owner/Superadmin", "System configuration, users, roles, sites, policies, and audit visibility.",
         ("organization.*", "user.*", "role.*", "site.*", "zone.*", "calendar.*", "audit.view", "report.view", "report.create", "qr.*",
-         "*.view", "incident.triage", "incident.approve", "work_order.create"),
+         "*.view", "incident.triage", "incident.approve", "work_order.create", "portal.manage"),
         excludes=("portal.request.*",),
     ),
     RoleTemplate(

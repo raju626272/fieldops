@@ -132,7 +132,7 @@ def _dashboard_context(request, *, platform=False):
         "confirm": not platform and rbac.has_permission_anywhere(membership, "incident.confirm"),
         "close": not platform and rbac.has_permission_anywhere(membership, "incident.close"),
         "sla_ack": not platform and rbac.has_permission_anywhere(membership, "sla.acknowledge"),
-        "sla_process": not platform and rbac.has_permission(membership, "sla.process"),
+        "sla_process": not platform and rbac.has_permission_anywhere(membership, "sla.process"),
         "plan": not platform and rbac.has_permission_anywhere(membership, "work_order.plan"),
         "sla": platform or has_sla,
         "audit": platform or has_audit,
@@ -141,7 +141,7 @@ def _dashboard_context(request, *, platform=False):
         "open_work_orders": not platform and has_work_orders,
         "parts": not platform and membership is not None and rbac.has_permission_anywhere(membership, "inventory.view"),
         "asset_manage": not platform and membership is not None and rbac.has_permission_anywhere(membership, "asset.update"),
-        "sla_manage": not platform and membership is not None and rbac.has_permission(membership, "sla.manage"),
+        "sla_manage": not platform and membership is not None and rbac.has_permission_anywhere(membership, "sla.manage"),
     }
     parts = []
     stock_by_part = {}

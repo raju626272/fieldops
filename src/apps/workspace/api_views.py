@@ -1058,8 +1058,20 @@ class TechnicianProfileListAPIView(TenantAPIMixin, APIView):
                     membership_id__in=member_ids,
                 ).values_list("membership_id", flat=True)
             )
+            from apps.rbac.models import MembershipRole
+
+            site_by_member = {}
+            for mid, sid in MembershipRole.objects.filter(
+                membership_id__in=member_ids,
+                site__isnull=False,
+            ).values_list("membership_id", "site_id"):
+                site_by_member.setdefault(mid, sid)
             missing = [
-                TechnicianProfile(organization=request.organization, membership_id=member_id)
+                TechnicianProfile(
+                    organization=request.organization,
+                    membership_id=member_id,
+                    primary_site_id=site_by_member.get(member_id),
+                )
                 for member_id in member_ids
                 if member_id not in existing_ids
             ]

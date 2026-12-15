@@ -487,7 +487,7 @@ def home(request):
     from django.db.models import F
     from django.urls import reverse
 
-    from apps.assets.models import Asset, AssetComponent, AssetMeter
+    from apps.assets.models import AssetComponent, AssetMeter
     from apps.checklists.models import ChecklistTemplate, Inspection
     from apps.contracts.models import CoverageAgreement
     from apps.incidents.models import ServiceRequest
@@ -515,7 +515,9 @@ def home(request):
         return redirect("portal:dashboard")
 
     org = request.organization
-    perms = rbac.membership_permissions(request.membership)
+    perms = set(rbac.membership_permissions(request.membership))
+    for site_perms in rbac.site_permissions(request.membership).values():
+        perms.update(site_perms)
     client_allowed = {
         "incident.report_owned", "incident.view_owned", "incident.view_assigned",
         "incident.attach", "incident.confirm", "qr.scan"
@@ -545,15 +547,15 @@ def home(request):
         ]
         persona_key = next((k for k in persona_order if k in role_keys), None)
         if not persona_key:
-            if rbac.has_permission(request.membership, "inventory.view") and not rbac.has_permission(request.membership, "work_order.view"):
+            if rbac.has_permission_anywhere(request.membership, "inventory.view") and not rbac.has_permission_anywhere(request.membership, "work_order.view"):
                 persona_key = "stores_manager"
-            elif rbac.has_permission(request.membership, "maintenance.view"):
+            elif rbac.has_permission_anywhere(request.membership, "maintenance.view"):
                 persona_key = "maintenance_planner"
-            elif rbac.has_permission(request.membership, "asset.view") and not rbac.has_permission(request.membership, "work_order.view"):
+            elif rbac.has_permission_anywhere(request.membership, "asset.view") and not rbac.has_permission_anywhere(request.membership, "work_order.view"):
                 persona_key = "asset_manager"
-            elif rbac.has_permission(request.membership, "work_order.view_assigned") and not rbac.has_permission(request.membership, "work_order.view"):
+            elif rbac.has_permission_anywhere(request.membership, "work_order.view_assigned") and not rbac.has_permission_anywhere(request.membership, "work_order.view"):
                 persona_key = "technician"
-            elif rbac.has_permission(request.membership, "audit.view"):
+            elif rbac.has_permission_anywhere(request.membership, "audit.view"):
                 persona_key = "auditor"
             else:
                 persona_key = "operations_manager"
@@ -586,6 +588,8 @@ def home(request):
     assigned_work_orders = []
 
     from apps.assets import selectors as asset_selectors
+    from apps.audit import selectors as audit_selectors
+    from apps.contracts import selectors as contract_selectors
     from apps.incidents import selectors as incident_selectors
     from apps.maintenance import selectors as maintenance_selectors
     from apps.sites import selectors as site_selectors
@@ -630,16 +634,21 @@ def home(request):
             {"label": "Work Orders", "url": reverse("workorders:list"), "icon": "clipboard"},
             {"label": "Audit Trail", "url": reverse("audit:list"), "icon": "shield"},
         ]
-        if rbac.has_permission(request.membership, "audit.view"):
-            recent = list(AuditLog.objects.for_organization(org)[:8])
+        if rbac.has_permission_anywhere(request.membership, "audit.view"):
+            recent = list(audit_selectors.visible_logs(request.membership, org)[:8])
             activity_title = "Recent Immutable Audit Activity"
             activity_link = reverse("audit:list")
             activity_link_label = "Full Audit Trail →"
 
     elif persona_key == "asset_manager":
-        active_contracts = CoverageAgreement.objects.for_organization(org).filter(is_active=True).count() if rbac.has_permission(request.membership, "contract.view") else 0
-        hierarchy_components = AssetComponent.objects.for_organization(org).count() if can_view_assets else 0
-        active_meters = AssetMeter.objects.for_organization(org).filter(is_active=True).count() if can_view_assets else 0
+        active_contracts = (
+            contract_selectors.agreements_for(request.membership, org).filter(is_active=True).count()
+            if rbac.has_permission_anywhere(request.membership, "contract.view")
+            else 0
+        )
+        scoped_asset_ids = asset_selectors.assets_for(request.membership, org).values("pk") if can_view_assets else None
+        hierarchy_components = AssetComponent.objects.for_organization(org).filter(parent_id__in=scoped_asset_ids).count() if can_view_assets else 0
+        active_meters = AssetMeter.objects.for_organization(org).filter(is_active=True, asset_id__in=scoped_asset_ids).count() if can_view_assets else 0
         kpi_cards = [
             {"title": "Master Assets", "value": stats["total_assets"], "subtitle": "Operating plant & facility assets", "tone": "accent", "icon": "box"},
             {"title": "Facility Sites", "value": stats["total_sites"], "subtitle": "Active physical plant sites", "tone": "gold", "icon": "building"},
@@ -657,7 +666,11 @@ def home(request):
             {"label": "Asset Hierarchy", "url": reverse("assets:hierarchy_hub"), "icon": "grid"},
             {"label": "Scan QR", "url": reverse("identification:scan"), "icon": "qr"},
         ]
-        recent_objs = Asset.objects.for_organization(org).order_by("-updated_at")[:8]
+        recent_objs = (
+            asset_selectors.assets_for(request.membership, org).order_by("-updated_at")[:8]
+            if can_view_assets
+            else []
+        )
         recent = [ActivityEntry(f"Asset [{a.status}]: {a.asset_tag}", a.updated_at or a.created_at, "operations", a.name) for a in recent_objs]
         activity_title = "Recent Asset Updates"
         activity_link = reverse("assets:list")
@@ -1065,15 +1078,15 @@ def home(request):
         header_actions = []
         filter_form = DashboardFilterForm(request.GET)
         filter_form.is_valid()
-        if rbac.has_permission(request.membership, "audit.view"):
-            recent_qs = AuditLog.objects.for_organization(org)
+        if rbac.has_permission_anywhere(request.membership, "audit.view"):
+            recent_qs = audit_selectors.visible_logs(request.membership, org)
             recent_page_obj, preserved_params = paginate_dashboard_queryset(request, recent_qs, page_param="activity_page", per_page=8)
             recent = list(recent_page_obj)
             activity_title = "Recent Immutable Audit Activity"
             activity_link = reverse("audit:list")
             activity_link_label = "Full Audit Trail →"
         else:
-            recent_qs = WorkOrder.objects.for_organization(org)
+            recent_qs = wo_selectors.work_order_list(request.membership, org)
             if not rbac.has_permission_anywhere(request.membership, "work_order.view"):
                 recent_qs = recent_qs.filter(assigned_to=request.membership)
             recent_page_obj, preserved_params = paginate_dashboard_queryset(request, recent_qs.order_by("-created_at"), page_param="activity_page", per_page=8)
@@ -1110,6 +1123,8 @@ def home(request):
         if "/app/work-orders" in u and not can_view_work_orders:
             continue
         if "/app/checklists" in u and not rbac.has_permission_anywhere(request.membership, "checklist.view"):
+            continue
+        if "/app/portal/accounts" in u and not (rbac.is_owner(request.membership) or rbac.has_permission_anywhere(request.membership, "portal.manage")):
             continue
         filtered_shortcuts.append(s)
 

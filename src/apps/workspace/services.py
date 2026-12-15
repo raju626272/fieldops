@@ -921,6 +921,16 @@ def get_or_create_technician_profile(
     ).first()
     created = False
     if profile is None:
+        if "primary_site" not in kwargs and "primary_site_id" not in kwargs:
+            from apps.rbac.models import MembershipRole
+
+            first_site_id = (
+                MembershipRole.objects.filter(membership=membership, site__isnull=False)
+                .values_list("site_id", flat=True)
+                .first()
+            )
+            if first_site_id is not None:
+                kwargs["primary_site_id"] = first_site_id
         profile = TechnicianProfile(
             organization=membership.organization,
             membership=membership,

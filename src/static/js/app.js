@@ -1911,6 +1911,7 @@ window.fxNormalizePhoneInput = function (raw) {
     var nameEl = form.querySelector("input[name='full_name']");
     var pwdEl = form.querySelector("input[name='password']");
     var rolesEls = form.querySelectorAll("input[name='roles']");
+    var allSitesEl = form.querySelector("input[name='all_sites']");
     var sitesEls = form.querySelectorAll("input[name='sites']");
 
     var strictEmailRegex = /^[a-zA-Z0-9][a-zA-Z0-9._%+-]*@[a-zA-Z][a-zA-Z0-9-]*(\.[a-zA-Z][a-zA-Z0-9-]*)*\.[a-zA-Z]{2,}$/;
@@ -2020,10 +2021,23 @@ window.fxNormalizePhoneInput = function (raw) {
     rolesEls.forEach(function (r) {
       r.addEventListener("change", function () {
         validateRoles();
+        if (allSitesEl && r.checked) {
+          var lbl = r.closest("label, .form-check") ? r.closest("label, .form-check").textContent : "";
+          if (lbl && lbl.indexOf("Owner/Superadmin") !== -1) {
+            allSitesEl.checked = true;
+            validateSites();
+          }
+        }
       });
     });
 
     function validateSites() {
+      if (allSitesEl && allSitesEl.checked) {
+        if (sitesEls && sitesEls.length > 0) {
+          clearFieldError(sitesEls[0]);
+        }
+        return true;
+      }
       if (!sitesEls || sitesEls.length === 0) {
         if (window.fxToast) {
           window.fxToast("At least one site must be created before users can be created.", "warning");
@@ -2037,6 +2051,12 @@ window.fxNormalizePhoneInput = function (raw) {
       }
       clearFieldError(sitesEls[0]);
       return true;
+    }
+
+    if (allSitesEl) {
+      allSitesEl.addEventListener("change", function () {
+        validateSites();
+      });
     }
 
     sitesEls.forEach(function (s) {
