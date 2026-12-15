@@ -181,10 +181,22 @@ from django.shortcuts import redirect  # noqa: E402
 from django.views import View  # noqa: E402
 
 
-def robots_txt(_request):
+def robots_txt(request):
     """Plain-text crawler policy avoiding unnecessary HTML 404 / CSRF cookies on /robots.txt."""
     return HttpResponse(
-        "User-agent: *\nDisallow: /app/\nDisallow: /api/\nDisallow: /admin/\nDisallow: /platform/\n",
+        (
+            "User-agent: *\n"
+            "Allow: /\n"
+            "Disallow: /app/\n"
+            "Disallow: /api/\n"
+            "Disallow: /admin/\n"
+            "Disallow: /accounts/\n"
+            "Disallow: /platform/overview/\n"
+            "Disallow: /platform/incidents/\n"
+            "Disallow: /platform/organizations/\n"
+            "Disallow: /platform/audit/\n"
+            f"Sitemap: {request.scheme}://{request.get_host()}/sitemap.xml\n"
+        ),
         content_type="text/plain; charset=utf-8",
     )
 

@@ -1,6 +1,12 @@
 {% extends "base.html" %}
 {% load static ui_tags %}
 
+{% block seo %}
+  <meta name="description" content="{% block meta_description %}{{ page_meta_description|default:'FieldOps Nexus enterprise authentication and client onboarding portal.' }}{% endblock %}" />
+  <meta name="robots" content="{% block meta_robots %}{{ page_meta_robots|default:'noindex, nofollow' }}{% endblock %}" />
+  <link rel="canonical" href="{% block canonical_url %}{% if page_canonical_url %}{{ page_canonical_url }}{% elif request %}{{ request.scheme }}://{{ request.get_host }}{{ request.path }}{% endif %}{% endblock %}" />
+{% endblock %}
+
 {% block extra_css %}
   <link rel="stylesheet" href="{% static 'css/public.css' %}?v=10.6">
 {% endblock %}

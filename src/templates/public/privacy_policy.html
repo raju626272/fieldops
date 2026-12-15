@@ -2,6 +2,10 @@
 {% load static ui_tags %}
 
 {% block legal_title %}Privacy Policy &amp; Data Protection{% endblock %}
+{% block legal_meta_description %}Enterprise privacy policy, tenant data governance, encryption standards, and compliance reference for FieldOps Nexus.{% endblock %}
+{% block legal_canonical_url %}{% if request %}{{ request.scheme }}://{{ request.get_host }}{% endif %}/legal/privacy-policy/{% endblock %}
+{% block legal_og_title %}Privacy Policy &amp; Data Protection &middot; FieldOps Nexus{% endblock %}
+{% block legal_og_description %}Enterprise privacy policy, tenant data governance, encryption standards, and compliance reference for FieldOps Nexus.{% endblock %}
 {% block breadcrumb_active %}Privacy Policy{% endblock %}
 {% block hero_badge %}Data Privacy &bull; Security &amp; Governance{% endblock %}
 {% block hero_heading %}Privacy Policy &amp; Data Protection{% endblock %}

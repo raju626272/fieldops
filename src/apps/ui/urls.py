@@ -6,6 +6,7 @@ from . import views
 app_name = "ui"
 urlpatterns = [
     path("", views.root, name="root"),
+    path("sitemap.xml", views.public_sitemap_xml, name="public_sitemap_xml"),
     path("product/", views.public_product_overview, name="public_product_overview"),
     path("product/<slug:slug>/", views.public_product, name="public_product"),
     path("features/", views.public_features, name="public_features"),

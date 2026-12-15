@@ -1,3 +1,5 @@
+import xml.etree.ElementTree as ET
+
 import pytest
 from django.test import RequestFactory
 from django.urls import resolve, reverse
@@ -179,4 +181,99 @@ def test_footer_contains_all_dedicated_links():
     # Careers must NOT be in footer
     assert 'href="/careers/"' not in rendered_footer
     assert "careers" not in rendered_footer.lower()
+
+
+def test_sitemap_xml_returns_valid_deterministic_urlset(client):
+    """Verify /sitemap.xml returns valid, deterministic XML with static and catalog routes."""
+    resp = client.get("/sitemap.xml")
+    assert resp.status_code == 200
+    assert resp["Content-Type"].startswith("application/xml")
+
+    root = ET.fromstring(resp.content)
+    ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+    locs = [el.text for el in root.findall("sm:url/sm:loc", ns)]
+
+    expected_paths = [
+        "/",
+        "/features/",
+        "/product/",
+        "/solutions/",
+        "/platform/",
+        "/resources/",
+        "/about/",
+        "/contact-sales/",
+        "/sitemap/",
+        "/legal/privacy-policy/",
+        "/legal/terms-of-service/",
+        "/legal/disclaimer/",
+        "/legal/cookie-policy/",
+        "/product/asset-management/",
+        "/solutions/manufacturing/",
+        "/platform/work-order-management/",
+    ]
+    for path in expected_paths:
+        assert f"http://testserver{path}" in locs
+
+    # Deterministic across repeated requests (catalog sets are sorted)
+    resp2 = client.get("/sitemap.xml")
+    assert resp.content == resp2.content
+
+
+def test_sitemap_html_uses_dedicated_template_and_seo_meta(client):
+    """Verify /sitemap/ renders dedicated public/sitemap.html with canonical and OG metadata."""
+    resp = client.get("/sitemap/")
+    assert resp.status_code == 200
+    assert "public/sitemap.html" in [t.name for t in resp.templates]
+    html = resp.content.decode("utf-8")
+    assert '<meta name="description"' in html
+    assert '<link rel="canonical" href="http://testserver/sitemap/" />' in html
+    assert '<meta property="og:title"' in html
+
+
+def test_robots_txt_declares_sitemap_and_allows_public_platform(client):
+    """Verify /robots.txt allows public pages, protects admin/app paths, and advertises Sitemap."""
+    resp = client.get("/robots.txt")
+    assert resp.status_code == 200
+    body = resp.content.decode("utf-8")
+    assert "Allow: /" in body
+    assert "Disallow: /app/" in body
+    assert "Disallow: /api/" in body
+    assert "Disallow: /admin/" in body
+    assert "Disallow: /accounts/" in body
+    assert "Disallow: /platform/organizations/" in body
+    assert "Disallow: /platform/\n" not in body
+    assert "Sitemap: http://testserver/sitemap.xml" in body
+
+
+@pytest.mark.django_db
+def test_public_and_auth_pages_seo_tags_preserve_lcp_optimizations(client):
+    """Verify landing/detail SEO tags work cleanly without breaking LCP preload or lazy video."""
+    landing = client.get("/")
+    assert landing.status_code == 200
+    landing_html = landing.content.decode("utf-8")
+    assert '<meta name="description"' in landing_html
+    assert '<link rel="canonical" href="http://testserver/" />' in landing_html
+    assert 'property="og:image" content="http://testserver/static/images/fieldops-nexus-horizontal.webp"' in landing_html
+    assert 'rel="preload" as="image"' in landing_html
+    assert 'fetchpriority="high"' in landing_html
+    assert 'preload="none"' in landing_html
+    assert "data-src=" in landing_html
+
+    detail = client.get("/product/asset-management/")
+    assert detail.status_code == 200
+    detail_html = detail.content.decode("utf-8")
+    assert '<link rel="canonical" href="http://testserver/product/asset-management/" />' in detail_html
+    assert 'property="og:title"' in detail_html
+
+    features = client.get("/features/")
+    product = client.get("/product/")
+    assert features.status_code == 200
+    assert product.status_code == 200
+    assert '<link rel="canonical" href="http://testserver/features/" />' in features.content.decode("utf-8")
+    assert '<link rel="canonical" href="http://testserver/product/" />' in product.content.decode("utf-8")
+
+    login_page = client.get("/accounts/login/")
+    assert login_page.status_code == 200
+    login_html = login_page.content.decode("utf-8")
+    assert '<meta name="robots" content="noindex, nofollow" />' in login_html
 

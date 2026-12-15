@@ -1,0 +1,16 @@
+{% extends "public/base_public.html" %}
+{% load static ui_tags %}
+
+{% block title %}Platform Sitemap &amp; Directory &middot; FieldOps Nexus{% endblock %}
+
+{% block meta_description %}HTML sitemap listing all public pages, platform modules, industry solutions, and legal notices of FieldOps Nexus.{% endblock %}
+{% block canonical_url %}{% if request %}{{ request.scheme }}://{{ request.get_host }}{% endif %}/sitemap/{% endblock %}
+{% block og_title %}Platform Sitemap &amp; Directory &middot; FieldOps Nexus{% endblock %}
+{% block og_description %}HTML sitemap listing all public pages, platform modules, industry solutions, and legal notices of FieldOps Nexus.{% endblock %}
+
+{% block public_content %}
+<div class="container-xl px-4 py-5">
+  <h1 class="mb-4">{{ title|default:"Platform Sitemap & Directory" }}</h1>
+  {{ content|safe }}
+</div>
+{% endblock %}

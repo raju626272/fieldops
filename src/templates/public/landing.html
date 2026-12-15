@@ -2,6 +2,12 @@
 
 {% block title %}FieldOps Nexus &middot; Enterprise Asset Management &amp; Field Service ERP{% endblock %}
 
+{% block meta_description %}FieldOps Nexus connects enterprise asset tracking, preventive maintenance scheduling, work orders, inventory, and field dispatch in one platform.{% endblock %}
+{% block canonical_url %}{% if request %}{{ request.scheme }}://{{ request.get_host }}{% endif %}/{% endblock %}
+{% block og_title %}FieldOps Nexus &middot; Enterprise Asset Management &amp; Field Service ERP{% endblock %}
+{% block og_description %}FieldOps Nexus connects enterprise asset tracking, preventive maintenance scheduling, work orders, inventory, and field dispatch in one platform.{% endblock %}
+{% block og_image %}{% if request %}{{ request.scheme }}://{{ request.get_host }}{% endif %}{% static 'images/fieldops-nexus-horizontal.webp' %}{% endblock %}
+
 {% block extra_css %}
 {{ block.super }}
 <link rel="preload" as="image" href="{% static 'images/fieldops-workflow-visual.webp' %}" fetchpriority="high">
