@@ -672,14 +672,12 @@ class TestExportPerformanceAndIntegrity:
 
 
 class TestPublicHeroLCPAndDeferredVideo:
-    def test_landing_video_waits_for_user_interaction(self):
+    def test_landing_video_autoplays_immediately(self):
         js_path = Path(base_settings.BASE_DIR) / "static" / "js" / "public.js"
         js_text = js_path.read_text(encoding="utf-8")
-        assert "startShowcaseVideo" in js_text
-        assert "source[data-src]" in js_text
-        assert "setTimeout(startShowcaseVideo" not in js_text
-        assert "requestIdleCallback(startShowcaseVideo" not in js_text
-        assert "pointerdown" in js_text
+        assert "tryPlayShowcaseVideo" in js_text
+        assert "source[data-src]" not in js_text
+        assert "scheduleShowcaseLoad" not in js_text
 
     def test_public_hero_pages_preload_lcp_and_unblock_detail_paint(self, client):
         logo_path = Path(base_settings.BASE_DIR) / "static" / "images" / "fieldops-logo.webp"

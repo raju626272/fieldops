@@ -312,8 +312,8 @@ def test_portal_auto_grant_sync_skips_writes_when_already_synced(org_a, site_a1,
     )
 
 
-def test_manifest_static_storage_and_landing_video_deferred(client):
-    """PERF-010 & PERF-012: Staticfiles use Manifest storage and landing video defers loading."""
+def test_manifest_static_storage_and_landing_video_autoplay(client):
+    """PERF-010: Staticfiles use Manifest storage and landing hero video loads directly for autoplay."""
     assert (
         base_settings.STORAGES["staticfiles"]["BACKEND"]
         == "whitenoise.storage.CompressedManifestStaticFilesStorage"
@@ -323,18 +323,18 @@ def test_manifest_static_storage_and_landing_video_deferred(client):
     assert resp.status_code == 200
     html = resp.content.decode("utf-8")
     assert 'class="fx-showcase-video"' in html
-    assert 'preload="none"' in html
-    assert "poster=" in html
-    assert 'preload="auto"' not in html
+    assert 'preload="auto"' in html
+    assert "autoplay" in html
 
     video_block = html.split('class="fx-showcase-video"', 1)[1].split("</video>", 1)[0]
-    assert "data-src=" in video_block
-    assert ' src="' not in video_block
+    assert 'src="' in video_block
+    assert "data-src=" not in video_block
+    assert "poster=" not in video_block
 
     js_path = Path(finders.find("js/public.js"))
     js_src = js_path.read_text(encoding="utf-8")
-    assert "startShowcaseVideo" in js_src
-    assert "source[data-src]" in js_src
+    assert "tryPlayShowcaseVideo" in js_src
+    assert "source[data-src]" not in js_src
 
 
 def _collect_literal_static_refs(src_root: Path) -> set[str]:

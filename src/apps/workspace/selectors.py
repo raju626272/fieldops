@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 
 from apps.sites.models import SiteContact
+from apps.tenancy.models import Membership
 from apps.workorders.models import WorkOrder
 
 from .models import Shift, TechnicianProfile, TravelLog, WorkNote
@@ -431,6 +432,27 @@ def daily_capacity_summary(
 
 
 
+def technician_memberships_for_org(org: Organization) -> QuerySet[Membership]:
+    """Return active or invited memberships holding a technician role (excluding owners/admins)."""
+    return (
+        Membership.objects.filter(
+            organization=org,
+            status__in=[Membership.Status.ACTIVE, Membership.Status.INVITED],
+            user__is_active=True,
+        )
+        .filter(
+            Q(membership_roles__role__system_key__in=["technician", "field_technician"])
+            | Q(membership_roles__role__name__icontains="technician")
+            | Q(membership_roles__role__role_permissions__permission__code="work_order.start")
+        )
+        .exclude(
+            Q(membership_roles__role__is_owner=True)
+            | Q(membership_roles__role__system_key__in=["owner", "admin"])
+        )
+        .distinct()
+    )
+
+
 def get_technician_profile(membership: Membership) -> TechnicianProfile | None:
     """Retrieve the technician profile for a membership, or None."""
     return TechnicianProfile.objects.filter(
@@ -444,10 +466,12 @@ def technician_profiles_for_org(
     site=None,
     status: str | None = None,
 ) -> QuerySet[TechnicianProfile]:
-    """List all technician profiles in an organization with optional site or status filters."""
-    qs = TechnicianProfile.objects.filter(organization=org).select_related(
-        "membership__user", "shift", "primary_site"
-    )
+    """List technician profiles for technician members in an organization with optional site or status filters."""
+    tech_ids = technician_memberships_for_org(org).values_list("id", flat=True)
+    qs = TechnicianProfile.objects.filter(
+        organization=org,
+        membership_id__in=tech_ids,
+    ).select_related("membership__user", "shift", "primary_site")
     if site:
         qs = qs.filter(primary_site=site)
     if status:

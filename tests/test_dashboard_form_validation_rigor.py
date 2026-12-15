@@ -43,16 +43,32 @@ def test_phase1_snapshot_form_validation(client, owner_a, org_a):
     assert ReportSnapshot.objects.filter(organization=org_a, notes="Verified snapshot creation").exists()
 
 
-def test_phase2_asset_form_validation(org_a, site_a1):
+def test_phase2_asset_form_validation(org_a, site_a1, owner_a):
     """Phase 2: Test validation of AssetForm."""
+    from apps.tenancy.models import Membership
+
     cat = AssetCategory.objects.create(organization=org_a, name="Motors")
+    owner_m = Membership.objects.get(organization=org_a, user=owner_a)
 
     # 1. Missing mandatory fields
     blank_form = AssetForm(data={}, org=org_a, sites=Site.objects.filter(pk=site_a1.pk))
     assert not blank_form.is_valid()
-    assert "asset_tag" in blank_form.errors
-    assert "name" in blank_form.errors
-    assert "site" in blank_form.errors
+    for req_field in (
+        "asset_tag",
+        "name",
+        "category",
+        "site",
+        "manufacturer",
+        "model",
+        "serial_number",
+        "purchase_date",
+        "commission_date",
+        "owner",
+        "warranty_ref",
+    ):
+        assert req_field in blank_form.errors
+    assert "zone" not in blank_form.errors
+    assert "description" not in blank_form.errors
 
     # 2. Name with invalid numbers rejected by alphabetical validator
     num_name_form = AssetForm(data={
@@ -60,18 +76,30 @@ def test_phase2_asset_form_validation(org_a, site_a1):
         "name": "Pump 2500 X",
         "site": str(site_a1.pk),
         "category": str(cat.pk),
-        "criticality": "HIGH",
+        "manufacturer": "Grundfos",
+        "model": "CR-32",
+        "serial_number": "SN-001",
+        "purchase_date": "2026-01-10",
+        "commission_date": "2026-01-15",
+        "owner": str(owner_m.pk),
+        "warranty_ref": "WRN-2026-01",
     }, org=org_a, sites=Site.objects.filter(pk=site_a1.pk))
     assert not num_name_form.is_valid()
     assert "name" in num_name_form.errors
 
-    # 3. Clean alphabetical name accepted
+    # 3. Clean alphabetical name accepted (zone and description remain optional)
     clean_form = AssetForm(data={
         "asset_tag": "PUMP-001",
         "name": "Primary Water Feed Pump",
         "site": str(site_a1.pk),
         "category": str(cat.pk),
-        "criticality": "HIGH",
+        "manufacturer": "Grundfos",
+        "model": "CR-32",
+        "serial_number": "SN-001",
+        "purchase_date": "2026-01-10",
+        "commission_date": "2026-01-15",
+        "owner": str(owner_m.pk),
+        "warranty_ref": "WRN-2026-01",
     }, org=org_a, sites=Site.objects.filter(pk=site_a1.pk))
     assert clean_form.is_valid(), clean_form.errors
 

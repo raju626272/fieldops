@@ -896,48 +896,35 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // =========================================================================
 
-  // 7. Video Autoplay Fallback Verification
+  // 7. Video Autoplay Verification
 
   // =========================================================================
 
   const showcaseVideo = document.querySelector('.fx-showcase-video');
 
   if (showcaseVideo) {
-    const startShowcaseVideo = () => {
-      if (navigator.connection && navigator.connection.saveData) {
-        return;
-      }
-      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        return;
-      }
-      let hydrated = false;
-      showcaseVideo.querySelectorAll('source[data-src]').forEach((srcEl) => {
-        if (!srcEl.getAttribute('src') && srcEl.dataset.src) {
-          srcEl.setAttribute('src', srcEl.dataset.src);
-          hydrated = true;
-        }
-      });
-      if (hydrated) {
-        showcaseVideo.load();
-      }
+    const tryPlayShowcaseVideo = () => {
+      showcaseVideo.muted = true;
       const playPromise = showcaseVideo.play();
       if (playPromise !== undefined) {
         playPromise.catch(() => {
-          // Autoplay muted was prevented or user preferred reduced data
+          // Autoplay muted was prevented; retry once on first user gesture
+          const resumeOnGesture = () => {
+            showcaseVideo.muted = true;
+            showcaseVideo.play().catch(() => {});
+          };
+          window.addEventListener('pointerdown', resumeOnGesture, { once: true, passive: true });
+          window.addEventListener('touchstart', resumeOnGesture, { once: true, passive: true });
         });
       }
     };
 
-    const triggerEvents = ['pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll'];
-    const scheduleShowcaseLoad = () => {
-      triggerEvents.forEach((evt) => window.removeEventListener(evt, scheduleShowcaseLoad));
-      startShowcaseVideo();
-    };
-
-    triggerEvents.forEach((evt) => {
-      window.addEventListener(evt, scheduleShowcaseLoad, { once: true, passive: true });
-    });
-    showcaseVideo.addEventListener('click', scheduleShowcaseLoad, { once: true });
+    tryPlayShowcaseVideo();
+    showcaseVideo.addEventListener('canplay', () => {
+      if (showcaseVideo.paused) {
+        tryPlayShowcaseVideo();
+      }
+    }, { once: true });
   }
 
 

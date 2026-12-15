@@ -30,7 +30,7 @@
   <div class="col-lg-8">
     <div class="fx-card">
       <div class="fx-card-body p-4">
-        <form method="post" id="asset-form">
+        <form method="post" id="asset-form" novalidate>
           {% csrf_token %}
           {% if parent %}
             <input type="hidden" name="parent" value="{{ parent.pk }}">

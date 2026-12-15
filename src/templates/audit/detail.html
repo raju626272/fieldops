@@ -4,12 +4,6 @@
 {% block content %}
 <div class="fx-page-header">
   <div>
-    <nav aria-label="breadcrumb">
-      <ol class="breadcrumb mb-1 small">
-        <li class="breadcrumb-item"><a href="{% url 'audit:list' %}">Audit trail</a></li>
-        <li class="breadcrumb-item active">Entry</li>
-      </ol>
-    </nav>
     <div class="d-flex align-items-center gap-2">
       <h1 class="h3 mb-0 font-monospace text-primary"><code>{{ entry.action }}</code></h1>
     </div>

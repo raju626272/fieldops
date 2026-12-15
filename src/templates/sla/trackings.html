@@ -4,19 +4,10 @@
 {% block content %}
 <div class="fx-page-header">
   <div>
-    <nav aria-label="breadcrumb">
-      <ol class="breadcrumb mb-1 small">
-        <li class="breadcrumb-item"><a href="{% url 'ui:home' %}">Overview</a></li>
-        <li class="breadcrumb-item active" aria-current="page">SLA Tracking</li>
-      </ol>
-    </nav>
     <h1>SLA tracking</h1>
     <div class="text-body-secondary">Response and resolution timers of requests and work orders. Times are wall-clock; a timer pauses only for states the profile lists.</div>
   </div>
   <div class="d-flex gap-2 align-items-center flex-wrap">
-    <a class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1" href="{% url 'ui:home' %}" data-action="go-back" data-fallback="{% url 'ui:home' %}">
-      {% icon 'arrow-left' 14 %} Back to Overview
-    </a>
     {% if can_manage %}
     <a class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" href="{% url 'sla:profiles' %}" id="btn-sla-profiles" title="Manage SLA Profiles">
       {% icon 'sliders' 14 cls='me-1' %}SLA Profiles
