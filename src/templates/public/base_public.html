@@ -24,7 +24,7 @@
 
 {% block extra_css %}
 
-<link rel="stylesheet" href="{% static 'css/public.css' %}?v=10.7">
+<link rel="stylesheet" href="{% static 'css/public.css' %}?v=10.8">
 
 <link rel="stylesheet" href="{% static 'css/public-detail.css' %}?v=8.1">
 <link rel="preload" as="image" href="{% static 'images/fieldops-logo.webp' %}?v=3.0" fetchpriority="high">
@@ -696,7 +696,7 @@
 
     <!-- Product Accordion -->
     <div class="fx-mobile-nav-item">
-      <button type="button" class="fx-mobile-accordion-trigger" data-fx-mobile-accordion="m-acc-product">
+      <button type="button" class="fx-mobile-accordion-trigger" data-fx-mobile-accordion="m-acc-product" aria-expanded="false" aria-controls="m-acc-product">
         <span>Product</span>
         {% icon 'chevron-down' 16 %}
       </button>
@@ -710,7 +710,7 @@
 
     <!-- Solutions Accordion -->
     <div class="fx-mobile-nav-item">
-      <button type="button" class="fx-mobile-accordion-trigger" data-fx-mobile-accordion="m-acc-solutions">
+      <button type="button" class="fx-mobile-accordion-trigger" data-fx-mobile-accordion="m-acc-solutions" aria-expanded="false" aria-controls="m-acc-solutions">
         <span>Solutions</span>
         {% icon 'chevron-down' 16 %}
       </button>
@@ -724,7 +724,7 @@
 
     <!-- Platform Accordion -->
     <div class="fx-mobile-nav-item">
-      <button type="button" class="fx-mobile-accordion-trigger" data-fx-mobile-accordion="m-acc-modules">
+      <button type="button" class="fx-mobile-accordion-trigger" data-fx-mobile-accordion="m-acc-modules" aria-expanded="false" aria-controls="m-acc-modules">
         <span>Platform</span>
         {% icon 'chevron-down' 16 %}
       </button>
@@ -1066,7 +1066,7 @@
 
 <script defer src="{% static 'lib/anime.min.js' %}"></script>
 
-<script defer src="{% static 'js/public.js' %}?v=5.2"></script>
+<script defer src="{% static 'js/public.js' %}?v=5.3"></script>
 
 <script defer src="{% static 'js/public-detail.js' %}?v=5.0"></script>
 
