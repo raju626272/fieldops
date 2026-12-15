@@ -238,6 +238,12 @@ class RoleListView(TenantPermissionMixin, View):
                     actor=request.user,
                     request=request,
                 )
+                tenancy_services._sync_client_portal_account(
+                    org,
+                    target_membership,
+                    [(role_to_assign, site_obj)],
+                    full_name=getattr(target_membership.user, "full_name", ""),
+                )
 
                 scope_label = f" @ {site_obj.name}" if site_obj else " (Organization-wide)"
                 messages.success(

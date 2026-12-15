@@ -129,13 +129,17 @@ def _build_tenant_nav(membership, is_owner):
             {"label": "Audit Trail", "url": _safe_reverse("audit:list"), "icon": "shield", "match_prefix": "/app/audit"},
             {"label": "Compliance Reports", "url": _safe_reverse("audit:reports"), "icon": "list-check", "match_prefix": "/app/audit/reports"},
         ]
-        sections["Administration"] = [
+        admin_items = [
             {"label": "Organization Settings", "url": _safe_reverse("tenancy:organization"), "icon": "building", "match_prefix": "/app/organization"},
             {"label": "Users & Invitations", "url": _safe_reverse("tenancy:members"), "icon": "people", "match_prefix": "/app/users"},
             {"label": "Roles & Permissions", "url": _safe_reverse("rbac:roles"), "icon": "shield", "match_prefix": "/app/roles"},
             {"label": "Technicians & Shifts", "url": _safe_reverse("workspace:technician_list"), "icon": "wrench", "match_prefix": "/app/workspace/technicians", "match_prefixes": ["/app/workspace/technicians", "/app/workspace/shifts"]},
-            {"label": "Portal Accounts", "url": _safe_reverse("portal:accounts_list"), "icon": "people", "match_prefix": "/app/portal/accounts"},
         ]
+        if is_owner or rbac.has_permission_anywhere(membership, "portal.manage"):
+            admin_items.append(
+                {"label": "Portal Accounts", "url": _safe_reverse("portal:accounts_list"), "icon": "people", "match_prefix": "/app/portal/accounts"}
+            )
+        sections["Administration"] = admin_items
 
 
     elif "operations_manager" in role_keys:
@@ -648,8 +652,15 @@ def shell(request):
 
     from django.core.cache import cache
 
+    from apps.rbac import cache as rbac_cache
+
     is_owner = rbac.is_owner(membership)
-    nav_cache_key = f"shell_nav_raw:{membership.pk}" if isinstance(getattr(membership, "pk", None), (uuid.UUID, int, str)) else None
+    org_ver, mem_ver = rbac_cache.get_membership_nav_versions(membership)
+    nav_cache_key = (
+        f"shell_nav_raw:{membership.pk}:v{org_ver}:{mem_ver}"
+        if isinstance(getattr(membership, "pk", None), (uuid.UUID, int, str))
+        else None
+    )
     raw_sections = cache.get(nav_cache_key) if nav_cache_key else None
 
     if raw_sections is None:

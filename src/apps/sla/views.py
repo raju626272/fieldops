@@ -101,7 +101,7 @@ def _profile_form_page(request, *, title, form, submit, cancel_url, crumbs, subt
         "rule_formset": rule_formset, "profile": profile, "targets": targets, "rules": rules,
         "roles": roles,
         "can_manage": True,
-        "can_process": rbac.has_permission(request.membership, "sla.process"),
+        "can_process": rbac.has_permission_anywhere(request.membership, "sla.process"),
     }, status=status)
 
 
@@ -130,7 +130,7 @@ class TrackingListView(SlaBase):
         m, org = request.membership, request.organization
         base_trackings = selectors.trackings_for(m, org)
         qs = selectors.filter_trackings(base_trackings, request.GET)
-        can_manage = rbac.has_permission(m, PERM_SLA_MANAGE)
+        can_manage = rbac.has_permission_anywhere(m, PERM_SLA_MANAGE)
         summary = selectors.metrics_for_trackings(qs, m, org)
         present_statuses = set(base_trackings.values_list("status", flat=True).distinct())
         selected_status = (request.GET.get("status") or "").strip()
@@ -142,7 +142,7 @@ class TrackingListView(SlaBase):
             "page": _paged(request, qs), "filters": request.GET,
             "sites": site_selectors.sites_for(m, org, PERM_SLA_VIEW).order_by("code"),
             "status_choices": status_choices,
-            "can_process": rbac.has_permission(m, "sla.process"),
+            "can_process": rbac.has_permission_anywhere(m, "sla.process"),
             "can_manage": can_manage,
             "summary": summary})
 
@@ -178,7 +178,7 @@ class BreachListView(SlaBase):
             "page": page, "filters": request.GET,
             "sites": site_selectors.sites_for(m, org, PERM_SLA_VIEW).order_by("code"),
             "status_choices": status_choices,
-            "can_manage": rbac.has_permission(m, PERM_SLA_MANAGE),
+            "can_manage": rbac.has_permission_anywhere(m, PERM_SLA_MANAGE),
             "total_breaches": total_breaches,
             "open_breaches": open_breaches,
             "ack_breaches": ack_breaches,
@@ -252,7 +252,7 @@ class ProfileListView(SlaBase):
         return render(request, "sla/profiles.html", {
             "page": page,
             "can_manage": True,
-            "can_process": rbac.has_permission(request.membership, "sla.process"),
+            "can_process": rbac.has_permission_anywhere(request.membership, "sla.process"),
             "total_profiles": total_profiles,
             "active_profiles": active_profiles,
             "inactive_profiles": inactive_profiles,
@@ -506,7 +506,7 @@ class ProfileDetailView(ProfileBase):
             "target_form": TargetForm(applies_to=p.applies_to),
             "rule_form": RuleForm(roles=Role.objects.for_organization(org).order_by("name"), applies_to=p.applies_to),
             "can_manage": True,
-            "can_process": rbac.has_permission(request.membership, "sla.process"),
+            "can_process": rbac.has_permission_anywhere(request.membership, "sla.process"),
             "max_rules": services.MAX_RULES_PER_PROFILE})
 
 

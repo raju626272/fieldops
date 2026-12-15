@@ -223,7 +223,14 @@ def organization_owner_credentials(request, org_id):
         return redirect("platform_admin:organizations")
 
     owner_user.set_password(new_password)
-    owner_user.save(update_fields=["password"])
+    update_fields = ["password"]
+    if not owner_user.is_active:
+        owner_user.is_active = True
+        update_fields.append("is_active")
+    owner_user.save(update_fields=update_fields)
+
+    from apps.accounts import services as accounts_services
+    accounts_services.activate_pending_memberships(owner_user, request=request)
 
     # Revoke active JWTs, outstanding refresh tokens, and Django sessions so old credentials cannot persist
     from django.core.mail import send_mail

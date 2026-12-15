@@ -9,4 +9,4 @@ register("asset", "asset.history.view", "View asset status and location history"
 register("asset", "asset.document.manage", "Upload asset documents", site_scoped=True)
 register("asset", "asset.meter.record", "Record meter readings", site_scoped=True)
 register("asset", "asset.hierarchy.manage", "Manage asset parent/child components", site_scoped=True)
-register("asset", "asset.category.manage", "Manage asset categories")
+register("asset", "asset.category.manage", "Manage asset categories", site_scoped=True)

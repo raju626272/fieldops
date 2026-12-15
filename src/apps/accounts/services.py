@@ -47,17 +47,41 @@ def queue_invitation_email(user, org, membership, *, new_account: bool):
 @transaction.atomic
 def activate_pending_memberships(user, *, request=None) -> int:
     """Called when an invited user sets their password: INVITED -> ACTIVE across organizations."""
+    from apps.portal.models import PortalAccount
+    from apps.portal.services import sync_portal_grants_for_account
     from apps.rbac import cache as rbac_cache
     from apps.tenancy.models import Membership
 
     pending = Membership.objects.unscoped().filter(user=user, status=Membership.Status.INVITED)
     count = 0
+    user_reactivated = False
+    activated_memberships = []
     for m in pending.select_related("organization"):
+        if not user.is_active:
+            user.is_active = True
+            user.save(update_fields=["is_active"])
+            user_reactivated = True
         m.status = Membership.Status.ACTIVE
         m.activated_at = timezone.now()
         m.save(update_fields=["status", "activated_at", "updated_at"])
         rbac_cache.invalidate_membership(m)
         audit.record("user.activated", actor=user, organization=m.organization, target=m,
                      target_repr=user.email, after={"status": m.status}, request=request)
+        activated_memberships.append(m)
         count += 1
+    if user_reactivated:
+        from .jwt_revocation import invalidate_user_auth_cache
+
+        invalidate_user_auth_cache(user.pk)
+    if count:
+        rbac_cache.invalidate_user_tenancy(user.pk)
+    for m in activated_memberships:
+        pa = PortalAccount.objects.filter(
+            organization_id=m.organization_id,
+            membership=m,
+            is_enabled=True,
+            auto_grant_assets=True,
+        ).first()
+        if pa is not None:
+            sync_portal_grants_for_account(pa)
     return count

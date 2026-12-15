@@ -273,6 +273,7 @@ class PasswordResetConfirmView(auth_views.PasswordResetConfirmView):
         from .jwt_revocation import revoke_all_user_credentials
 
         revoke_all_user_credentials(form.user, clear_sessions=True)
+        services.activate_pending_memberships(form.user, request=self.request)
         audit.record("auth.password_reset", actor=form.user, target=form.user, target_repr=form.user.email,
                      request=self.request)
         messages.success(self.request, "Password updated. Sign in with your new password.")

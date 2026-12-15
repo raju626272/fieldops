@@ -439,6 +439,9 @@ def _invite(org, *, email, full_name, roles, invited_by, request=None, system=Fa
 
     is_direct = bool(password or user.has_usable_password())
     status = Membership.Status.ACTIVE if is_direct else Membership.Status.INVITED
+    if status == Membership.Status.ACTIVE and not user.is_active:
+        user.is_active = True
+        user.save(update_fields=["is_active"])
     membership = Membership(
         organization=org, user=user, status=status, invited_by=invited_by,
         activated_at=timezone.now() if status == Membership.Status.ACTIVE else None,
@@ -461,6 +464,17 @@ def _invite(org, *, email, full_name, roles, invited_by, request=None, system=Fa
     return membership
 
 
+def _norm_uuid(val, code: str, msg: str) -> uuid.UUID:
+    import uuid as _uuid
+
+    if isinstance(val, _uuid.UUID):
+        return val
+    try:
+        return _uuid.UUID(str(val))
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise ValidationFailed(msg, code=code) from exc
+
+
 def resolve_assignments(org, *, role_ids=None, site_ids=None, assignments=None) -> list:
     """Turns client input into validated [(Role, Site | None)] for ``org``.
 
@@ -469,10 +483,27 @@ def resolve_assignments(org, *, role_ids=None, site_ids=None, assignments=None) 
     from apps.sites.models import Site
 
     if assignments is not None:
-        pairs = [(a["role_id"], a.get("site_id")) for a in assignments]
+        pairs = [
+            (
+                _norm_uuid(a["role_id"], "invalid_roles", "One or more roles are invalid for this organization."),
+                _norm_uuid(a.get("site_id"), "invalid_sites", "One or more sites are invalid for this organization.")
+                if a.get("site_id") is not None
+                else None,
+            )
+            for a in assignments
+        ]
     else:
-        sites = list(dict.fromkeys(site_ids or [])) or [None]
-        pairs = [(rid, sid) for rid in dict.fromkeys(role_ids or []) for sid in sites]
+        norm_roles = [
+            _norm_uuid(rid, "invalid_roles", "One or more roles are invalid for this organization.")
+            for rid in (role_ids or [])
+        ]
+        norm_sites = [
+            _norm_uuid(sid, "invalid_sites", "One or more sites are invalid for this organization.")
+            for sid in (site_ids or [])
+            if sid is not None
+        ]
+        sites = list(dict.fromkeys(norm_sites)) or [None]
+        pairs = [(rid, sid) for rid in dict.fromkeys(norm_roles) for sid in sites]
     role_keys = {rid for rid, _ in pairs}
     site_keys = {sid for _, sid in pairs if sid is not None}
     roles = {r.pk: r for r in Role.objects.unscoped().filter(organization=org, pk__in=role_keys)}
@@ -543,7 +574,19 @@ def add_role_assignment(membership: Membership, *, role_id, site_id=None, actor,
     """Adds one role (organization-wide, or for one site) without touching the other assignments."""
     current = [(mr.role, mr.site) for mr in membership.membership_roles.select_related("role", "site")]
     new = resolve_assignments(membership.organization, assignments=[{"role_id": role_id, "site_id": site_id}])
-    rbac.set_membership_assignments(membership, current + new, actor=actor, request=request)
+    combined = current + new
+    rbac.set_membership_assignments(membership, combined, actor=actor, request=request)
+    from apps.ui.utils import is_client_membership
+
+    if is_client_membership(membership) or any(
+        getattr(r, "system_key", None) == "client_requester" for r, _ in new
+    ):
+        _sync_client_portal_account(
+            membership.organization,
+            membership,
+            combined,
+            full_name=getattr(membership.user, "full_name", ""),
+        )
 
 
 @transaction.atomic
