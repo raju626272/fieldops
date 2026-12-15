@@ -34,62 +34,62 @@
 
             <div class="row g-3">
               <div class="col-md-6">
-                <label class="form-label fw-semibold" for="{{ form.availability_status.id_for_label }}">Availability Status</label>
+                <label class="form-label fw-semibold" for="{{ form.availability_status.id_for_label }}">Availability Status<span class="text-danger ms-1" title="Required">*</span></label>
                 {{ form.availability_status }}
-                {% if form.availability_status.errors %}<div class="text-danger small mt-1">{{ form.availability_status.errors.0 }}</div>{% endif %}
+                {% if form.availability_status.errors %}<div class="invalid-feedback d-block text-danger small mt-1 fw-medium field-error-message">{{ form.availability_status.errors.0 }}</div>{% endif %}
               </div>
               <div class="col-md-6">
                 <label class="form-label fw-semibold" for="{{ form.shift.id_for_label }}">Assigned Shift</label>
                 {{ form.shift }}
-                {% if form.shift.errors %}<div class="text-danger small mt-1">{{ form.shift.errors.0 }}</div>{% endif %}
+                {% if form.shift.errors %}<div class="invalid-feedback d-block text-danger small mt-1 fw-medium field-error-message">{{ form.shift.errors.0 }}</div>{% endif %}
               </div>
 
               <div class="col-md-6">
                 <label class="form-label fw-semibold" for="{{ form.primary_site.id_for_label }}">Primary Site Scope</label>
                 {{ form.primary_site }}
-                {% if form.primary_site.errors %}<div class="text-danger small mt-1">{{ form.primary_site.errors.0 }}</div>{% endif %}
+                {% if form.primary_site.errors %}<div class="invalid-feedback d-block text-danger small mt-1 fw-medium field-error-message">{{ form.primary_site.errors.0 }}</div>{% endif %}
               </div>
               <div class="col-md-6">
-                <label class="form-label fw-semibold" for="{{ form.max_active_jobs.id_for_label }}">Max Active Work Orders</label>
+                <label class="form-label fw-semibold" for="{{ form.max_active_jobs.id_for_label }}">Max Active Work Orders<span class="text-danger ms-1" title="Required">*</span></label>
                 {{ form.max_active_jobs }}
-                {% if form.max_active_jobs.errors %}<div class="text-danger small mt-1">{{ form.max_active_jobs.errors.0 }}</div>{% endif %}
+                {% if form.max_active_jobs.errors %}<div class="invalid-feedback d-block text-danger small mt-1 fw-medium field-error-message">{{ form.max_active_jobs.errors.0 }}</div>{% endif %}
               </div>
 
               <div class="col-md-6">
                 <label class="form-label fw-semibold" for="{{ form.hourly_rate.id_for_label }}">Hourly Labor Rate (USD)</label>
                 {{ form.hourly_rate }}
-                {% if form.hourly_rate.errors %}<div class="text-danger small mt-1">{{ form.hourly_rate.errors.0 }}</div>{% endif %}
+                {% if form.hourly_rate.errors %}<div class="invalid-feedback d-block text-danger small mt-1 fw-medium field-error-message">{{ form.hourly_rate.errors.0 }}</div>{% endif %}
               </div>
               <div class="col-md-6">
                 <label class="form-label fw-semibold" for="{{ form.emergency_phone.id_for_label }}">Emergency Phone</label>
                 {{ form.emergency_phone }}
-                {% if form.emergency_phone.errors %}<div class="text-danger small mt-1">{{ form.emergency_phone.errors.0 }}</div>{% endif %}
+                {% if form.emergency_phone.errors %}<div class="invalid-feedback d-block text-danger small mt-1 fw-medium field-error-message">{{ form.emergency_phone.errors.0 }}</div>{% endif %}
               </div>
 
               <div class="col-12">
                 <label class="form-label fw-semibold" for="{{ form.skills_text.id_for_label }}">{{ form.skills_text.label }}</label>
                 {{ form.skills_text }}
-                {% if form.skills_text.errors %}<div class="text-danger small mt-1">{{ form.skills_text.errors.0 }}</div>{% endif %}
+                {% if form.skills_text.errors %}<div class="invalid-feedback d-block text-danger small mt-1 fw-medium field-error-message">{{ form.skills_text.errors.0 }}</div>{% endif %}
                 <div class="form-text small">{{ form.skills_text.help_text }}</div>
               </div>
 
               <div class="col-12">
                 <label class="form-label fw-semibold" for="{{ form.certifications_text.id_for_label }}">{{ form.certifications_text.label }}</label>
                 {{ form.certifications_text }}
-                {% if form.certifications_text.errors %}<div class="text-danger small mt-1">{{ form.certifications_text.errors.0 }}</div>{% endif %}
+                {% if form.certifications_text.errors %}<div class="invalid-feedback d-block text-danger small mt-1 fw-medium field-error-message">{{ form.certifications_text.errors.0 }}</div>{% endif %}
                 <div class="form-text small">{{ form.certifications_text.help_text }}</div>
               </div>
 
               <div class="col-12">
                 <label class="form-label fw-semibold" for="{{ form.emergency_contact.id_for_label }}">Emergency Contact Person</label>
                 {{ form.emergency_contact }}
-                {% if form.emergency_contact.errors %}<div class="text-danger small mt-1">{{ form.emergency_contact.errors.0 }}</div>{% endif %}
+                {% if form.emergency_contact.errors %}<div class="invalid-feedback d-block text-danger small mt-1 fw-medium field-error-message">{{ form.emergency_contact.errors.0 }}</div>{% endif %}
               </div>
 
               <div class="col-12">
                 <label class="form-label fw-semibold" for="{{ form.notes.id_for_label }}">Operational Notes</label>
                 {{ form.notes }}
-                {% if form.notes.errors %}<div class="text-danger small mt-1">{{ form.notes.errors.0 }}</div>{% endif %}
+                {% if form.notes.errors %}<div class="invalid-feedback d-block text-danger small mt-1 fw-medium field-error-message">{{ form.notes.errors.0 }}</div>{% endif %}
               </div>
             </div>
 

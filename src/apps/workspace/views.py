@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from django.contrib import messages
-from django.db.models import Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -10,7 +9,6 @@ from django.views import View
 
 from apps.core.exceptions import DomainError
 from apps.rbac import services as rbac
-from apps.tenancy.models import Membership
 from apps.ui.mixins import TenantPermissionMixin
 from apps.ui.pagination import paginate_dashboard_queryset
 from apps.workorders.models import WorkOrder
@@ -633,15 +631,12 @@ class TechnicianListView(TenantPermissionMixin, View):
         site_filter = request.GET.get("site")
         status_filter = request.GET.get("status")
 
-        # Find all members with technician role in this org
-        members = Membership.objects.filter(
-            organization=request.organization,
-            status__in=[Membership.Status.ACTIVE, Membership.Status.INVITED],
-        ).filter(
-            Q(membership_roles__role__system_key__in=["technician", "field_technician"])
-            | Q(membership_roles__role__name__icontains="technician")
-            | Q(membership_roles__role__role_permissions__permission__code="work_order.start")
-        ).select_related("user", "technician_profile__shift", "technician_profile__primary_site").distinct()
+        # Find only members with technician roles in this org (excludes owners/admins)
+        members = (
+            selectors.technician_memberships_for_org(request.organization)
+            .select_related("user", "technician_profile__shift", "technician_profile__primary_site")
+            .order_by("user__full_name", "user__email")
+        )
 
         # Build display data
         from apps.workorders.assignment_rules import ACTIVE_ASSIGNMENT_STATES
@@ -692,10 +687,12 @@ class TechnicianDetailView(TenantPermissionMixin, View):
     required_permission = "user.view"
 
     def get(self, request, pk):
-        membership = Membership.objects.filter(
-            organization=request.organization,
-            pk=pk,
-        ).select_related("user").first()
+        membership = (
+            selectors.technician_memberships_for_org(request.organization)
+            .filter(pk=pk)
+            .select_related("user")
+            .first()
+        )
         if not membership:
             raise Http404("Technician not found.")
 
@@ -727,10 +724,12 @@ class TechnicianDetailView(TenantPermissionMixin, View):
         )
 
     def post(self, request, pk):
-        membership = Membership.objects.filter(
-            organization=request.organization,
-            pk=pk,
-        ).select_related("user").first()
+        membership = (
+            selectors.technician_memberships_for_org(request.organization)
+            .filter(pk=pk)
+            .select_related("user")
+            .first()
+        )
         if not membership:
             raise Http404("Technician not found.")
 

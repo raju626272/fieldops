@@ -1,8 +1,15 @@
+from decimal import Decimal
+
 from django import forms
 from django.core.exceptions import ValidationError
 
 from apps.sites.models import Site
-from apps.ui.forms import BootstrapFormMixin
+from apps.ui.forms import (
+    BootstrapFormMixin,
+    validate_alphabetical_name,
+    validate_phone_number,
+    validate_safe_text,
+)
 
 from .models import Shift, TechnicianProfile
 
@@ -82,13 +89,25 @@ class TechnicianProfileForm(BootstrapFormMixin, forms.ModelForm):
     skills_text = forms.CharField(
         label="Skills (comma-separated)",
         required=False,
-        widget=forms.TextInput(attrs={"placeholder": "e.g. Electrical, HVAC, Hydraulics, PLC"}),
+        max_length=500,
+        widget=forms.TextInput(attrs={
+            "placeholder": "e.g. Electrical, HVAC, Hydraulics, PLC",
+            "maxlength": "500",
+            "data-live-validate": "true",
+            "data-csv-alpha": "true",
+        }),
         help_text="Enter relevant technical disciplines separated by commas.",
     )
     certifications_text = forms.CharField(
         label="Certifications (comma-separated)",
         required=False,
-        widget=forms.TextInput(attrs={"placeholder": "e.g. OSHA 30, EPA Universal, ISO 9001"}),
+        max_length=500,
+        widget=forms.TextInput(attrs={
+            "placeholder": "e.g. OSHA 30, EPA Universal, ISO 9001",
+            "maxlength": "500",
+            "data-live-validate": "true",
+            "data-csv-alpha": "true",
+        }),
         help_text="Enter recognized safety or professional certifications.",
     )
 
@@ -105,12 +124,54 @@ class TechnicianProfileForm(BootstrapFormMixin, forms.ModelForm):
             "notes",
         ]
         widgets = {
-            "notes": forms.Textarea(attrs={"rows": 2}),
+            "max_active_jobs": forms.NumberInput(attrs={
+                "min": "1",
+                "max": "10000",
+                "step": "1",
+                "required": "required",
+                "data-live-validate": "true",
+            }),
+            "hourly_rate": forms.NumberInput(attrs={
+                "min": "0",
+                "max": "999999.99",
+                "step": "0.01",
+                "placeholder": "e.g. 45.00",
+                "data-live-validate": "true",
+            }),
+            "emergency_phone": forms.TextInput(attrs={
+                "type": "tel",
+                "maxlength": "32",
+                "placeholder": "e.g. 9876543210 or +91 98765 43210",
+                "autocomplete": "tel",
+                "data-live-validate": "true",
+            }),
+            "emergency_contact": forms.TextInput(attrs={
+                "maxlength": "100",
+                "minlength": "2",
+                "pattern": r"^[A-Za-z\s'-]+$",
+                "title": "Emergency contact person must contain only alphabetical characters (min 2 characters).",
+                "placeholder": "e.g. Priya Sharma",
+                "data-live-validate": "true",
+            }),
+            "notes": forms.Textarea(attrs={
+                "rows": 2,
+                "maxlength": "2000",
+                "placeholder": "Special dispatch instructions, PPE notes, or territory details...",
+                "data-live-validate": "true",
+            }),
         }
 
     def __init__(self, *args, org=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.org = org
+        self.fields["max_active_jobs"].min_value = 1
+        self.fields["max_active_jobs"].max_value = 10000
+        self.fields["max_active_jobs"].widget.attrs["min"] = "1"
+        self.fields["max_active_jobs"].widget.attrs["max"] = "10000"
+        self.fields["hourly_rate"].min_value = Decimal("0")
+        self.fields["hourly_rate"].max_value = Decimal("999999.99")
+        self.fields["hourly_rate"].widget.attrs["min"] = "0"
+        self.fields["hourly_rate"].widget.attrs["max"] = "999999.99"
         if org:
             self.fields["shift"].queryset = Shift.objects.filter(organization=org, is_active=True).order_by("name")
             self.fields["primary_site"].queryset = Site.objects.filter(organization=org).order_by("name")
@@ -118,13 +179,89 @@ class TechnicianProfileForm(BootstrapFormMixin, forms.ModelForm):
             self.fields["skills_text"].initial = ", ".join(self.instance.skills or [])
             self.fields["certifications_text"].initial = ", ".join(self.instance.certifications or [])
 
+    def _clean_csv_items(self, raw_text: str, *, field_label: str, item_max_len: int) -> list[str]:
+        val = (raw_text or "").strip()
+        if not val:
+            return []
+        validate_safe_text(val, field_label=field_label, max_len=500, required=False)
+        items = [part.strip() for part in val.split(",") if part.strip()]
+        if len(items) > 25:
+            raise ValidationError(f"{field_label} cannot contain more than 25 entries.")
+        deduped = []
+        seen = set()
+        for item in items:
+            if len(item) > item_max_len:
+                raise ValidationError(f"Each entry in {field_label.lower()} cannot exceed {item_max_len} characters.")
+            if not any(ch.isalpha() for ch in item):
+                raise ValidationError(
+                    f"Each entry in {field_label.lower()} must include alphabetical characters (e.g. '{item}' is invalid)."
+                )
+            key = item.lower()
+            if key not in seen:
+                seen.add(key)
+                deduped.append(item)
+        return deduped
+
+    def clean_shift(self):
+        shift = self.cleaned_data.get("shift")
+        if shift and self.org and shift.organization_id != self.org.pk:
+            raise ValidationError("Selected shift does not belong to this organization.")
+        return shift
+
+    def clean_primary_site(self):
+        site = self.cleaned_data.get("primary_site")
+        if site and self.org and site.organization_id != self.org.pk:
+            raise ValidationError("Selected primary site does not belong to this organization.")
+        return site
+
+    def clean_max_active_jobs(self):
+        val = self.cleaned_data.get("max_active_jobs")
+        if val is None:
+            raise ValidationError("Max active work orders is required.")
+        if val < 1:
+            raise ValidationError("Max active work orders must be at least 1.")
+        if val > 10000:
+            raise ValidationError("Max active work orders cannot exceed 10,000.")
+        return val
+
+    def clean_hourly_rate(self):
+        val = self.cleaned_data.get("hourly_rate")
+        if val is None:
+            return None
+        if val < Decimal("0"):
+            raise ValidationError("Hourly labor rate cannot be negative.")
+        if val > Decimal("999999.99"):
+            raise ValidationError("Hourly labor rate cannot exceed 999,999.99.")
+        return val
+
+    def clean_emergency_phone(self):
+        return validate_phone_number(self.cleaned_data.get("emergency_phone"))
+
+    def clean_emergency_contact(self):
+        val = (self.cleaned_data.get("emergency_contact") or "").strip()
+        if not val:
+            return ""
+        return validate_alphabetical_name(val, field_label="Emergency contact person", min_len=2, required=False)
+
     def clean_skills_text(self):
-        text = self.cleaned_data.get("skills_text", "")
-        return [s.strip() for s in text.split(",") if s.strip()]
+        return self._clean_csv_items(
+            self.cleaned_data.get("skills_text", ""),
+            field_label="Skills",
+            item_max_len=60,
+        )
 
     def clean_certifications_text(self):
-        text = self.cleaned_data.get("certifications_text", "")
-        return [c.strip() for c in text.split(",") if c.strip()]
+        return self._clean_csv_items(
+            self.cleaned_data.get("certifications_text", ""),
+            field_label="Certifications",
+            item_max_len=80,
+        )
+
+    def clean_notes(self):
+        val = (self.cleaned_data.get("notes") or "").strip()
+        if not val:
+            return ""
+        return validate_safe_text(val, field_label="Operational notes", max_len=2000, required=False)
 
     def save(self, commit=True):
         instance = super().save(commit=False)

@@ -7,12 +7,6 @@
 <!-- Dashboard Hero Header -->
 <div class="fx-page-header d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
   <div>
-    <nav aria-label="breadcrumb">
-      <ol class="breadcrumb mb-1 small">
-        <li class="breadcrumb-item"><a href="{% url 'ui:home' %}">Overview</a></li>
-        <li class="breadcrumb-item active" aria-current="page">Audit &amp; Compliance Dashboard</li>
-      </ol>
-    </nav>
     <div class="d-flex align-items-center gap-2 mb-1">
       <h1 class="h3 fw-bold mb-0">Audit &amp; Compliance Dashboard</h1>
       <span class="badge bg-success-subtle text-success border border-success-subtle small">
@@ -24,9 +18,6 @@
     </div>
   </div>
   <div class="d-flex gap-2 flex-wrap align-items-center">
-    <a class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1" href="{% url 'ui:home' %}" data-action="go-back" data-fallback="{% url 'ui:home' %}">
-      {% icon 'arrow-left' 14 %} Back to Overview
-    </a>
     <a class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1" href="{% url 'audit:reports' %}">
       {% icon 'list-check' 14 %} Compliance reports
     </a>

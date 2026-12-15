@@ -4,12 +4,13 @@ from django import forms
 
 from apps.sites.models import Site, Zone
 from apps.tenancy.models import Membership
-from apps.ui.forms import BootstrapFormMixin
+from apps.ui.forms import BootstrapFormMixin, validate_safe_text
 
 from . import attributes as attrs
 from .models import Asset, AssetCategory, AssetComponent
 
 _TAG_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,39}")
+_SERIAL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{1,99}$")
 
 
 class _ZoneChoice(forms.ModelChoiceField):
@@ -57,16 +58,67 @@ class AssetForm(BootstrapFormMixin, forms.Form):
     site = _SiteChoice(queryset=Site.objects.none())
     zone = _ZoneChoice(queryset=Zone.objects.none(), required=False, label="Location (building / zone)",
                        empty_label="(none)")
-    manufacturer = forms.CharField(max_length=100, required=False, widget=forms.TextInput(attrs={"placeholder": "e.g. Carrier, Siemens"}))
-    model = forms.CharField(max_length=100, required=False, widget=forms.TextInput(attrs={"placeholder": "e.g. Model / Spec ID"}))
-    serial_number = forms.CharField(max_length=100, required=False, widget=forms.TextInput(attrs={"placeholder": "e.g. SN-849202"}))
-    purchase_date = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}))
-    commission_date = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}),
-                                      label="Commissioning date")
-    owner = _OwnerChoice(queryset=Membership.objects.none(), required=False, label="Owner / custodian",
-                         empty_label="(none)")
-    warranty_ref = forms.CharField(max_length=200, required=False, label="Warranty validation",
-                                   help_text="Free-text reference; coverage tracking arrives with the warranty module.")
+    manufacturer = forms.CharField(
+        max_length=100,
+        min_length=2,
+        required=True,
+        widget=forms.TextInput(attrs={
+            "placeholder": "e.g. Carrier, Siemens",
+            "required": "required",
+            "minlength": "2",
+            "maxlength": "100",
+        }),
+    )
+    model = forms.CharField(
+        max_length=100,
+        required=True,
+        widget=forms.TextInput(attrs={
+            "placeholder": "e.g. Model / Spec ID",
+            "required": "required",
+            "maxlength": "100",
+        }),
+    )
+    serial_number = forms.CharField(
+        max_length=100,
+        min_length=2,
+        required=True,
+        widget=forms.TextInput(attrs={
+            "placeholder": "e.g. SN-849202",
+            "required": "required",
+            "minlength": "2",
+            "maxlength": "100",
+            "pattern": r"^[A-Za-z0-9][A-Za-z0-9._/-]{1,99}$",
+            "title": "Serial number must be 2-100 characters: letters, digits, '.', '_', '/' or '-'.",
+        }),
+    )
+    purchase_date = forms.DateField(
+        required=True,
+        widget=forms.DateInput(attrs={"type": "date", "required": "required"}),
+    )
+    commission_date = forms.DateField(
+        required=True,
+        widget=forms.DateInput(attrs={"type": "date", "required": "required"}),
+        label="Commissioning date",
+    )
+    owner = _OwnerChoice(
+        queryset=Membership.objects.none(),
+        required=True,
+        label="Owner / custodian",
+        empty_label="Select Owner / Custodian...",
+    )
+    warranty_ref = forms.CharField(
+        max_length=200,
+        min_length=2,
+        required=True,
+        label="Warranty validation",
+        help_text="Free-text reference; coverage tracking arrives with the warranty module.",
+        widget=forms.TextInput(attrs={
+            "placeholder": "e.g. WRN-2026-001 or 2-year OEM warranty",
+            "required": "required",
+            "minlength": "2",
+            "maxlength": "200",
+        }),
+    )
     description = forms.CharField(
         required=False,
         widget=forms.Textarea(attrs={
@@ -88,10 +140,20 @@ class AssetForm(BootstrapFormMixin, forms.Form):
         for d in self.attribute_defs:  # the category's custom attributes become real, validated form fields
             self.fields[f"attr_{d['key']}"] = self._attribute_field(d, values.get(d["key"], ""))
         self.fields["category"].widget.attrs["data-category-reload"] = "1"
-        self.fields["category"].widget.attrs["required"] = "required"
-        self.fields["site"].widget.attrs["required"] = "required"
-        self.fields["asset_tag"].widget.attrs["required"] = "required"
-        self.fields["name"].widget.attrs["required"] = "required"
+        for req_field in (
+            "asset_tag",
+            "name",
+            "category",
+            "site",
+            "manufacturer",
+            "model",
+            "serial_number",
+            "purchase_date",
+            "commission_date",
+            "owner",
+            "warranty_ref",
+        ):
+            self.fields[req_field].widget.attrs["required"] = "required"
         self.fields["name"].widget.attrs.pop("maxlength", None)
         self.fields["category"].empty_label = "Select Category..."
         self.fields["site"].empty_label = "Select Site..."
@@ -126,9 +188,75 @@ class AssetForm(BootstrapFormMixin, forms.Form):
 
     def clean_description(self):
         desc = (self.cleaned_data.get("description") or "").strip()
-        if desc and any(c.isdigit() for c in desc):
+        if not desc:
+            return ""
+        validate_safe_text(desc, field_label="Description", max_len=2000, required=False)
+        if any(c.isdigit() for c in desc):
             raise forms.ValidationError("Description must contain only alphabetical characters and cannot contain numbers.")
         return desc
+
+    def clean_manufacturer(self):
+        val = validate_safe_text(
+            self.cleaned_data.get("manufacturer"),
+            field_label="Manufacturer",
+            max_len=100,
+            required=True,
+        )
+        if len(val) < 2:
+            raise forms.ValidationError("Manufacturer must be at least 2 characters.")
+        if not any(c.isalnum() for c in val):
+            raise forms.ValidationError("Manufacturer must include letters or numbers.")
+        return val
+
+    def clean_model(self):
+        val = validate_safe_text(
+            self.cleaned_data.get("model"),
+            field_label="Model",
+            max_len=100,
+            required=True,
+        )
+        if not any(c.isalnum() for c in val):
+            raise forms.ValidationError("Model must include letters or numbers.")
+        return val
+
+    def clean_serial_number(self):
+        val = (self.cleaned_data.get("serial_number") or "").strip()
+        if not val:
+            raise forms.ValidationError("Serial number is required.")
+        if not _SERIAL_RE.fullmatch(val):
+            raise forms.ValidationError(
+                "Serial number must be 2-100 characters: letters, digits, '.', '_', '/' or '-'."
+            )
+        return val
+
+    def clean_purchase_date(self):
+        val = self.cleaned_data.get("purchase_date")
+        if not val:
+            raise forms.ValidationError("Purchase date is required.")
+        if val.year < 1900:
+            raise forms.ValidationError("Enter a valid purchase date (year 1900 or later).")
+        return val
+
+    def clean_commission_date(self):
+        val = self.cleaned_data.get("commission_date")
+        if not val:
+            raise forms.ValidationError("Commissioning date is required.")
+        if val.year < 1900:
+            raise forms.ValidationError("Enter a valid commissioning date (year 1900 or later).")
+        return val
+
+    def clean_warranty_ref(self):
+        val = validate_safe_text(
+            self.cleaned_data.get("warranty_ref"),
+            field_label="Warranty validation",
+            max_len=200,
+            required=True,
+        )
+        if len(val) < 2:
+            raise forms.ValidationError("Warranty validation must be at least 2 characters.")
+        if not any(c.isalnum() for c in val):
+            raise forms.ValidationError("Warranty validation must include letters or numbers.")
+        return val
 
     def clean_asset_tag(self):
         tag = (self.cleaned_data.get("asset_tag") or "").strip()

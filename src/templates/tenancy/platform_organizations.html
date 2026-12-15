@@ -4,19 +4,10 @@
 {% block content %}
 <div class="fx-page-header">
   <div>
-    <nav aria-label="breadcrumb">
-      <ol class="breadcrumb mb-1 small">
-        <li class="breadcrumb-item"><a href="{% url 'platform_admin:overview' %}">Platform Overview</a></li>
-        <li class="breadcrumb-item active" aria-current="page">Organizations</li>
-      </ol>
-    </nav>
     <h1>Organizations</h1>
     <div class="text-body-secondary">Platform tenant management (Total: {{ total_count }} · Active: {{ active_count }} · Inactive/Suspended: {{ suspended_count }})</div>
   </div>
   <div class="d-flex gap-2 align-items-center">
-    <a class="btn btn-outline-secondary" href="{% url 'platform_admin:overview' %}" data-action="go-back" data-fallback="{% url 'platform_admin:overview' %}">
-      {% icon 'arrow-left' 15 cls='me-1' %} Back
-    </a>
     <a class="btn btn-primary" href="{% url 'platform_admin:organization_create' %}">
       {% icon 'plus' 15 cls='me-1' %} New Organization
     </a>
@@ -185,12 +176,24 @@
 
                       <div class="mb-3">
                         <label class="form-label fw-bold" for="new_password_{{ org.pk }}">New Password <span class="text-danger">*</span></label>
-                        <input type="password" class="form-control" id="new_password_{{ org.pk }}" name="new_password" required minlength="8" placeholder="Enter new password (min 8 characters)">
+                        <div class="input-group">
+                          <input type="password" class="form-control" id="new_password_{{ org.pk }}" name="new_password" required minlength="12" placeholder="Enter new password (min 12 characters)" autocomplete="new-password">
+                          <button class="btn btn-outline-secondary fx-password-toggle" type="button" aria-label="Toggle password visibility" title="Show password" data-target="new_password_{{ org.pk }}" tabindex="-1">
+                            <span class="fx-pw-show">{% icon 'eye' 16 %}</span>
+                            <span class="fx-pw-hide d-none">{% icon 'eye-off' 16 %}</span>
+                          </button>
+                        </div>
                       </div>
 
                       <div class="mb-3">
                         <label class="form-label fw-bold" for="confirm_password_{{ org.pk }}">Confirm Password <span class="text-danger">*</span></label>
-                        <input type="password" class="form-control" id="confirm_password_{{ org.pk }}" name="confirm_password" required minlength="8" placeholder="Confirm new password">
+                        <div class="input-group">
+                          <input type="password" class="form-control" id="confirm_password_{{ org.pk }}" name="confirm_password" required minlength="12" placeholder="Confirm new password" autocomplete="new-password">
+                          <button class="btn btn-outline-secondary fx-password-toggle" type="button" aria-label="Toggle password visibility" title="Show password" data-target="confirm_password_{{ org.pk }}" tabindex="-1">
+                            <span class="fx-pw-show">{% icon 'eye' 16 %}</span>
+                            <span class="fx-pw-hide d-none">{% icon 'eye-off' 16 %}</span>
+                          </button>
+                        </div>
                       </div>
                     </div>
                     <div class="modal-footer">

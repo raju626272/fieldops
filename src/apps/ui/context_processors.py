@@ -430,13 +430,13 @@ def _build_tenant_nav(membership, is_owner):
 def _build_breadcrumbs(request):
     """Generates structured breadcrumbs and back URL for sub-screens across all modules."""
     path = getattr(request, "path", "").rstrip("/")
-    if not path or path in ("/app", "/app/portal", "/platform", "/platform/organizations"):
+    if not path or path in ("/app", "/app/portal", "/platform", "/platform/overview"):
         return [], None
 
     crumbs = []
     user = getattr(request, "user", None)
     if getattr(user, "is_platform_admin", False) and not getattr(request, "membership", None):
-        crumbs.append({"label": "Platform", "url": _safe_reverse("platform_admin:organizations")})
+        crumbs.append({"label": "Platform Overview", "url": _safe_reverse("platform_admin:overview")})
     elif getattr(request, "membership", None) and is_client_membership(request.membership):
         crumbs.append({"label": "Portal", "url": _safe_reverse("portal:dashboard")})
     else:
@@ -491,9 +491,11 @@ def _build_breadcrumbs(request):
         ("/app/portal/requests", "My Requests", "portal:requests_list"),
         ("/app/portal/scan", "Scan QR", "portal:scan"),
         ("/app/portal", "Client Portal", "portal:dashboard"),
-        ("/platform/organizations/create", "New Organization", "platform_admin:organization_create"),
+        ("/accounts/password-change", "Change Password", "accounts:password_change"),
+        ("/accounts/profile", "My Profile", "accounts:profile"),
         ("/platform/organizations", "Organizations", "platform_admin:organizations"),
         ("/platform/audit", "Platform Audit Trail", "platform_admin:audit"),
+        ("/platform/incidents", "Incident Dashboard", "platform_admin:incident_dashboard"),
         ("/platform/overview", "Platform Overview", "platform_admin:overview"),
     ]
 
@@ -507,6 +509,10 @@ def _build_breadcrumbs(request):
         prefix, label, viewname = matched_mod
         url = _safe_reverse(viewname) or (prefix + "/")
         if path == prefix:
+            if prefix == "/accounts/password-change":
+                profile_url = _safe_reverse("accounts:profile")
+                if profile_url:
+                    crumbs.append({"label": "My Profile", "url": profile_url})
             crumbs.append({"label": label, "url": None})
         else:
             crumbs.append({"label": label, "url": url})

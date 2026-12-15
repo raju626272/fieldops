@@ -754,11 +754,22 @@ window.fxNormalizePhoneInput = function (raw) {
     }
 
     if (validity.rangeUnderflow) {
-      return "Value must be at least " + field.min + ".";
+      return label + " must be at least " + field.min + ".";
     }
 
     if (validity.rangeOverflow) {
-      return "Value must not exceed " + field.max + ".";
+      return label + " must not exceed " + field.max + ".";
+    }
+
+    if (validity.stepMismatch) {
+      if (field.step === "1") {
+        return label + " must be a whole number.";
+      }
+      return field.validationMessage || "Please enter a valid step value for " + label + ".";
+    }
+
+    if (validity.badInput) {
+      return "Please enter a valid number for " + label + ".";
     }
 
     if (validity.patternMismatch) {
@@ -890,6 +901,29 @@ window.fxNormalizePhoneInput = function (raw) {
       }
     }
 
+    if (isValid && field.dataset && field.dataset.liveValidate === "true" && field.value.trim()) {
+      if (/<[^>]*>|javascript:/i.test(field.value)) {
+        isValid = false;
+        customMsg = getFieldLabel(field) + " cannot contain HTML tags or script patterns.";
+      }
+    }
+
+    if (isValid && field.dataset && field.dataset.csvAlpha === "true" && field.value.trim()) {
+      var csvParts = field.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+      if (csvParts.length > 25) {
+        isValid = false;
+        customMsg = getFieldLabel(field) + " cannot contain more than 25 entries.";
+      } else {
+        for (var ci = 0; ci < csvParts.length; ci++) {
+          if (!/[a-zA-Z]/.test(csvParts[ci])) {
+            isValid = false;
+            customMsg = "Each entry must include alphabetical characters (e.g. '" + csvParts[ci] + "' is invalid).";
+            break;
+          }
+        }
+      }
+    }
+
     if (!isValid) {
       var msg = customMsg || getErrorMessage(field);
       showFieldError(field, msg);
@@ -967,6 +1001,13 @@ window.fxNormalizePhoneInput = function (raw) {
       if (occEl && occEl.value) {
         validateField(occEl);
       }
+    }
+  });
+
+  document.addEventListener("focusout", function (e) {
+    var field = e.target;
+    if (field && field.dataset && field.dataset.liveValidate === "true") {
+      validateField(field);
     }
   });
 
@@ -1692,7 +1733,30 @@ window.fxNormalizePhoneInput = function (raw) {
         firstInvalid = firstInvalid || postalEl;
       }
 
-      if (!isValid) {
+      if (isValid && field.dataset && field.dataset.liveValidate === "true" && field.value.trim()) {
+      if (/<[^>]*>|javascript:/i.test(field.value)) {
+        isValid = false;
+        customMsg = getFieldLabel(field) + " cannot contain HTML tags or script patterns.";
+      }
+    }
+
+    if (isValid && field.dataset && field.dataset.csvAlpha === "true" && field.value.trim()) {
+      var csvParts = field.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+      if (csvParts.length > 25) {
+        isValid = false;
+        customMsg = getFieldLabel(field) + " cannot contain more than 25 entries.";
+      } else {
+        for (var ci = 0; ci < csvParts.length; ci++) {
+          if (!/[a-zA-Z]/.test(csvParts[ci])) {
+            isValid = false;
+            customMsg = "Each entry must include alphabetical characters (e.g. '" + csvParts[ci] + "' is invalid).";
+            break;
+          }
+        }
+      }
+    }
+
+    if (!isValid) {
         e.preventDefault();
         e.stopImmediatePropagation();
         if (firstInvalid) {
@@ -1725,10 +1789,16 @@ window.fxNormalizePhoneInput = function (raw) {
     var tagEl = form.querySelector("input[name='asset_tag']");
     var catEl = form.querySelector("select[name='category']");
     var siteEl = form.querySelector("select[name='site']");
-    var descEl = form.querySelector("textarea[name='description']");
-    var reasonEl = form.querySelector("input[name='reason'], textarea[name='reason']");
+    var zoneEl = form.querySelector("select[name='zone']");
+    var mfgEl = form.querySelector("input[name='manufacturer']");
+    var modelEl = form.querySelector("input[name='model']");
+    var serialEl = form.querySelector("input[name='serial_number']");
     var purchaseEl = form.querySelector("input[name='purchase_date']");
     var commEl = form.querySelector("input[name='commission_date']");
+    var ownerEl = form.querySelector("select[name='owner']");
+    var warrantyEl = form.querySelector("input[name='warranty_ref']");
+    var descEl = form.querySelector("textarea[name='description']");
+    var reasonEl = form.querySelector("input[name='reason'], textarea[name='reason']");
 
     function validateName() {
       if (!nameEl) return true;
@@ -1800,21 +1870,178 @@ window.fxNormalizePhoneInput = function (raw) {
       tagEl.addEventListener("blur", validateTag);
     }
 
-    function validateDates() {
-      if (purchaseEl && commEl && purchaseEl.value && commEl.value) {
-        if (new Date(commEl.value) < new Date(purchaseEl.value)) {
-          setFieldError(commEl, "Commissioning date cannot be before the purchase date.");
-          return false;
+    function filterZonesBySite() {
+      if (!siteEl || !zoneEl) return;
+      var selOpt = siteEl.options[siteEl.selectedIndex];
+      var siteText = selOpt && siteEl.value ? selOpt.textContent : "";
+      var siteCode = siteText.indexOf(" · ") !== -1 ? siteText.split(" · ")[0].trim() : "";
+      Array.from(zoneEl.options).forEach(function (opt) {
+        if (!opt.value) {
+          opt.hidden = false;
+          opt.disabled = false;
+          return;
+        }
+        if (!siteCode) {
+          opt.hidden = false;
+          opt.disabled = false;
         } else {
-          clearFieldError(commEl);
+          var matches = opt.textContent.indexOf(siteCode + " · ") === 0;
+          opt.hidden = !matches;
+          opt.disabled = !matches;
+        }
+      });
+      if (zoneEl.value) {
+        var curZoneOpt = zoneEl.options[zoneEl.selectedIndex];
+        if (curZoneOpt && curZoneOpt.disabled) {
+          zoneEl.value = "";
         }
       }
+      clearFieldError(zoneEl);
+    }
+
+    function validateZone() {
+      if (!siteEl || !zoneEl || !zoneEl.value) return true;
+      var curZoneOpt = zoneEl.options[zoneEl.selectedIndex];
+      if (curZoneOpt && curZoneOpt.disabled) {
+        setFieldError(zoneEl, "This location does not belong to the selected site.");
+        return false;
+      }
+      clearFieldError(zoneEl);
       return true;
     }
 
-    if (purchaseEl && commEl) {
-      purchaseEl.addEventListener("change", validateDates);
-      commEl.addEventListener("change", validateDates);
+    function validateSafeRequiredText(el, label, minLen, maxLen) {
+      if (!el) return true;
+      var val = (el.value || "").trim();
+      if (!val) {
+        setFieldError(el, label + " is required.");
+        return false;
+      }
+      if (val.length < minLen) {
+        setFieldError(el, label + " must be at least " + minLen + " characters.");
+        return false;
+      }
+      if (val.length > maxLen) {
+        setFieldError(el, label + " cannot exceed " + maxLen + " characters.");
+        return false;
+      }
+      if (/<[^>]*>|[<>]|javascript:/i.test(val)) {
+        setFieldError(el, label + " cannot contain HTML tags or script injection patterns.");
+        return false;
+      }
+      if (!/[a-zA-Z0-9]/.test(val)) {
+        setFieldError(el, label + " must include letters or numbers.");
+        return false;
+      }
+      clearFieldError(el);
+      return true;
+    }
+
+    function validateSerial() {
+      if (!serialEl) return true;
+      var val = (serialEl.value || "").trim();
+      if (!val) {
+        setFieldError(serialEl, "Serial number is required.");
+        return false;
+      }
+      if (!/^[A-Za-z0-9][A-Za-z0-9._\/-]{1,99}$/.test(val)) {
+        setFieldError(serialEl, "Serial number must be 2-100 characters: letters, digits, '.', '_', '/' or '-'.");
+        return false;
+      }
+      clearFieldError(serialEl);
+      return true;
+    }
+
+    function validateDates(showRequired) {
+      var ok = true;
+      if (purchaseEl) {
+        if (showRequired && !purchaseEl.value) {
+          setFieldError(purchaseEl, "Purchase date is required.");
+          ok = false;
+        } else if (purchaseEl.value) {
+          var py = new Date(purchaseEl.value).getFullYear();
+          if (isNaN(py) || py < 1900) {
+            setFieldError(purchaseEl, "Enter a valid purchase date (year 1900 or later).");
+            ok = false;
+          } else {
+            clearFieldError(purchaseEl);
+          }
+        }
+      }
+      if (commEl) {
+        if (showRequired && !commEl.value) {
+          setFieldError(commEl, "Commissioning date is required.");
+          ok = false;
+        } else if (commEl.value) {
+          var cy = new Date(commEl.value).getFullYear();
+          if (isNaN(cy) || cy < 1900) {
+            setFieldError(commEl, "Enter a valid commissioning date (year 1900 or later).");
+            ok = false;
+          } else if (purchaseEl && purchaseEl.value && new Date(commEl.value) < new Date(purchaseEl.value)) {
+            setFieldError(commEl, "Commissioning date cannot be before the purchase date.");
+            ok = false;
+          } else {
+            clearFieldError(commEl);
+          }
+        }
+      }
+      return ok;
+    }
+
+    if (mfgEl) {
+      mfgEl.addEventListener("input", function () {
+        if (this.classList.contains("is-invalid") || this.value.trim()) {
+          validateSafeRequiredText(this, "Manufacturer", 2, 100);
+        }
+      });
+      mfgEl.addEventListener("blur", function () { validateSafeRequiredText(this, "Manufacturer", 2, 100); });
+    }
+
+    if (modelEl) {
+      modelEl.addEventListener("input", function () {
+        if (this.classList.contains("is-invalid") || this.value.trim()) {
+          validateSafeRequiredText(this, "Model", 1, 100);
+        }
+      });
+      modelEl.addEventListener("blur", function () { validateSafeRequiredText(this, "Model", 1, 100); });
+    }
+
+    if (serialEl) {
+      serialEl.addEventListener("input", function () {
+        if (this.classList.contains("is-invalid") || this.value.trim()) {
+          validateSerial();
+        }
+      });
+      serialEl.addEventListener("blur", validateSerial);
+    }
+
+    if (warrantyEl) {
+      warrantyEl.addEventListener("input", function () {
+        if (this.classList.contains("is-invalid") || this.value.trim()) {
+          validateSafeRequiredText(this, "Warranty validation", 2, 200);
+        }
+      });
+      warrantyEl.addEventListener("blur", function () { validateSafeRequiredText(this, "Warranty validation", 2, 200); });
+    }
+
+    if (purchaseEl) {
+      purchaseEl.addEventListener("change", function () { validateDates(false); });
+      purchaseEl.addEventListener("blur", function () { validateDates(true); });
+    }
+    if (commEl) {
+      commEl.addEventListener("change", function () { validateDates(false); });
+      commEl.addEventListener("blur", function () { validateDates(true); });
+    }
+
+    if (ownerEl) {
+      ownerEl.addEventListener("change", function () {
+        if (this.value) clearFieldError(this);
+        else setFieldError(this, "Owner / custodian is required.");
+      });
+    }
+
+    if (zoneEl) {
+      zoneEl.addEventListener("change", validateZone);
     }
 
     if (descEl) {
@@ -1858,8 +2085,11 @@ window.fxNormalizePhoneInput = function (raw) {
     }
 
     if (siteEl) {
+      filterZonesBySite();
       siteEl.addEventListener("change", function () {
         if (this.value) clearFieldError(this);
+        else setFieldError(this, "Site is required.");
+        filterZonesBySite();
       });
     }
 
@@ -1875,10 +2105,24 @@ window.fxNormalizePhoneInput = function (raw) {
         setFieldError(siteEl, "Site is required.");
         valid = false;
       }
-      if (!validateDates()) valid = false;
-      if (descEl && descEl.value && /\d/.test(descEl.value)) {
-        setFieldError(descEl, "Description must contain only alphabetical characters and cannot contain numbers.");
+      if (!validateZone()) valid = false;
+      if (!validateSafeRequiredText(mfgEl, "Manufacturer", 2, 100)) valid = false;
+      if (!validateSafeRequiredText(modelEl, "Model", 1, 100)) valid = false;
+      if (!validateSerial()) valid = false;
+      if (!validateDates(true)) valid = false;
+      if (ownerEl && !ownerEl.value) {
+        setFieldError(ownerEl, "Owner / custodian is required.");
         valid = false;
+      }
+      if (!validateSafeRequiredText(warrantyEl, "Warranty validation", 2, 200)) valid = false;
+      if (descEl && descEl.value) {
+        if (/<[^>]*>|[<>]|javascript:/i.test(descEl.value)) {
+          setFieldError(descEl, "Description cannot contain HTML tags or script injection patterns.");
+          valid = false;
+        } else if (/\d/.test(descEl.value)) {
+          setFieldError(descEl, "Description must contain only alphabetical characters and cannot contain numbers.");
+          valid = false;
+        }
       }
       if (reasonEl && reasonEl.value && /\d/.test(reasonEl.value)) {
         setFieldError(reasonEl, "Reason must contain only alphabetical characters and cannot contain numbers.");
@@ -2298,6 +2542,13 @@ window.fxNormalizePhoneInput = function (raw) {
   });
 
   // Global Delegated Country-to-State & State-to-City Cascading & Visibility Guard
+  document.addEventListener("focusout", function (e) {
+    var field = e.target;
+    if (field && field.dataset && field.dataset.liveValidate === "true") {
+      validateField(field);
+    }
+  });
+
   document.addEventListener("change", function (e) {
     if (e.target && e.target.id === "id_country") {
       var form = e.target.closest("form");
@@ -2801,6 +3052,13 @@ window.fxNormalizePhoneInput = function (raw) {
    ========================================================================== */
 (function () {
   // 1. Auto-submit dropdowns: <select data-auto-submit="change">
+  document.addEventListener("focusout", function (e) {
+    var field = e.target;
+    if (field && field.dataset && field.dataset.liveValidate === "true") {
+      validateField(field);
+    }
+  });
+
   document.addEventListener("change", function (e) {
     var sel = e.target.closest("[data-auto-submit='change']");
     if (sel && sel.form) {

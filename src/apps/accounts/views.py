@@ -19,7 +19,7 @@ from apps.audit import services as audit
 from apps.core.net import client_ip
 
 from . import services
-from .forms import EmailAuthenticationForm, ProfileForm
+from .forms import EmailAuthenticationForm, ProfileForm, StyledPasswordChangeForm, StyledSetPasswordForm
 
 _WEB_LOGIN_FALLBACK_CACHE = LocMemCache("fieldops-web-login-throttle", {})
 _UNSAFE_NEXT_CHARS = frozenset({'"', "'", "<", ">", "\\", "\r", "\n"})
@@ -266,6 +266,7 @@ class PasswordResetView(auth_views.PasswordResetView):
 
 class PasswordResetConfirmView(auth_views.PasswordResetConfirmView):
     template_name = "accounts/password_reset_confirm.html"
+    form_class = StyledSetPasswordForm
     success_url = reverse_lazy("accounts:login")
 
     def form_valid(self, form):
@@ -282,6 +283,7 @@ class PasswordResetConfirmView(auth_views.PasswordResetConfirmView):
 
 class PasswordChangeView(auth_views.PasswordChangeView):
     template_name = "accounts/password_change.html"
+    form_class = StyledPasswordChangeForm
     success_url = reverse_lazy("accounts:profile")
 
     def form_valid(self, form):

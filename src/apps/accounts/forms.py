@@ -1,5 +1,5 @@
 from django import forms
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, SetPasswordForm
 
 from apps.ui.forms import BootstrapFormMixin, validate_phone_number
 
@@ -49,3 +49,38 @@ class ProfileForm(BootstrapFormMixin, forms.ModelForm):
 
     def clean_phone(self):
         return validate_phone_number(self.cleaned_data.get("phone"))
+
+
+def _configure_password_widgets(form_obj, *, include_old: bool = False):
+    """Apply consistent placeholders and autocomplete hints to password change/reset forms."""
+    if include_old and "old_password" in form_obj.fields:
+        form_obj.fields["old_password"].widget.attrs.update({
+            "placeholder": "Enter your current password",
+            "autocomplete": "current-password",
+        })
+    if "new_password1" in form_obj.fields:
+        form_obj.fields["new_password1"].widget.attrs.update({
+            "placeholder": "Enter new password (min 12 characters)",
+            "autocomplete": "new-password",
+        })
+    if "new_password2" in form_obj.fields:
+        form_obj.fields["new_password2"].widget.attrs.update({
+            "placeholder": "Re-enter new password",
+            "autocomplete": "new-password",
+        })
+
+
+class StyledPasswordChangeForm(BootstrapFormMixin, PasswordChangeForm):
+    """Password change form styled with Bootstrap 5 form-control classes."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _configure_password_widgets(self, include_old=True)
+
+
+class StyledSetPasswordForm(BootstrapFormMixin, SetPasswordForm):
+    """Password reset confirm form styled with Bootstrap 5 form-control classes."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _configure_password_widgets(self, include_old=False)
