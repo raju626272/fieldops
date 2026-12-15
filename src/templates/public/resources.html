@@ -3,6 +3,11 @@
 
 {% block title %}Resources &middot; FieldOps Nexus{% endblock %}
 
+{% block meta_description %}Access technical whitepapers, maintenance best practice documentation, and enterprise reliability guides from FieldOps Nexus.{% endblock %}
+{% block canonical_url %}{% if request %}{{ request.scheme }}://{{ request.get_host }}{% endif %}/resources/{% endblock %}
+{% block og_title %}Operational Guides, Whitepapers &amp; Case Studies &middot; FieldOps Nexus{% endblock %}
+{% block og_description %}Access technical whitepapers, maintenance best practice documentation, and enterprise reliability guides from FieldOps Nexus.{% endblock %}
+
 {% block extra_css %}
 {{ block.super }}
 <link rel="preload" as="image" href="{% static 'images/resources_hero.webp' %}" fetchpriority="high">

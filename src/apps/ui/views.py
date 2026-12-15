@@ -1,3 +1,5 @@
+from xml.sax.saxutils import escape as xml_escape
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
@@ -14,7 +16,13 @@ from apps.tenancy.models import Membership
 
 from .forms import ClientOnboardingForm, DashboardFilterForm
 from .pagination import paginate_dashboard_queryset
-from .public_catalog import DETAIL_PAGES, get_catalog_item
+from .public_catalog import (
+    DETAIL_PAGES,
+    MODULE_SLUGS,
+    PRODUCT_SLUGS,
+    SOLUTIONS_SLUGS,
+    get_catalog_item,
+)
 from .utils import is_client_membership
 
 PRD_MODULES = [
@@ -50,6 +58,7 @@ def public_product(request, slug):
     item = get_catalog_item("product", slug_lower)
     if not item:
         raise Http404(f"Product '{slug}' not found.")
+    canonical_url = f"{request.scheme}://{request.get_host()}/product/{slug_lower}/"
     return render(
         request,
         "public/detail.html",
@@ -60,6 +69,7 @@ def public_product(request, slug):
             "section_url": "/product/",
             "item": item,
             "selected_slug": slug_lower,
+            "canonical_url": canonical_url,
         },
     )
 
@@ -78,6 +88,7 @@ def public_solution(request, slug):
     if not item:
         raise Http404(f"Solution '{slug}' not found.")
     canonical_slug = next((k for k, v in DETAIL_PAGES.items() if v == item), slug_lower)
+    canonical_url = f"{request.scheme}://{request.get_host()}/solutions/{canonical_slug}/"
     return render(
         request,
         "public/detail.html",
@@ -88,6 +99,7 @@ def public_solution(request, slug):
             "section_url": "/solutions/",
             "item": item,
             "selected_slug": canonical_slug,
+            "canonical_url": canonical_url,
         },
     )
 
@@ -102,6 +114,7 @@ def public_module(request, module_id):
     if not item:
         raise Http404(f"Module '{module_id}' not found.")
     canonical_slug = next((k for k, v in DETAIL_PAGES.items() if v == item), slug_lower)
+    canonical_url = f"{request.scheme}://{request.get_host()}/platform/{canonical_slug}/"
     return render(
         request,
         "public/detail.html",
@@ -112,6 +125,7 @@ def public_module(request, module_id):
             "section_url": "/platform/",
             "item": item,
             "selected_slug": canonical_slug,
+            "canonical_url": canonical_url,
         },
     )
 
@@ -272,6 +286,49 @@ def public_contact_sales(request):
     return render(request, "public/contact_sales.html", {"active_page": "contact_sales"})
 
 
+def public_sitemap_xml(request):
+    """Generate XML sitemap covering public static and catalog pages."""
+    base = f"{request.scheme}://{request.get_host()}"
+    urls = [
+        "/",
+        "/features/",
+        "/product/",
+        "/solutions/",
+        "/platform/",
+        "/resources/",
+        "/about/",
+        "/contact-sales/",
+        "/sitemap/",
+        "/legal/privacy-policy/",
+        "/legal/terms-of-service/",
+        "/legal/disclaimer/",
+        "/legal/cookie-policy/",
+    ]
+    for slug in sorted(PRODUCT_SLUGS):
+        urls.append(f"/product/{slug}/")
+    for slug in sorted(SOLUTIONS_SLUGS):
+        urls.append(f"/solutions/{slug}/")
+    for slug in sorted(MODULE_SLUGS):
+        urls.append(f"/platform/{slug}/")
+
+    lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ]
+    for path in urls:
+        lines.extend(
+            [
+                "  <url>",
+                f"    <loc>{xml_escape(f'{base}{path}')}</loc>",
+                "    <changefreq>weekly</changefreq>",
+                "    <priority>0.8</priority>",
+                "  </url>",
+            ]
+        )
+    lines.append("</urlset>")
+    return HttpResponse("\n".join(lines), content_type="application/xml; charset=utf-8")
+
+
 def public_sitemap(request):
     title = "Platform Sitemap & Directory"
     content = (
@@ -325,7 +382,7 @@ def public_sitemap(request):
         "  </div>"
         "</div>"
     )
-    return render(request, "public/legal.html", {"active_page": "sitemap", "selected_slug": "sitemap", "title": title, "content": content})
+    return render(request, "public/sitemap.html", {"active_page": "sitemap", "selected_slug": "sitemap", "title": title, "content": content})
 
 
 class ActivityEntry:
