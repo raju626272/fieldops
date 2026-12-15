@@ -14,15 +14,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // =========================================================================
 
-  // 1. Dynamic Title on Tab Visibility Change
+  // 1. Dynamic Title Preservation
 
   // =========================================================================
 
+  const initialDocumentTitle = document.title;
+
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      document.title = 'FieldOps Nexus — Field Service Management Platform';
-    } else if (document.visibilityState === 'hidden') {
-      document.title = 'FieldOps Nexus ';
+    if (document.visibilityState === 'visible' && initialDocumentTitle) {
+      document.title = initialDocumentTitle;
     }
   });
 
@@ -110,6 +110,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let activeMenu = null;
 
+  let openTriggerMode = null;
+
 
 
   const cancelClose = () => {
@@ -126,11 +128,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
 
-  const openMega = (menuId) => {
+  const openMega = (menuId, mode = 'click') => {
 
     cancelClose();
 
     activeMenu = menuId;
+
+    openTriggerMode = mode;
 
     if (pubHeader) pubHeader.classList.add('has-mega-open');
 
@@ -172,6 +176,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const scheduleClose = () => {
 
+    if (openTriggerMode === 'click') return;
+
     cancelClose();
 
     closeTimer = setTimeout(() => {
@@ -189,6 +195,8 @@ document.addEventListener('DOMContentLoaded', () => {
     cancelClose();
 
     activeMenu = null;
+
+    openTriggerMode = null;
 
     if (pubHeader) pubHeader.classList.remove('has-mega-open');
 
@@ -212,7 +220,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
 
-    btn.addEventListener('mouseenter', () => openMega(menuId));
+    btn.addEventListener('mouseenter', () => {
+
+      if (!(activeMenu === menuId && openTriggerMode === 'click')) {
+
+        openMega(menuId, 'hover');
+
+      }
+
+    });
 
     btn.addEventListener('mouseleave', scheduleClose);
 
@@ -226,13 +242,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
       cancelClose();
 
-      if (activeMenu === menuId) {
+      if (activeMenu === menuId && openTriggerMode === 'click') {
 
         closeMega();
 
       } else {
 
-        openMega(menuId);
+        openMega(menuId, 'click');
 
       }
 
@@ -350,13 +366,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
         document.querySelectorAll('.fx-mobile-accordion-content').forEach(c => c.classList.remove('is-open'));
 
-        document.querySelectorAll('[data-fx-mobile-accordion]').forEach(b => b.classList.remove('is-active'));
+        document.querySelectorAll('[data-fx-mobile-accordion]').forEach(b => {
+
+          b.classList.remove('is-active');
+
+          b.setAttribute('aria-expanded', 'false');
+
+        });
 
         if (!isOpen) {
 
           content.classList.add('is-open');
 
           accBtn.classList.add('is-active');
+
+          accBtn.setAttribute('aria-expanded', 'true');
 
         }
 
@@ -770,37 +794,101 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // =========================================================================
 
-  // 5. Reveal On Scroll Observer
+  // 5. Reveal On Scroll Observer + Viewport Backfill (No Stuck-Hidden Sections)
 
   // =========================================================================
 
-  const revealElements = document.querySelectorAll('.landing-reveal, .fx-reveal');
+  const revealElements = Array.from(document.querySelectorAll('.landing-reveal, .fx-reveal'));
+
+  const revealElement = (el, observer) => {
+
+    if (!el.classList.contains('is-visible')) {
+
+      el.classList.add('is-visible');
+
+    }
+
+    el.style.opacity = '';
+
+    el.style.transform = '';
+
+    if (observer) {
+
+      observer.unobserve(el);
+
+    }
+
+  };
+
+  let revealObserver = null;
+
+  const revealVisibleOrAbove = () => {
+
+    const viewBottom = (window.innerHeight || document.documentElement.clientHeight || 800) + 120;
+
+    revealElements.forEach((el) => {
+
+      if (el.classList.contains('is-visible')) return;
+
+      const rect = el.getBoundingClientRect();
+
+      if (rect.top <= viewBottom) {
+
+        revealElement(el, revealObserver);
+
+      }
+
+    });
+
+  };
 
   if ('IntersectionObserver' in window) {
 
-    const observer = new IntersectionObserver((entries) => {
+    revealObserver = new IntersectionObserver((entries) => {
 
       entries.forEach(entry => {
 
         if (entry.isIntersecting) {
 
-          entry.target.classList.add('is-visible');
-
-          observer.unobserve(entry.target);
+          revealElement(entry.target, revealObserver);
 
         }
 
       });
 
-    }, { threshold: 0.08, rootMargin: '0px 0px -20px 0px' });
+    }, { threshold: 0.01, rootMargin: '80px 0px 80px 0px' });
 
+    revealElements.forEach(el => revealObserver.observe(el));
 
+    let revealRaf = null;
 
-    revealElements.forEach(el => observer.observe(el));
+    const scheduleRevealBackfill = () => {
+
+      if (revealRaf) return;
+
+      revealRaf = window.requestAnimationFrame(() => {
+
+        revealRaf = null;
+
+        revealVisibleOrAbove();
+
+      });
+
+    };
+
+    window.addEventListener('scroll', scheduleRevealBackfill, { passive: true });
+
+    window.addEventListener('resize', scheduleRevealBackfill, { passive: true });
+
+    window.addEventListener('hashchange', scheduleRevealBackfill);
+
+    window.addEventListener('load', revealVisibleOrAbove, { once: true });
+
+    revealVisibleOrAbove();
 
   } else {
 
-    revealElements.forEach(el => el.classList.add('is-visible'));
+    revealElements.forEach(el => revealElement(el, null));
 
   }
 
@@ -878,7 +966,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
           closeMobileNav();
 
-          const navH = 76;
+          const navH = pubHeader ? Math.ceil(pubHeader.getBoundingClientRect().height) + 12 : 96;
 
           const top = targetEl.getBoundingClientRect().top + window.scrollY - navH;
 
@@ -2637,56 +2725,12 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   // =========================================================================
-  // 15. Anime.js Staggered Card Entrance & Button Micro-Glow
+  // 15. Card Reveal Cleanup & CTA Micro-Glow
   // =========================================================================
   const initStaggeredCards = () => {
     const cardContainers = document.querySelectorAll('.fx-module-grid, .fx-advantage-section .row.g-3');
     if (!cardContainers.length) return;
-
-    const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    if (prefersReducedMotion || typeof window.anime !== 'function') {
-      cardContainers.forEach(container => {
-        container.querySelectorAll('.module-card, .fx-pill-card, .landing-reveal').forEach(card => {
-          card.classList.add('is-visible');
-        });
-      });
-      return;
-    }
-
-    if (!('IntersectionObserver' in window)) {
-      cardContainers.forEach(container => {
-        container.querySelectorAll('.module-card, .fx-pill-card, .landing-reveal').forEach(card => {
-          card.classList.add('is-visible');
-        });
-      });
-      return;
-    }
-
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (!entry.isIntersecting) return;
-        const container = entry.target;
-        observer.unobserve(container);
-
-        const cards = container.querySelectorAll('.module-card, .fx-pill-card, .landing-reveal');
-        if (!cards.length) return;
-
-        window.anime({
-          targets: cards,
-          opacity: [0, 1],
-          translateY: [24, 0],
-          delay: window.anime.stagger(65, { start: 100 }),
-          duration: 700,
-          easing: 'easeOutCubic',
-          complete: () => {
-            cards.forEach(c => c.classList.add('is-visible'));
-          }
-        });
-      });
-    }, { threshold: 0.1, rootMargin: '0px 0px -30px 0px' });
-
-    cardContainers.forEach(c => observer.observe(c));
+    revealVisibleOrAbove();
   };
 
   const initCtaMicroGlow = () => {
