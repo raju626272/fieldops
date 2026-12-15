@@ -13,7 +13,7 @@ Organization (tenant; status ACTIVE|SUSPENDED)
 - Constraints: unique lower(email); unique lower(org name) and slug; unique (user, org); unique role name per org (case-insensitive); one system role per key per org; unique (role, permission) and (membership, role).
 - Invariants (services): an org always keeps >= 1 Owner; only Owners grant/revoke Owner; roles must belong to the same org; users cannot change their own access.
 
-Future entities from HPE section 8.2 are added by their phase (Site, Zone, Asset, ... see `TRACEABILITY.md`); each extends `TenantOwnedModel`.
+Future entities from HPE section 8.2 are added by their phase (Site, Zone, Asset, ... see [REQUIREMENTS_TRACEABILITY_MATRIX.md](REQUIREMENTS_TRACEABILITY_MATRIX.md)); each extends `TenantOwnedModel`.
 
 # Phase 1 additions (M01, M02, M03)
 ```
@@ -95,3 +95,148 @@ WorkOrder.source_type / source_id: SERVICE_REQUEST (id = request) | PREVENTIVE_M
 - M13 `portal`: `PortalAccount` (one per membership, client-only members, enabled flag, company); `PortalAssetGrant` (unique account+asset). A client's request is an M05 `ServiceRequest` (`reported_by` = membership); there is no portal-specific request table.
 - M14 `dashboards`: no tables; aggregates over WorkOrder, WorkOrderLabor, Downtime, Asset, MaintenanceCycle, ServiceRequest, SLATracking / SLABreach, StockMovement / StockBalance, CoverageAgreement.
 - M15 `audit`: `AuditLog.site_id` (nullable UUID, derived from the audited record); permissions `audit.view` (site-scoped) and `audit.export`.
+
+---
+
+## Integrated Entity-Relationship Diagram (M01 – M15)
+
+```mermaid
+erDiagram
+    Organization ||--o{ Membership : has
+    User ||--o{ Membership : holds
+    Organization ||--o{ Role : defines
+    Membership ||--o{ MembershipRole : assigned
+    Role ||--o{ MembershipRole : grants
+    Role ||--o{ RolePermission : includes
+    Permission ||--o{ RolePermission : mapped
+
+    Organization ||--o{ Site : owns
+    Site ||--o{ Zone : contains
+    Site ||--o{ OperatingCalendar : schedules
+    OperatingCalendar ||--o{ CalendarHoliday : marks
+    Site ||--o{ SiteContact : escalates
+
+    Site ||--o{ Asset : houses
+    AssetCategory ||--o{ Asset : classifies
+    Asset ||--o{ AssetComponent : composes
+    Asset ||--o{ AssetMeter : measures
+    AssetMeter ||--o{ AssetMeterReading : records
+    Asset ||--o{ AssetStatusHistory : tracks
+    Asset ||--o{ AssetLocationHistory : logs
+    Asset ||--o{ AssetIdentifier : identifies
+    AssetIdentifier ||--o{ ScanEvent : logs
+
+    Asset ||--o{ MaintenancePlan : maintains
+    MaintenancePlan ||--o{ MaintenanceSchedule : triggers
+    MaintenanceSchedule ||--o{ MaintenanceCycle : generates
+    MaintenanceCycle |o--o| WorkOrder : spawns
+
+    Asset ||--o{ ServiceRequest : reports
+    ServiceRequest ||--o| Downtime : measures
+    ServiceRequest ||--o{ ServiceRequestHistory : trails
+    ServiceRequest ||--o{ ServiceRequestComment : discusses
+    ServiceRequest ||--o{ WorkOrder : converts
+
+    Asset ||--o{ WorkOrder : targets
+    Site ||--o{ WorkOrder : scoped_to
+    WorkOrder ||--o{ WorkOrderAssignment : assigns
+    WorkOrder ||--o{ WorkOrderEvent : audits
+    WorkOrder ||--o{ WorkOrderLabor : logs
+    WorkOrder ||--o{ WorkOrderMaterial : consumes
+    WorkOrder ||--o{ WorkNote : annotates
+    WorkOrder ||--o{ WorkOrderEvidence : attaches
+    WorkOrder ||--o{ WorkOrderSignoff : confirms
+    WorkOrder ||--o{ ClosureApproval : approves
+    WorkOrder ||--o{ TravelLog : tracks
+
+    ChecklistTemplate ||--o{ ChecklistItem : defines
+    ChecklistTemplate ||--o{ Inspection : instantiates
+    WorkOrder ||--o{ Inspection : gates
+    Inspection ||--o{ InspectionResponse : captures
+    Inspection ||--o{ Finding : raises
+
+    Site ||--o{ Warehouse : operates
+    Warehouse ||--o{ StockBalance : stores
+    Part ||--o{ StockBalance : inventoried
+    StockBalance ||--o{ StockMovement : ledgers
+    WorkOrder ||--o{ WorkOrderPart : requests
+    WorkOrderPart ||--o| PartReservation : holds
+
+    ServiceProvider ||--o{ CoverageAgreement : underwrites
+    CoverageAgreement ||--o{ CoveredAsset : covers
+    CoverageAgreement ||--o{ CoverageExclusion : excludes
+    WorkOrder ||--o{ CoverageCheck : evaluates
+
+    SLAProfile ||--o{ SLATarget : sets
+    SLAProfile ||--o{ EscalationRule : configures
+    ServiceRequest |o--o| SLATracking : times
+    WorkOrder |o--o| SLATracking : times
+    SLATracking ||--o{ SLAEvent : logs
+    SLATracking ||--o{ SLABreach : detects
+    SLATracking ||--o{ SLAPauseEvent : pauses
+
+    Membership ||--o| PortalAccount : enables
+    PortalAccount ||--o{ PortalAssetGrant : accesses
+    ServiceRequest ||--o{ PortalClosureConfirmation : closes
+
+    Organization ||--o{ Notification : notifies
+    Organization ||--o{ WebhookEndpoint : integrates
+    Organization ||--o{ IntegrationEvent : dispatches
+    Organization ||--o{ ReportSnapshot : captures
+    Organization ||--o{ AuditLog : records
+    Organization ||--o{ DocumentSequence : sequences
+```
+
+---
+
+## Schema & Migration Inventory
+
+- **Runtime Engine:** Django `5.2.20` + PostgreSQL 16/17 (`TenantOwnedModel` fail-closed isolation across tenant tables)
+- **Model Count:** `77` first-party models across `21` `src/apps/*` packages (`87` total registered Django models including auth/Axes/JWT token blacklist internals)
+- **Migration Files:** `124` migrations synchronized with zero pending drift (`python manage.py makemigrations --check --dry-run`)
+
+| App Package | Models | Migrations | Primary Domain Entities |
+|---|---:|---:|---|
+| `accounts` | 1 | 2 | `User` |
+| `assets` | 8 | 4 | `Asset`, `AssetCategory`, `AssetComponent`, `AssetDocument`, `AssetLocationHistory`, `AssetMeter`, `AssetMeterReading`, `AssetStatusHistory` |
+| `audit` | 1 | 4 | `AuditLog` (append-only, immutable trigger `audit_auditlog_immutable`) |
+| `checklists` | 5 | 5 | `ChecklistTemplate`, `ChecklistItem`, `Inspection`, `InspectionResponse`, `Finding` |
+| `contracts` | 5 | 7 | `ServiceProvider`, `CoverageAgreement`, `CoveredAsset`, `CoverageExclusion`, `CoverageCheck` |
+| `core` | 3 | 7 | `DocumentSequence`, `IntegrationEvent`, `WebhookEndpoint` |
+| `dashboards` | 1 | 5 | `ReportSnapshot` |
+| `files` | 1 | 1 | `Attachment` |
+| `identification` | 2 | 3 | `AssetIdentifier`, `ScanEvent` |
+| `incidents` | 4 | 7 | `ServiceRequest`, `ServiceRequestComment`, `ServiceRequestHistory`, `Downtime` |
+| `inventory` | 6 | 5 | `Warehouse`, `Part`, `StockBalance`, `StockMovement`, `WorkOrderPart`, `PartReservation` |
+| `maintenance` | 3 | 9 | `MaintenancePlan`, `MaintenanceSchedule`, `MaintenanceCycle` |
+| `notifications` | 1 | 1 | `Notification` |
+| `portal` | 3 | 8 | `PortalAccount`, `PortalAssetGrant`, `PortalClosureConfirmation` |
+| `rbac` | 4 | 2 | `Role`, `Permission`, `RolePermission`, `MembershipRole` |
+| `sites` | 6 | 4 | `Site`, `Zone`, `OperatingCalendar`, `CalendarHoliday`, `SiteContact`, `Shift` |
+| `sla` | 7 | 10 | `SLAProfile`, `SLATarget`, `EscalationRule`, `SLATracking`, `SLAEvent`, `SLABreach`, `SLAPauseEvent` |
+| `tenancy` | 2 | 2 | `Organization`, `Membership` |
+| `ui` | 1 | 1 | `ClientOnboardingRequest` |
+| `workorders` | 9 | 31 | `WorkOrder`, `WorkOrderAssignment`, `WorkOrderEvent`, `WorkOrderLabor`, `WorkOrderMaterial`, `WorkOrderEvidence`, `WorkOrderSignoff`, `ClosureApproval`, `TechnicianProfile` |
+| `workspace` | 4 | 6 | `Shift`, `TechnicianProfile`, `TravelLog`, `WorkNote` |
+
+---
+
+## Migration, Seeding & Sample Data Guide
+
+### Fresh Schema Initialization
+```powershell
+python manage.py makemigrations --check --dry-run
+python manage.py migrate --noinput
+```
+For production Supabase/PostgreSQL deployments, apply [scripts/provision_supabase.py](../scripts/provision_supabase.py) once and [scripts/harden_db_roles.py](../scripts/harden_db_roles.py) so `fieldops_migrator` owns DDL migrations while `fieldops_app` holds runtime DML-only privileges (`TRUNCATE` denied on `audit_auditlog`).
+
+### Sample / Demo Seeding (Development & Local Stacks Only)
+- **Full local baseline (`sites`, `accounts`, `tenancy`, `rbac`):**
+  ```powershell
+  # Set FIELDOPS_ALLOW_DEMO_SEED=true when DJANGO_DEBUG=false (e.g., Docker Compose)
+  python manage.py seed_dev_demo
+  ```
+  Override the default local password (`FieldOps-Dev-2026!`) via `FIELDOPS_DEMO_PASSWORD`.
+- **Additional module-specific seed commands & scripts (optional granular population):**
+  - Management commands: `seed_user_roles`, `resync_system_roles`, `seed_phase1_demo`, `seed_m05_demo`, `seed_checklists_demo`, `seed_sla_demo`, `seed_workorders`, `grant_portal_assets`
+  - Standalone scripts: `scripts/seed_demo_data.py`, `scripts/seed_demo_asset.py`

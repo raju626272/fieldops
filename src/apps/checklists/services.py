@@ -350,12 +350,22 @@ def maintenance_checklist_key(wo) -> str:
     return maintenance.required_checklist_key(wo)
 
 
-def checklist_blockers(wo) -> list[str]:
+def checklist_blockers(wo, *, inspections=None) -> list[str]:
     """Reasons the work order's required checklists are not satisfied. Empty = nothing blocks."""
     if not getattr(wo, "checklist_required", False):
         return []
-    orgq = Inspection.objects.for_organization(wo.organization).filter(work_order=wo).select_related("template")
-    inspections = list(orgq)
+    if inspections is None:
+        prefetched = getattr(wo, "_prefetched_objects_cache", {}).get("inspections")
+        if prefetched is not None:
+            inspections = [i for i in prefetched if i.organization_id == wo.organization_id]
+        else:
+            inspections = list(
+                Inspection.objects.for_organization(wo.organization)
+                .filter(work_order=wo)
+                .select_related("template")
+            )
+    else:
+        inspections = [i for i in inspections if i.organization_id == wo.organization_id]
     blockers = []
     for t in required_templates(wo):
         done = [i for i in inspections if i.template.key == t.key and i.status == COMPLETED]

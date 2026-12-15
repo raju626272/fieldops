@@ -101,20 +101,29 @@ def get_checklist_status(work_order):
         from apps.checklists.models import ChecklistTemplate, Inspection
         from apps.checklists.services import checklist_blockers as m08_checklist_blockers
 
-        has_m08 = (
-            Inspection.objects.for_organization(work_order.organization).filter(work_order=work_order).exists()
-            or ChecklistTemplate.objects.for_organization(work_order.organization).exists()
-        )
+        prefetched = getattr(work_order, "_prefetched_objects_cache", {}).get("inspections")
+        if prefetched is not None:
+            inspections = sorted(
+                (i for i in prefetched if i.organization_id == work_order.organization_id),
+                key=lambda i: i.started_at,
+                reverse=True,
+            )
+        else:
+            inspections = list(
+                Inspection.objects.for_organization(work_order.organization)
+                .filter(work_order=work_order)
+                .select_related("template")
+                .order_by("-started_at")
+            )
+        has_m08 = bool(inspections) or ChecklistTemplate.objects.for_organization(work_order.organization).exists()
         if has_m08:
-            insp = Inspection.objects.for_organization(work_order.organization).filter(
-                work_order=work_order
-            ).select_related("template").order_by("-started_at").first()
+            insp = inspections[0] if inspections else None
 
             if insp:
                 if not work_order.checklist_instance_ref:
                     work_order.checklist_instance_ref = str(insp.pk)
                 if insp.status == COMPLETED:
-                    blockers = m08_checklist_blockers(work_order)
+                    blockers = m08_checklist_blockers(work_order, inspections=inspections)
                     if not blockers:
                         if work_order.checklist_status != COMPLETED or work_order.checklist_validation_state != "VALID":
                             work_order.checklist_status = COMPLETED
@@ -133,7 +142,7 @@ def get_checklist_status(work_order):
                         work_order.save(update_fields=["checklist_instance_ref", "checklist_status", "updated_at"])
                     return ChecklistResult(True, IN_PROGRESS, False, message="Checklist completion is required before completing this work order.")
             else:
-                blockers = m08_checklist_blockers(work_order)
+                blockers = m08_checklist_blockers(work_order, inspections=inspections)
                 if not blockers:
                     return ChecklistResult(False, NOT_REQUIRED, True, message="No checklist is required.")
                 return ChecklistResult(True, PENDING, False, message="Checklist completion is required before completing this work order.")
