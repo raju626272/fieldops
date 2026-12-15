@@ -45,3 +45,20 @@
 ### UI SVG Icon Migration & QA/E2E Stabilization
 - **Inline SVG Icon Migration (`src/apps/ui/templatetags/ui_tags.py`, `10` templates across `incidents/`, `sla/`, `tenancy/`):** Replaced all 74 unloaded Bootstrap font `<i class="bi ...">` tags with inline SVG `{% icon %}` calls (and added 19 missing keys to `_ICONS`, including 11 previously falling back to `grid`). Verified via `tests/test_ui_icons_svg.py`.
 - **Seed & Playwright E2E Stabilization (`prepare_qa_retest.py`, `seed_demo_data.py`, `reset_qa_*.py`, `tests/qa_playwright/`):** Fixed `ServiceProvider`/`CoverageAgreement`/`CoveredAsset` seed mismatches and nested-hierarchy creation error, ensured QA reset scripts honor shell `DATABASE_URL`, and updated brittle UUID/selector expectations across `tests/qa_playwright/`. Full Playwright suite passed **105/105** (`0` failed, `0` skipped).
+
+---
+
+## [1.2.0] — Performance, Schema Hardening & Public SEO Enhancements
+
+### Query Optimization & Caching
+- **Per-Request RBAC & JWT Memoization (`src/apps/rbac/`, `src/apps/accounts/`):** Cached membership/role permission lookups within request scope and batched JWT/org header authentication lookups.
+- **Versioned API Read Cache & Dashboard Consolidation (`src/apps/core/read_cache.py`, `src/apps/dashboards/metrics.py`):** Added org-version-keyed response caching with mutation invalidation across work orders, incidents, SLA, sites, inventory, and dashboard aggregations, plus consolidated SQL count/metric queries across `sites`, `inventory`, `contracts`, and `dashboards`.
+- **Read-Pure SLA Listing & Checklist Prefetch Reuse (`src/apps/sla/api_views.py`, `src/apps/checklists/services.py`, `src/apps/workorders/checklist_adapter.py`):** Eliminated implicit write side effects on `GET` breach endpoints, batched contract exports, and updated `checklist_blockers` / `get_checklist_status` to reuse prefetched `inspections` cleanly.
+- **Render Free Thread & WSGI Tuning (`Dockerfile`, `scripts/render_start.py`):** Switched Docker Gunicorn command to `gthread` (`--workers 3 --threads 4`) and aligned Render startup worker thread settings alongside `Django==5.2.20`.
+
+### Database Constraints & Composite Indexes
+- **Integrity Constraints & Composite Indexes (`124` migrations across `21` first-party apps):** Reconciled legacy FK/nullability/precision constraints, added `CheckConstraint` guards on `Zone` and `WorkNote`, and added composite `(organization, ...)` / `(organization, created_at)` indexes across `workorders`, `sites`, `contracts`, `portal`, `checklists`, and `incidents`.
+
+### Security, UI & Public SEO
+- **Production Security & Media Guards (`src/apps/files/views.py`, `src/apps/accounts/`, `src/apps/ui/`):** Preserved client onboarding persistence, refresh-token revocation checks, strict media/platform access scoping, and production Celery broker guards.
+- **Public SEO, Sitemap & Crawler Rules (`src/apps/ui/`, `src/config/urls.py`, `src/templates/public/`):** Added extensible `{% block seo %}` metadata blocks (meta description, robots directives, path-only canonical tags, Open Graph, and Twitter Card tags) while retaining `fetchpriority="high"` image preloads and deferred landing video loading; added deterministic `/sitemap.xml`, `public/sitemap.html`, and updated `/robots.txt`.

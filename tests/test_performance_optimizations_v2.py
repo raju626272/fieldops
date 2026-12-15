@@ -1229,3 +1229,74 @@ class TestApiReadCache:
         ]
         assert len(tpl_sql_after) == 1
         assert wo.pk in s3
+
+    def test_checklist_blockers_and_status_reuse_prefetched_inspections(self, p3, owner_a):
+        from django.db.models import Prefetch
+
+        from apps.checklists.models import ChecklistItem, Inspection
+        from apps.checklists.services import (
+            checklist_blockers,
+            complete_inspection,
+            save_responses,
+            start_inspection,
+        )
+        from apps.workorders.checklist_adapter import get_checklist_status
+        from apps.workorders.models import WorkOrder
+
+        org = p3["org"]
+        tpl = ChecklistTemplate.objects.create(
+            organization=org,
+            key=uuid.uuid4(),
+            version=1,
+            name="Prefetch Blocker Check",
+            status=TEMPLATE_ACTIVE,
+            is_required=True,
+            work_type="CORRECTIVE",
+            created_by=owner_a,
+        )
+        item = ChecklistItem.objects.create(
+            organization=org,
+            template=tpl,
+            position=1,
+            prompt="Breaker locked out?",
+            item_type="BOOLEAN",
+            required=True,
+        )
+        wo = _prepare_in_progress_wo(p3, title="Prefetch Checklist WO")
+        insp = start_inspection(org, template=tpl, membership=p3["tech"], actor=p3["tech"].user, work_order=wo)
+        save_responses(insp, {str(item.pk): True}, membership=p3["tech"], actor=p3["tech"].user)
+        complete_inspection(insp, membership=p3["tech"], actor=p3["tech"].user)
+        wo.checklist_status = "PENDING"
+        wo.checklist_validation_state = "PENDING"
+
+        # Unprefetched get_checklist_status issues a single Inspection query (not 3)
+        with CaptureQueriesContext(connection) as ctx_status:
+            status_res = get_checklist_status(wo)
+        assert status_res.is_valid is True
+        insp_queries = [q for q in _non_sp_queries(ctx_status) if 'from "checklists_inspection"' in q["sql"].lower()]
+        assert len(insp_queries) == 1
+
+        # Prefetched inspections trigger zero additional Inspection queries in blockers & status
+        prefetched_wo = (
+            WorkOrder.objects.filter(pk=wo.pk)
+            .prefetch_related(Prefetch("inspections", queryset=Inspection.objects.select_related("template")))
+            .first()
+        )
+        prefetched_wo.checklist_status = "PENDING"
+        prefetched_wo.checklist_validation_state = "PENDING"
+
+        with CaptureQueriesContext(connection) as ctx_blockers:
+            blockers = checklist_blockers(prefetched_wo)
+        assert blockers == []
+        blocker_insp_queries = [
+            q for q in _non_sp_queries(ctx_blockers) if 'from "checklists_inspection"' in q["sql"].lower()
+        ]
+        assert len(blocker_insp_queries) == 0
+
+        with CaptureQueriesContext(connection) as ctx_pf_status:
+            pf_status = get_checklist_status(prefetched_wo)
+        assert pf_status.is_valid is True
+        pf_insp_queries = [
+            q for q in _non_sp_queries(ctx_pf_status) if 'from "checklists_inspection"' in q["sql"].lower()
+        ]
+        assert len(pf_insp_queries) == 0

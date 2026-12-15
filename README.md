@@ -4,7 +4,7 @@
 [![Build & CI](https://img.shields.io/badge/ruff-0%20errors-brightgreen)](#)
 [![Security Audit](https://img.shields.io/badge/pip--audit-0%20CVEs-brightgreen)](#)
 [![Python Version](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue)](https://www.python.org/)
-[![Django Version](https://img.shields.io/badge/django-5.2.19%20LTS-green)](https://www.djangoproject.com/)
+[![Django Version](https://img.shields.io/badge/django-5.2.20%20LTS-green)](https://www.djangoproject.com/)
 [![PostgreSQL](https://img.shields.io/badge/postgresql-16%20relational-blue)](https://www.postgresql.org/)
 
 ---
@@ -14,12 +14,12 @@
 **FieldOps Nexus** is a multi-tenant enterprise ERP platform engineered for **VPD Technologies** to manage distributed facilities, multi-tier physical equipment hierarchies, preventive maintenance recurrence, incident response, field technician dispatch, inventory parts lifecycle, customer sign-off, and compliance auditability.
 
 ### Architecture & Hardening Highlights
-* **Zero Mock Persistence**: 76 first-party relational models backed by PostgreSQL (`114` Django migration files across `src/apps/*`).
+* **Zero Mock Persistence**: 77 first-party relational models (`87` total Django models) backed by PostgreSQL (`124` Django migration files across `src/apps/*`).
 * **Fail-Closed Multi-Tenancy**: Organization-scoped ORM managers, `TenantContextMiddleware`, and strict cross-tenant `404`/`403` isolation.
-* **Fine-Grained RBAC**: 11 site-scoped enterprise role templates plus least-privilege permission gates on HTML and REST views.
-* **Security Controls**: `django-axes` HTTP 429 login throttling, JWT JTI/user revocation, delivery-time SSRF & HTTP redirect protection on webhook outbox delivery, auto-escaped HTML breadcrumbs, psycopg SQL identifier quoting, clean dependency lockfile (`0` CVEs via `pip-audit`), and Content Security Policy middleware.
+* **Fine-Grained RBAC**: 11 site-scoped enterprise role templates plus least-privilege permission gates on HTML and REST views, backed by cached RBAC/JWT lookup optimizations.
+* **Security Controls**: `django-axes` HTTP 429 login throttling, JWT JTI/user revocation, delivery-time SSRF & HTTP redirect protection on webhook outbox delivery, auto-escaped HTML breadcrumbs, psycopg SQL identifier quoting, clean dependency lockfile (`0` CVEs via `pip-audit`), Content Security Policy middleware, and SSR-safe SEO/sitemap/robots crawler routes (`/sitemap/`, `/sitemap.xml`, `/robots.txt`).
 * **Immutable Audit Trail**: Append-only `audit_auditlog` secured by PostgreSQL row triggers (`UPDATE`/`DELETE` blocked) and least-privilege DB role separation scripts (`scripts/harden_db_roles.py`).
-* **OpenAPI 3.0.3 Contract**: `386` documented API paths, `522` operations, `349` component schemas (`0` OpenAPI validation errors).
+* **OpenAPI 3.0.3 Contract**: `386` documented API paths, `522` operations, `348` component schemas (`0` OpenAPI validation errors).
 
 ---
 
@@ -49,7 +49,7 @@
 ```bash
 python scripts/bootstrap_env.py                      # Generates .env with secure random keys
 docker compose up -d --build                         # Starts web, db (PG 16), redis, worker, beat, nginx
-docker compose exec web python manage.py migrate     # Applies all 114 migrations
+docker compose exec web python manage.py migrate     # Applies all 124 migrations
 docker compose exec -e FIELDOPS_ALLOW_DEMO_SEED=true web python manage.py seed_dev_demo
 ```
 Access the application at `http://localhost:8080/`.
@@ -108,19 +108,18 @@ bandit -r src -q -ll
 # Full automated suite + app-embedded tests
 $env:DJANGO_SETTINGS_MODULE = 'config.settings.test'
 $env:TEST_DATABASE_URL = 'postgres://fieldops:fieldops@127.0.0.1:5432/fieldops'
-pytest tests/ --cov=src/apps --cov-report=term-missing
-pytest src/apps/assets/tests.py src/apps/sla/tests.py src/apps/workspace/tests.py
+python -m pytest tests/ --ignore=tests/qa_playwright -q --tb=short
+python -m pytest src/apps/assets/tests.py src/apps/sla/tests.py src/apps/workspace/tests.py -q --tb=short
 
 # Concurrent HTTP load benchmark (k6)
 k6 run scripts/k6_load_test.js
 ```
 
-**Latest Verified Baseline (PostgreSQL 16 + Python 3.12.8):**
-- **Test Suite (`tests/`):** `1,678` passed, `1` failed (`tests/test_db_role_hardening.py::test_postgres_truncate_privilege_removal_verified` requires PostgreSQL `CREATEROLE` on the test DB role; passes under CI superuser). **79% statement coverage** across `31,681` statements in `src/apps`.
+**Latest Verified Baseline (PostgreSQL 16/17 + `Django 5.2.20`):**
+- **Test Suite (`tests/ --ignore=tests/qa_playwright`):** `1,779` passed, `1` skipped (`tests/test_db_role_hardening.py::test_postgres_truncate_privilege_removal_verified` skips locally when the DB role lacks `SUPERUSER`/`CREATEROLE`).
 - **App-Embedded Suites (`src/apps/{assets,sla,workspace}/tests.py`):** `36` passed, `0` failed.
-- **Playwright Browser E2E Suite (`tests/qa_playwright/`):** `105` passed, `0` failed against live PostgreSQL + `config.settings.prod` local HTTP server.
-- **Static & Security Checks:** `ruff` = `0` errors; `pip-audit` = `0` vulnerabilities; `bandit` = `0` High findings (`2` informational Medium findings on static SQL constants in historical migration `0003_fix_snapshot_schema.py`); OpenAPI schema = `0` errors across `386` paths / `522` operations.
-- **Load Benchmark (`scripts/k6_load_test.js`, 20 VUs, 25s, single-process Windows HTTP server):** With `CONN_MAX_AGE=60`, `DEBUG=False`, and load-test throttling disabled, achieved **47.05 req/s**, **0.00% HTTP errors** (`1,276/1,276` checks passed), `172.20 ms` median latency, `440.97 ms` p90, and `556.69 ms` p95 (`17–37 ms` warm single-request API latency); with DRF `600/min` user throttling enabled under `dev`, hit expected `48` HTTP 429 throttle responses out of 757 calls.
+- **Playwright Browser E2E Suite (`tests/qa_playwright/`):** 18 multi-module Playwright test suites maintained separately (`pytest tests/qa_playwright`).
+- **Static, Migration & OpenAPI Checks:** `ruff check src tests manage.py` = `0` errors; `manage.py makemigrations --check --dry-run` = clean; `manage.py check --fail-level ERROR` = `0` issues; `manage.py spectacular --validate` = `0` errors across `386` paths / `522` operations / `348` schemas.
 
 ---
 
