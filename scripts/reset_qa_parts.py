@@ -54,11 +54,15 @@ def reset_test_parts():
         WorkOrder.objects.filter(pk=wo.pk).update(status=WorkOrder.Status.IN_PROGRESS)
         wo.refresh_from_db()
 
-    wh, _ = Warehouse.objects.get_or_create(
-        organization=org,
-        site=wo.site,
-        defaults={"code": "WH-CMB-MAIN", "name": "Colombo Site Warehouse", "is_active": True},
-    )
+    wh = Warehouse.objects.filter(organization=org, site=wo.site, is_active=True).order_by("created_at").first()
+    if wh is None:
+        wh = Warehouse.objects.create(
+            organization=org,
+            site=wo.site,
+            code="WH-CMB-MAIN",
+            name="Colombo Site Warehouse",
+            is_active=True,
+        )
     part, _ = Part.objects.get_or_create(
         organization=org,
         part_number="PUMP-SEAL-20",
