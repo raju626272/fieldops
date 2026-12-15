@@ -277,3 +277,28 @@ def test_public_and_auth_pages_seo_tags_preserve_lcp_optimizations(client):
     login_html = login_page.content.decode("utf-8")
     assert '<meta name="robots" content="noindex, nofollow" />' in login_html
 
+
+@pytest.mark.django_db
+def test_landing_page_cta_and_public_ui_bug_guards(client):
+    """Verify landing CTA links render and public static JS/CSS include reveal, mega-menu, and header fixes."""
+    from pathlib import Path
+
+    from django.conf import settings as django_settings
+
+    resp = client.get("/")
+    assert resp.status_code == 200
+    html = resp.content.decode("utf-8")
+    assert "fx-standard-cta" in html
+    assert 'href="/platform/"' in html
+    assert 'href="/contact-sales/"' in html
+
+    static_root = Path(django_settings.BASE_DIR) / "static"
+    public_js = (static_root / "js" / "public.js").read_text(encoding="utf-8")
+    assert "openTriggerMode" in public_js
+    assert "revealVisibleOrAbove" in public_js
+    assert "FieldOps Nexus — Field Service Management Platform" not in public_js
+
+    public_css = (static_root / "css" / "public.css").read_text(encoding="utf-8")
+    assert "rgba(7, 20, 38, 0.94)" in public_css
+    assert "object-fit: fill;" not in public_css
+

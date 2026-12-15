@@ -294,11 +294,27 @@ class InviteForm(BootstrapFormMixin, forms.Form):
     )
 
     def __init__(self, *args, org, membership=None, **kwargs):
+        from apps.rbac import services as rbac
+
         super().__init__(*args, **kwargs)
         self.org = org
         self.membership = membership
         self.fields["roles"] = _role_field(org, membership=membership)
+        self.can_grant_all_sites = (
+            membership is None or rbac.authorized_sites_for_actor(membership).all_sites
+        )
+        if self.can_grant_all_sites:
+            self.fields["all_sites"] = forms.BooleanField(
+                required=False,
+                initial=False,
+                label="Organization-wide access (all sites)",
+                help_text="Grant the selected roles across all existing and future sites (recommended for Owner/Superadmin).",
+            )
         self.fields["sites"] = _site_field(org, membership=membership, required=True)
+        if self.can_grant_all_sites and self.is_bound:
+            raw_all = self.data.get(self.add_prefix("all_sites"))
+            if str(raw_all).lower() in ("on", "true", "1"):
+                self.fields["sites"].required = False
         self.has_sites = False
         if org and getattr(org, "pk", None):
             try:
@@ -347,7 +363,12 @@ class InviteForm(BootstrapFormMixin, forms.Form):
 
     def clean_sites(self):
         sites = self.cleaned_data.get("sites")
-        if not sites:
+        all_sites_requested = (
+            self.can_grant_all_sites
+            and self.is_bound
+            and str(self.data.get(self.add_prefix("all_sites"), "")).lower() in ("on", "true", "1")
+        )
+        if not sites and not all_sites_requested:
             raise forms.ValidationError("Please select at least one site.")
         return sites
 
@@ -359,7 +380,9 @@ class InviteForm(BootstrapFormMixin, forms.Form):
                 msg = "At least one site must be created before users can be created. Please create a site first."
                 self.add_error("sites", msg)
                 raise forms.ValidationError(msg)
-        if "sites" not in self.errors and not cleaned_data.get("sites"):
+        if self.can_grant_all_sites and cleaned_data.get("all_sites"):
+            cleaned_data["sites"] = []
+        elif "sites" not in self.errors and not cleaned_data.get("sites"):
             self.add_error("sites", "Please select at least one site.")
         return cleaned_data
 

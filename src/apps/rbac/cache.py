@@ -258,6 +258,18 @@ def invalidate_membership(membership) -> None:
     )
 
 
+def get_membership_nav_versions(membership) -> tuple[int, int]:
+    """Return ``(org_rbac_ver, member_rbac_ver)`` so cached UI sidebars auto-invalidate on role changes."""
+    pk = getattr(membership, "pk", None)
+    org_id = getattr(membership, "organization_id", None)
+    if not (isinstance(pk, (uuid.UUID, int)) and isinstance(org_id, (uuid.UUID, int))):
+        return (0, 0)
+    org_key = _org_rbac_ver_key(org_id)
+    mem_key = _member_rbac_ver_key(pk)
+    vers = _get_versions_many([org_key, mem_key])
+    return (vers[org_key], vers[mem_key])
+
+
 def _load_rbac_bundle_from_db(membership) -> dict:
     from apps.portal.models import PortalAccount
 

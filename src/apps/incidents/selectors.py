@@ -62,7 +62,7 @@ def requests_for(membership, org, code: str = "incident.view"):
             cond |= linked
         elif mine.site_ids:
             cond |= linked & Q(site_id__in=mine.site_ids)
-        return qs.filter(cond).distinct()
+        return qs.filter(cond)
     return rbac.site_scope(membership, code).filter(qs, "site_id")
 
 

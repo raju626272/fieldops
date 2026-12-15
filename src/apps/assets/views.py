@@ -221,7 +221,7 @@ class AssetListView(AssetBase):
             "sites": sites,
             "categories": categories, "statuses": Asset.Status.choices,
             "can_create": rbac.has_permission_anywhere(m, "asset.create"),
-            "can_categories": rbac.has_permission(m, "asset.category.manage"),
+            "can_categories": rbac.has_permission_anywhere(m, "asset.category.manage"),
             "total_count": kpis["total_count"],
             "active_count": kpis["active_count"],
             "maintenance_count": kpis["maintenance_count"],
@@ -985,10 +985,12 @@ class CategoryView(AssetBase):
     def get(self, request, form=None):
         return render(request, "assets/categories.html", {
             "categories": selectors.categories_for(request.organization), "form": form or CategoryForm(),
-            "can_manage": rbac.has_permission(request.membership, "asset.category.manage")})
+            "can_manage": rbac.has_permission_anywhere(request.membership, "asset.category.manage")})
 
     def post(self, request):
-        need(request, "asset.category.manage")
+        if not rbac.has_permission_anywhere(request.membership, "asset.category.manage"):
+            from django.core.exceptions import PermissionDenied
+            raise PermissionDenied
         org = request.organization
         form = CategoryForm(request.POST)
         if not form.is_valid():
