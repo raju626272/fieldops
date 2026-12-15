@@ -168,16 +168,25 @@ class Command(BaseCommand):
                 self.stdout.write(self.style.SUCCESS("   [OK] Maintenance plan & schedule seeded."))
 
             # 3. Ensure Asset Component Relationship
-            child = Asset.objects.filter(organization=org, status=Asset.Status.ACTIVE).exclude(pk=asset.pk).first()
-            if child and not AssetComponent.objects.filter(organization=org, parent=asset, child=child).exists():
-                AssetComponent.objects.create(
-                    organization=org,
-                    parent=asset,
-                    child=child,
-                    relationship_type=AssetComponent.Relationship.COMPONENT,
-                    notes="QA component hierarchy seed.",
+            if not AssetComponent.objects.filter(organization=org, parent=asset).exists():
+                child = (
+                    Asset.objects.filter(
+                        organization=org,
+                        status=Asset.Status.ACTIVE,
+                        parent_link__isnull=True,
+                    )
+                    .exclude(pk=asset.pk)
+                    .first()
                 )
-                self.stdout.write(self.style.SUCCESS("   [OK] Asset component relationship seeded."))
+                if child and not AssetComponent.objects.filter(child=child).exists():
+                    AssetComponent.objects.create(
+                        organization=org,
+                        parent=asset,
+                        child=child,
+                        relationship_type=AssetComponent.Relationship.COMPONENT,
+                        notes="QA component hierarchy seed.",
+                    )
+                    self.stdout.write(self.style.SUCCESS("   [OK] Asset component relationship seeded."))
 
             # 4. Ensure Coverage Agreement
             provider = ServiceProvider.objects.filter(organization=org).first()

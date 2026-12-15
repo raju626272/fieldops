@@ -1733,30 +1733,7 @@ window.fxNormalizePhoneInput = function (raw) {
         firstInvalid = firstInvalid || postalEl;
       }
 
-      if (isValid && field.dataset && field.dataset.liveValidate === "true" && field.value.trim()) {
-      if (/<[^>]*>|javascript:/i.test(field.value)) {
-        isValid = false;
-        customMsg = getFieldLabel(field) + " cannot contain HTML tags or script patterns.";
-      }
-    }
-
-    if (isValid && field.dataset && field.dataset.csvAlpha === "true" && field.value.trim()) {
-      var csvParts = field.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
-      if (csvParts.length > 25) {
-        isValid = false;
-        customMsg = getFieldLabel(field) + " cannot contain more than 25 entries.";
-      } else {
-        for (var ci = 0; ci < csvParts.length; ci++) {
-          if (!/[a-zA-Z]/.test(csvParts[ci])) {
-            isValid = false;
-            customMsg = "Each entry must include alphabetical characters (e.g. '" + csvParts[ci] + "' is invalid).";
-            break;
-          }
-        }
-      }
-    }
-
-    if (!isValid) {
+      if (!isValid) {
         e.preventDefault();
         e.stopImmediatePropagation();
         if (firstInvalid) {
@@ -2542,13 +2519,6 @@ window.fxNormalizePhoneInput = function (raw) {
   });
 
   // Global Delegated Country-to-State & State-to-City Cascading & Visibility Guard
-  document.addEventListener("focusout", function (e) {
-    var field = e.target;
-    if (field && field.dataset && field.dataset.liveValidate === "true") {
-      validateField(field);
-    }
-  });
-
   document.addEventListener("change", function (e) {
     if (e.target && e.target.id === "id_country") {
       var form = e.target.closest("form");
@@ -3052,13 +3022,6 @@ window.fxNormalizePhoneInput = function (raw) {
    ========================================================================== */
 (function () {
   // 1. Auto-submit dropdowns: <select data-auto-submit="change">
-  document.addEventListener("focusout", function (e) {
-    var field = e.target;
-    if (field && field.dataset && field.dataset.liveValidate === "true") {
-      validateField(field);
-    }
-  });
-
   document.addEventListener("change", function (e) {
     var sel = e.target.closest("[data-auto-submit='change']");
     if (sel && sel.form) {

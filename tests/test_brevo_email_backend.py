@@ -84,3 +84,13 @@ def test_health_email_reports_brevo_api_readiness(client):
         res = client.get("/health/email/").json()
         assert res["status"] == "ok"
         assert res["relay"] == "ready"
+
+
+def test_brevo_api_backend_rejects_non_http_scheme():
+    with override_settings(
+        EMAIL_BACKEND="apps.core.email.BrevoAPIEmailBackend",
+        BREVO_API_KEY="xkeysib-test-key",
+        BREVO_API_URL="file:///etc/passwd",
+    ):
+        with pytest.raises(ImproperlyConfigured, match="http\\(s\\)"):
+            send_mail("Subj", "Body", "from@fieldops.io", ["to@example.org"])

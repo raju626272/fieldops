@@ -447,3 +447,17 @@ def test_client_user_creation_creates_portal_account_and_grants(client, org_a, o
     client.force_login(new_user)
     r_portal = client.get("/app/portal/")
     assert r_portal.status_code == 200
+
+
+def test_app_js_validation_scoping_has_no_undeclared_vars_or_duplicate_focusout():
+    """Guard against ReferenceError bugs in app.js site submit and focusout delegation."""
+    from pathlib import Path
+
+    from django.conf import settings as django_settings
+
+    app_js = (Path(django_settings.BASE_DIR) / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    assert app_js.count('document.addEventListener("focusout"') == 1
+    assert "function initSiteForm(" in app_js and "function initAssetForm(" in app_js
+    site_fn = app_js.split("function initSiteForm(", 1)[1].split("function initAssetForm(", 1)[0]
+    assert "field.dataset" not in site_fn
+    assert "getFieldLabel(" not in site_fn
