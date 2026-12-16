@@ -3100,9 +3100,9 @@ window.fxNormalizePhoneInput = function (raw) {
    Replaces all inline onchange, onsubmit, and onclick event handler attributes
    ========================================================================== */
 (function () {
-  // 1. Auto-submit dropdowns: <select data-auto-submit="change">
+  // 1. Auto-submit dropdowns: <select data-auto-submit="change"> and audit filter selects
   document.addEventListener("change", function (e) {
-    var sel = e.target.closest("[data-auto-submit='change']");
+    var sel = e.target.closest("[data-auto-submit='change'], #audit-filters select");
     if (sel && sel.form) {
       if (typeof sel.form.requestSubmit === "function") {
         sel.form.requestSubmit();

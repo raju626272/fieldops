@@ -548,7 +548,7 @@
 
     function parseDurationToMinutes(rawVal, unitVal) {
       var txt = (rawVal || "").trim().toLowerCase();
-      if (!txt) return null;
+      if (!txt || txt.charAt(0) === "-") return null;
       if (/^\d+(\.\d+)?$/.test(txt)) {
         var n = parseFloat(txt);
         if (unitVal === "hours") return Math.round(n * 60);

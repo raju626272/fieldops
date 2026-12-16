@@ -804,7 +804,7 @@ def test_incident_work_order_plan_validates_dates_against_incident_logged_date(
     assert resp_past.status_code == 400
     assert "planned_start" in resp_past.context["form"].errors
 
-    # 3. Planned start on a future date (not today or incident date) is rejected
+    # 3. Planned start on a future date (tomorrow or later) is accepted for incident work orders
     future_date_str = (now + timedelta(days=2)).strftime("%Y-%m-%dT%H:%M")
     resp_future = ui.post(reverse("workorders:action", args=[wo.pk, "plan"]), {
         "work_type": WorkOrder.WorkType.CORRECTIVE,
@@ -814,8 +814,9 @@ def test_incident_work_order_plan_validates_dates_against_incident_logged_date(
         "due_at": (now + timedelta(days=2, hours=2)).strftime("%Y-%m-%dT%H:%M"),
         "estimated_hours": "2.00",
     })
-    assert resp_future.status_code == 400
-    assert "Planned start date must be today or the incident logged date." in str(resp_future.context["form"].errors["planned_start"])
+    assert resp_future.status_code == 302
+    wo.refresh_from_db()
+    assert wo.status == WorkOrder.Status.PLANNED
 
 def test_ui_workflow_plan_assign_dispatch_execute_and_supervisor_close(
         org_a, site_a1, make_member):
