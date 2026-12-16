@@ -119,3 +119,20 @@ def test_login_and_platform_create_password_toggle():
     assert "data-target=\"id_owner_password\"" in create_html
     assert "fx-pw-show" in create_html
     assert "fx-pw-hide" in create_html
+
+
+def test_validate_alphabetical_name_unicode_and_guards():
+    """DEF-004 (UTIL_UNIT_067): Accented real-world names are accepted while digits/symbols remain rejected."""
+    from django.core.exceptions import ValidationError
+
+    from apps.ui.forms import validate_alphabetical_name
+
+    assert validate_alphabetical_name("José Álvarez") == "José Álvarez"
+    assert validate_alphabetical_name("Jose\u0301 A\u0301lvarez") == "José Álvarez"
+    assert validate_alphabetical_name("Jean-Luc O'Connor") == "Jean-Luc O'Connor"
+    assert validate_alphabetical_name("François Müller") == "François Müller"
+
+    for bad_name in ("José 123", "Daikin@India", "---", "A"):
+        with pytest.raises(ValidationError):
+            validate_alphabetical_name(bad_name)
+

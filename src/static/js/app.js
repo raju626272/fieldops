@@ -260,6 +260,9 @@ window.fxToast = function (message, type) {
   if (!message) return;
   type = type || "success";
   if (type === "error") type = "danger";
+  if (type !== "danger" && type !== "warning" && type !== "info" && type !== "success") {
+    type = "success";
+  }
 
   var container = document.querySelector(".fx-toast-container");
   if (!container) {
