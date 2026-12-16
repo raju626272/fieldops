@@ -321,7 +321,8 @@ class InspectionViewSet(TenantAPIMixin, viewsets.ViewSet):
                                query_param("asset", "asset id", OpenApiTypes.UUID),
                                query_param("work_order", "work order id", OpenApiTypes.UUID),
                                query_param("template", "template id", OpenApiTypes.UUID),
-                               query_param("status", "IN_PROGRESS / COMPLETED")],
+                               query_param("status", "IN_PROGRESS / COMPLETED"),
+                               query_param("q", "search template, asset, site, work order, or technician")],
                    responses=InspectionSerializer)
     def list(self, request):
         return paginate(request, selectors.filter_inspections(self._qs(request), request.query_params),

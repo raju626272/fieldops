@@ -263,34 +263,10 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   function showToast(msg) {
-    let container = document.querySelector(".fx-toast-container");
-    if (!container) {
-      container = document.createElement("div");
-      container.className = "fx-toast-container mb-3";
-      container.setAttribute("role", "status");
-      container.setAttribute("aria-live", "polite");
-      const main = document.getElementById("main");
-      if (main) {
-        main.insertBefore(container, main.firstChild);
-      }
+    if (typeof window.fxToast === "function") {
+      window.fxToast(msg, "success");
+      return;
     }
-    const toast = document.createElement("div");
-    toast.className = "alert alert-success fx-toast-message alert-dismissible fade show d-flex align-items-center justify-content-between py-2 px-3 mb-2 shadow-sm";
-    toast.setAttribute("role", "alert");
-    toast.innerHTML = `
-      <div class="d-flex align-items-center gap-2 flex-grow-1">
-        <span class="fx-toast-icon text-success" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-        </span>
-        <span class="fx-toast-text">${msg}</span>
-      </div>
-      <button type="button" class="btn-close ms-3 p-1" data-bs-dismiss="alert" aria-label="Close" style="font-size: 0.75rem; flex-shrink: 0;"></button>
-    `;
-    container.appendChild(toast);
-    setTimeout(() => {
-      toast.classList.remove("show");
-      setTimeout(() => toast.remove(), 350);
-    }, 4500);
   }
 
   if (form) {
