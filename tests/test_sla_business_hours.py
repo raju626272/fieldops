@@ -452,3 +452,48 @@ def test_business_hours_profile_api(org_a, site_a1, owner_a, business_calendar, 
     )
     assert patch_res.status_code == 200
     assert patch_res.data["use_business_hours"] is False
+
+
+def test_overnight_shift_early_morning_after_non_working_day(org_a, site_a1):
+    """DEF-002 (SLA_UNIT_061): Overnight shift must not count daytime off-hours after a non-working day."""
+    tz = ZoneInfo("UTC")
+    site_a1.timezone = "UTC"
+    site_a1.save(update_fields=["timezone"])
+    cal = OperatingCalendar.objects.create(
+        organization=org_a,
+        site=site_a1,
+        name="Overnight Shift",
+        working_days=[1, 2, 3, 4, 5],
+        start_time=time(22, 0),
+        end_time=time(6, 0),
+        is_24x7=False,
+    )
+
+    # Monday 02:00 after non-working Sunday: starts at Mon 22:00 (8h) + Tue 22:00 (2h) -> Wed 00:00
+    mon_2am = datetime.datetime(2026, 3, 2, 2, 0, tzinfo=tz)
+    assert add_business_minutes(mon_2am, 600, cal) == datetime.datetime(2026, 3, 4, 0, 0, tzinfo=tz)
+
+    # Tuesday 02:00 after working Monday: uses 4h of Mon's shift (02:00-06:00) + 6h from Tue 22:00 -> Wed 04:00
+    tue_2am = datetime.datetime(2026, 3, 3, 2, 0, tzinfo=tz)
+    assert add_business_minutes(tue_2am, 600, cal) == datetime.datetime(2026, 3, 4, 4, 0, tzinfo=tz)
+
+    # Tuesday 02:00 when Monday was a holiday: must wait until Tue 22:00 (8h) + Wed 22:00 (2h) -> Thu 00:00
+    CalendarHoliday.objects.create(organization=org_a, calendar=cal, name="Mon Holiday", date=date(2026, 3, 2))
+    assert add_business_minutes(tue_2am, 600, cal) == datetime.datetime(2026, 3, 5, 0, 0, tzinfo=tz)
+
+
+@pytest.mark.parametrize("bad_val", ["inf", "-inf", "Infinity", "nan", float("inf"), float("-inf"), float("nan")])
+def test_parse_duration_minutes_rejects_non_finite(bad_val):
+    """DEF-003 (SLA_UNIT_016): Non-finite durations raise ValidationFailed instead of OverflowError."""
+    with pytest.raises(ValidationFailed) as exc:
+        sla_services.parse_duration_minutes(bad_val)
+    assert exc.value.code == "invalid_minutes"
+
+
+@pytest.mark.parametrize("bad_val", ["inf", "-inf", "nan", float("inf"), float("nan")])
+def test_parse_percentage_rejects_non_finite(bad_val):
+    """Non-finite warning percentages raise ValidationFailed instead of OverflowError."""
+    with pytest.raises(ValidationFailed) as exc:
+        sla_services.parse_percentage(bad_val)
+    assert exc.value.code == "invalid_warning"
+

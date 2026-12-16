@@ -1,5 +1,6 @@
 """Form helpers shared by module screens."""
 import re
+import unicodedata
 
 from django import forms
 from django.core.exceptions import ValidationError
@@ -92,21 +93,20 @@ def validate_incident_title(value: str | None, field_label: str = "Title") -> st
     return val
 
 
-_NAME_ALPHABETICAL_RE = re.compile(r"^[A-Za-z\s'-]+$")
-
-
 def validate_alphabetical_name(value: str | None, field_label: str = "Name", min_len: int = 2, required: bool = True) -> str:
-    """Validates that a name field contains only alphabetical characters and spaces."""
+    """Validates that a name field contains only alphabetical characters, spaces, apostrophes, or hyphens."""
     if not value or not str(value).strip():
         if required:
             raise ValidationError(f"{field_label} is required.")
         return ""
-    val = str(value).strip()
+    val = unicodedata.normalize("NFC", str(value).strip())
     if len(val) < min_len:
         raise ValidationError(f"{field_label} must be at least {min_len} characters.")
     if any(character.isdigit() for character in val):
         raise ValidationError(f"{field_label} must contain only alphabetical characters and cannot contain numbers.")
-    if not _NAME_ALPHABETICAL_RE.match(val):
+    if not all(character.isalpha() or character.isspace() or character in ("'", "-") for character in val) or not any(
+        character.isalpha() for character in val
+    ):
         raise ValidationError(f"{field_label} must contain only alphabetical characters.")
     return val
 

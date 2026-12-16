@@ -15,6 +15,7 @@ from apps.incidents.models import ServiceRequest
 from apps.inventory.models import StockBalance, WorkOrderPart
 from apps.notifications.views import MemberOnlyMixin
 from apps.rbac import services as rbac
+from apps.sites.models import Site
 from apps.sla.models import SLABreach
 from apps.ui.mixins import TenantPermissionMixin
 from apps.ui.pagination import paginate_dashboard_queryset
@@ -135,7 +136,38 @@ class DashboardHubView(TenantPermissionMixin, View):
             section=section,
         )
         if not all_user_sites:
-            raise PermissionDenied("No permitted sites available for this dashboard.")
+            has_active_sites = Site.objects.filter(
+                organization=request.organization,
+                status=Site.Status.ACTIVE,
+            ).exists()
+            if has_active_sites:
+                raise PermissionDenied("No permitted sites available for this dashboard.")
+            if requested_site:
+                raise PermissionDenied("Requested site is outside permitted scope.")
+            return render(
+                request,
+                self.template_name,
+                {
+                    "is_technician": is_technician_membership(request.membership),
+                    "section": section,
+                    "section_display": valid_sections[section],
+                    "sections": permitted_sections,
+                    "no_sites": True,
+                    "can_create_site": rbac.has_permission_anywhere(request.membership, "site.create"),
+                    "kpis": {},
+                    "details": {},
+                    "data": {},
+                    "css_bars": {},
+                    "trace_data": {},
+                    "date_from": start_dt.date().isoformat(),
+                    "date_to": end_dt.date().isoformat(),
+                    "selected_site": "",
+                    "permitted_sites": [],
+                    "kpi_definitions": metrics.KPI_DEFINITIONS,
+                    "preserved_params": "",
+                    "filter_form": AnalyticsHubFilterForm(request.GET),
+                },
+            )
 
         if requested_site:
             permitted_sites = metrics.resolve_permitted_sites(

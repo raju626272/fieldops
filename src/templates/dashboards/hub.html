@@ -33,6 +33,16 @@
   {% endfor %}
 </ul>
 
+{% if no_sites %}
+<div class="fx-card p-3 shadow-sm mb-4">
+  {% url 'sites:create' as create_site_url %}
+  {% if can_create_site %}
+    {% include "components/_empty_state.html" with icon="pin" title="No sites configured yet" text="Create your organization's first site to start tracking operational KPIs, assets, work orders, and inventory." action_url=create_site_url action_label="Create Site" action_icon="plus" %}
+  {% else %}
+    {% include "components/_empty_state.html" with icon="pin" title="No sites configured yet" text="This organization does not have any active sites yet. Ask an administrator to create a site." %}
+  {% endif %}
+</div>
+{% else %}
 <!-- Filter Bar -->
 <div class="fx-card p-3 mb-4 shadow-sm">
   <form method="get" class="row g-2 align-items-end">
@@ -369,6 +379,8 @@
     </table>
   </div>
 </div>
+{% endif %}
+
 {% endif %}
 
 <!-- Modal for MTBF Drilldown (BUG-007) -->

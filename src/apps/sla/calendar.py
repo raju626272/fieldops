@@ -180,7 +180,7 @@ def add_business_minutes(start_dt: datetime, minutes: int, calendar: OperatingCa
             day_close = datetime.combine(curr_date + timedelta(days=1), end_time, tzinfo=site_tz)
 
             if is_work_day:
-                if curr < day_open and curr.time() >= end_time:
+                if curr < day_open:
                     curr = day_open
                 if curr < day_close:
                     avail_sec = (day_close - curr).total_seconds()
