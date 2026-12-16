@@ -207,3 +207,46 @@ def test_generate_refused_for_disabled_plan_and_state_follows_the_work_order(ctx
     assert c["planner"].get(f"/api/v1/maintenance-cycles/{cycle_id}/").json()["state"] == "ASSIGNED"
     assert MaintenancePlan.objects.filter(organization=ctx["org"]).count() == 1
     assert APIClient().get("/api/v1/maintenance-cycles/").status_code in (401, 403)
+
+
+def test_prd_alias_maintenance_plans_generate_work_orders_endpoints(ctx):
+    c, cb = ctx["c"], ctx["cb"]
+    plan = make_plan(ctx)
+    time_schedule(plan, start_date=date(2026, 6, 1))
+    detail_url = f"/api/v1/maintenance-plans/{plan.pk}/generate-work-orders/"
+    batch_url = "/api/v1/maintenance-plans/generate-work-orders/"
+
+    # Auth & RBAC & Cross-Tenant boundaries
+    assert APIClient().post(detail_url).status_code in (401, 403)
+    assert APIClient().post(batch_url).status_code in (401, 403)
+    for who in ("tech", "sup", "reader"):
+        assert c[who].post(detail_url).status_code == 403, who
+        assert c[who].post(batch_url).status_code == 403, who
+    assert cb.post(detail_url).status_code == 404
+
+    # Detail alias /api/v1/maintenance-plans/{id}/generate-work-orders/
+    r1 = c["planner"].post(detail_url)
+    assert r1.status_code == 201
+    body1 = r1.json()
+    assert body1["plan"] == str(plan.pk)
+    assert body1["generated"] == 1
+    assert len(body1["cycles"]) == 1
+    assert body1["cycles"][0]["work_order_status"] == "PLANNED"
+
+    # Immediate repeat fails with 409 previous_cycle_open just like schedule/generate/
+    r_dup = c["planner"].post(detail_url)
+    assert r_dup.status_code == 409 and err(r_dup) == "previous_cycle_open"
+
+    # Batch due generation /api/v1/maintenance-plans/generate-work-orders/ (frozen T0 is 2026-03-10)
+    due_plan = make_plan(ctx, name="Due Batch Plan")
+    due_sch = time_schedule(due_plan, start_date=date(2026, 3, 10))
+    r_batch = c["planner"].post(batch_url, {})
+    assert r_batch.status_code == 201
+    batch_body = r_batch.json()
+    assert batch_body["generated"] == 1
+    assert batch_body["cycles"][0]["plan"] == str(due_plan.pk)
+    assert batch_body["cycles"][0]["schedule"] == str(due_sch.pk)
+
+    # Invalid schedule/plan IDs stay isolated (404)
+    assert c["planner"].post(batch_url, {"schedule": str(uuid.uuid4())}).status_code == 404
+    assert c["planner"].post(batch_url, {"plan": str(ctx["b_plan"].pk)}).status_code == 404

@@ -20,19 +20,24 @@ def test_platform_super_admin_sidebar_isolation():
     assert "Platform Audit Trail" in labels
 
 
-def test_client_portal_sidebar_isolation():
+def test_client_portal_sidebar_isolation(org_a, make_member):
     """Client / Requester must only see Portal navigation."""
+    from apps.portal.models import PortalAccount
+
+    membership = make_member(org_a, "client.sidebar@acme.test", "client_requester")
+    PortalAccount.objects.create(
+        organization=org_a,
+        membership=membership,
+        company_name="Acme Client",
+        is_enabled=True,
+    )
+
     rf = RequestFactory()
     req = rf.get("/app/portal/")
-    req.user = MagicMock(is_authenticated=True, is_platform_admin=False)
-
-    # Mock client membership
-    membership = MagicMock()
-    membership.is_active = True
-    membership.portal_account = MagicMock(is_enabled=True)
+    req.user = membership.user
     req.membership = membership
-    req.active_memberships = []
-    req.organization = MagicMock(name="Acme Client")
+    req.active_memberships = [membership]
+    req.organization = org_a
     req.tenant_error = None
 
     ctx = shell(req)
