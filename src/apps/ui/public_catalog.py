@@ -1,6 +1,6 @@
 """
 FieldOps Nexus — Public Marketing and Product Catalog
-Provides rich metadata, capability cards, metrics, and photography mappings
+Provides rich metadata, capability cards, metrics, and photography  mappings
 for Product, Solutions, and Modules detail pages.
 """
 
@@ -11,7 +11,7 @@ DETAIL_PAGES = {
         "tagline": "Explore the complete FieldOps Nexus enterprise platform.",
         "description": "Unified, end-to-end operational visibility connecting service intake, asset management, automated scheduling, inventory control, and executive analytics into one seamless platform.",
         "image_path": "images/operational-visibility.webp",
-        "overlay_label": "FieldOps Nexus Enterprise Architecture Active",
+        "overlay_label": "FieldOps Nexus Enterprise Architecture Active ",
         "metrics": [
             ["100%", "Operational Connectivity", "Single source of truth uniting dispatch, assets, inventory, and field personnel"],
             ["60%", "Resolution Acceleration", "Streamlined triage, automatic routing, and technician workspace empowerment"],
@@ -130,7 +130,7 @@ DETAIL_PAGES = {
         "title": "Asset Management",
         "subtitle": "ENTERPRISE ASSET TRACKING & HIERARCHY",
         "tagline": "Know the condition, history, and location of every critical asset.",
-        "description": "Track physical assets across complex enterprise sites, maintain granular parent-child hierarchies, and monitor live operational telemetry with zero blind spots.",
+        "description": "Manage assets across multiple locations, organize equipment relationships, and monitor asset performance in real time to improve operational efficiency and reliability.",
         "image_path": "images/module-assets.webp",
         "overlay_label": "Live Telemetry & Vibration Analysis Active",
         "metrics": [
@@ -155,7 +155,7 @@ DETAIL_PAGES = {
         "title": "Service Management",
         "subtitle": "CUSTOMER INTAKE & SLA TRIAGE",
         "tagline": "Deliver responsive, predictable service from intake to resolution.",
-        "description": "Streamline client service requests, enforce strict contractual SLAs, and route tickets intelligently to eliminate operational bottlenecks.",
+        "description": "Manage customer service requests efficiently, ensure timely responses, and assign tasks to the right teams for faster resolution.",
         "image_path": "images/module-service.webp",
         "overlay_label": "Dynamic SLA Priority Triage Active",
         "metrics": [
@@ -454,8 +454,8 @@ DETAIL_PAGES = {
     "sla-management": {
         "title": "SLA Management",
         "subtitle": "SERVICE-LEVEL OBLIGATIONS & COMPLIANCE",
-        "tagline": "Enforce commitments, eliminate response bottlenecks, and maintain audit-ready visibility.",
-        "description": "Monitor service-level commitments, track response and resolution performance, and maintain visibility into operational service obligations.",
+        "tagline": "Ensure timely service delivery, meet service commitments, and maintain clear visibility across operations.",
+        "description": "Track service deadlines, monitor response and resolution times, and help teams meet service commitments efficiently.",
         "image_path": "images/workflow-approval.webp",
         "overlay_label": "Active SLA Countdown Timers Monitored",
         "metrics": [
@@ -505,7 +505,7 @@ DETAIL_PAGES = {
         "title": "Connected Data",
         "subtitle": "UNIFIED SERVICE & OPERATIONAL INFORMATION",
         "tagline": "Connect operational information across teams, locations, assets, service requests, and work orders to support a consistent view of service operations.",
-        "description": "Eliminate operational blind spots by linking every asset telemetry reading, customer service request, work order checklist, and inventory part into a unified relational data model.",
+        "description": "Bring asset information, service requests, work orders, and inventory data together on a single platform to improve operational visibility, team coordination, and decision-making.",
         "image_path": "images/connected-data.webp",
         "overlay_label": "Relational Operational Graph Synced",
         "metrics": [
