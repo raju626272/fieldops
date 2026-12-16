@@ -1015,4 +1015,60 @@ class M14DashboardUIViewTests(TestCase):
         self.assertContains(res, "Workday Capacity Utilization")
         self.assertIn("open_jobs", res.context)
 
+    def test_hub_view_renders_empty_state_when_org_has_no_sites(self):
+        """DEF-006 (VP_UI_470): Authorized owner of an org with 0 sites gets HTTP 200 empty state with Create Site prompt."""
+        empty_owner_user = User.objects.create_user(
+            email="owner@apex-empty.test",
+            password="Password123!",
+            full_name="Apex Owner",
+        )
+        empty_org, _ = tenancy.create_organization(
+            name="Apex Empty Org",
+            owner_email=empty_owner_user.email,
+            owner_name="Apex Owner",
+            actor=self.admin,
+        )
+        owner_client = Client(headers={"host": "localhost"})
+        owner_client.force_login(empty_owner_user)
+        session = owner_client.session
+        session["active_org_id"] = str(empty_org.pk)
+        session.save()
+
+        res = owner_client.get("/app/dashboards/")
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "No sites configured yet")
+        self.assertContains(res, "Create Site")
+        self.assertContains(res, "/app/sites/new/")
+
+    def test_hub_view_still_denies_site_scoped_user_with_no_permitted_sites(self):
+        """When the org has active sites, a user with 0 permitted sites still receives HTTP 403."""
+        scoped_user = User.objects.create_user(
+            email="scoped.none@alpha-ui.test",
+            password="Password123!",
+            full_name="Scoped None",
+        )
+        scoped_m = Membership.objects.create(
+            organization=self.org_a,
+            user=scoped_user,
+            status=Membership.Status.ACTIVE,
+        )
+        viewer_role = rbac.system_role_by_key(self.org_a, "auditor")
+        inactive_site = Site.objects.create(
+            organization=self.org_a,
+            code="SITE-INACTIVE",
+            name="Inactive Site",
+            status=Site.Status.INACTIVE,
+        )
+        rbac.set_membership_assignments(scoped_m, [(viewer_role, inactive_site)], actor=None, system=True)
+
+        scoped_client = Client(headers={"host": "localhost"})
+        scoped_client.force_login(scoped_user)
+        session = scoped_client.session
+        session["active_org_id"] = str(self.org_a.pk)
+        session.save()
+
+        res = scoped_client.get("/app/dashboards/")
+        self.assertEqual(res.status_code, 403)
+
+
 
