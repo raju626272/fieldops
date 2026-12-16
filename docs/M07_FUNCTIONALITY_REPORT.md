@@ -6,7 +6,7 @@
 **Engineering Lead:** Veeresh  
 **Lead QA Reviewer:** Lead QA Test Engineering Specialist  
 **Verification Status:** 🟢 **100% Implemented, Verified & Production-Ready**  
-**Associated Source Code:** [`FieldOps_Nexus_Internal/src/apps/workspace/`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/workspace/)  
+**Associated Source Code:** [`FieldOps_Nexus_Internal/src/apps/workspace/`](../src/apps/workspace)  
 
 ---
 
@@ -14,7 +14,7 @@
 
 **Module M07 (Technician Workspace)** is the primary operational execution environment for field engineers and mobile maintenance technicians within the **FieldOps Nexus Enterprise Operations ERP**. It bridges high-level maintenance planning with physical field execution by providing an ergonomic, high-density mobile cockpit and slide-in drawer.
 
-In strict compliance with architectural boundary rule **`D-041`**, Module M07 functions as a transactional coordinator: it provides technicians with a unified interface for travel logging, real-time stopwatch labor tracking, field notes, material usage, and photo evidence capture, while delegating the underlying lifecycle states and closure gates directly to authoritative downstream modules ([M06 Work Orders](file:///c:/Users/win10/Desktop/fieldops/M06_WORK_ORDER.md), [M08 Checklists](file:///c:/Users/win10/Desktop/fieldops/M08_CHECKLISTS.md), [M09 Inventory](file:///c:/Users/win10/Desktop/fieldops/M09_INVENTORY.md), and [M15 Audit](file:///c:/Users/win10/Desktop/fieldops/M15_AUDIT.md)).
+In strict compliance with architectural boundary rule **`D-041`**, Module M07 functions as a transactional coordinator: it provides technicians with a unified interface for travel logging, real-time stopwatch labor tracking, field notes, material usage, and photo evidence capture, while delegating the underlying lifecycle states and closure gates directly to authoritative downstream modules ([M06 Work Orders](modules/M06_WORK_ORDER.md), [M08 Checklists](modules/M08_INSPECTION_CHECKLIST.md), [M09 Inventory](modules/M09_INVENTORY.md), and [M15 Audit](modules/M15_AUDIT.md)).
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
@@ -38,11 +38,11 @@ In strict compliance with architectural boundary rule **`D-041`**, Module M07 fu
 
 | Feature ID | Functional Capability | Implementation File | Status | Description |
 | :--- | :--- | :--- | :---: | :--- |
-| **M07-FG1-01** | **My Assigned Jobs Feed** | [`selectors.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/workspace/selectors.py) | ✅ Verified | Retrieves work orders assigned strictly to the authenticated technician; scoped to active tenant and sorted by schedule and priority. |
-| **M07-FG1-02** | **Multi-Tab Status Filtering** | [`views.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/workspace/views.py) | ✅ Verified | Filters job queue by operational state: `active` (`IN_PROGRESS`, `ON_HOLD`), `upcoming` (`DISPATCHED`, `PLANNED`), and `completed`. |
-| **M07-FG1-03** | **Mobile Job Cards & Badges** | [`my_jobs.html`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/workspace/templates/workspace/my_jobs.html) | ✅ Verified | Card layout featuring color-coded priority indicators (Critical, High, Medium, Low), SLA countdowns, and asset tags. |
-| **M07-FG1-04** | **Site Routing & Zone Breadcrumbs** | [`selectors.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/workspace/selectors.py) | ✅ Verified | Resolves plant physical hierarchy (`Site › Building › Zone › Room`) and generates clickable Google Maps navigation queries. |
-| **M07-FG1-05** | **Emergency Site Contacts Directory**| [`selectors.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/workspace/selectors.py) | ✅ Verified | Displays primary site contact name, role title, and click-to-call phone link sorted by escalation priority order. |
+| **M07-FG1-01** | **My Assigned Jobs Feed** | [`selectors.py`](../src/apps/workspace/selectors.py) | ✅ Verified | Retrieves work orders assigned strictly to the authenticated technician; scoped to active tenant and sorted by schedule and priority. |
+| **M07-FG1-02** | **Multi-Tab Status Filtering** | [`views.py`](../src/apps/workspace/views.py) | ✅ Verified | Filters job queue by operational state: `active` (`IN_PROGRESS`, `ON_HOLD`), `upcoming` (`DISPATCHED`, `PLANNED`), and `completed`. |
+| **M07-FG1-03** | **Mobile Job Cards & Badges** | [`my_jobs.html`](../src/templates/workspace/my_jobs.html) | ✅ Verified | Card layout featuring color-coded priority indicators (Critical, High, Medium, Low), SLA countdowns, and asset tags. |
+| **M07-FG1-04** | **Site Routing & Zone Breadcrumbs** | [`selectors.py`](../src/apps/workspace/selectors.py) | ✅ Verified | Resolves plant physical hierarchy (`Site › Building › Zone › Room`) and generates clickable Google Maps navigation queries. |
+| **M07-FG1-05** | **Emergency Site Contacts Directory**| [`selectors.py`](../src/apps/workspace/selectors.py) | ✅ Verified | Displays primary site contact name, role title, and click-to-call phone link sorted by escalation priority order. |
 
 ---
 
@@ -62,10 +62,10 @@ In strict compliance with architectural boundary rule **`D-041`**, Module M07 fu
 
 | Feature ID | Functional Capability | Implementation File | Status | Description |
 | :--- | :--- | :--- | :---: | :--- |
-| **M07-FG3-01** | **Travel Log Persistence** | [`models.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/workspace/models.py) | ✅ Verified | Persists `TravelLog` with duration hours, distance in kilometers, GPS route details, and optional driver notes. |
-| **M07-FG3-02** | **PostgreSQL Duration Constraint**| [`models.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/workspace/models.py) | ✅ Verified | Database check constraint `workspace_travel_duration_1_24` enforces $0 < \text{duration\_hours} \le 24.00$. |
-| **M07-FG3-03** | **Automatic M06 Labor Bridging** | [`services.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/workspace/services.py) | ✅ Verified | When `record_labor_entry=True`, automatically creates an authoritative `WorkOrderLabor` entry linked via foreign key. |
-| **M07-FG3-04** | **Future Date Prevention** | [`services.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/workspace/services.py) | ✅ Verified | Rejects transit entries with dates beyond `timezone.localdate()`, preventing fraudulent future billing. |
+| **M07-FG3-01** | **Travel Log Persistence** | [`models.py`](../src/apps/workspace/models.py) | ✅ Verified | Persists `TravelLog` with duration hours, distance in kilometers, GPS route details, and optional driver notes. |
+| **M07-FG3-02** | **PostgreSQL Duration Constraint**| [`models.py`](../src/apps/workspace/models.py) | ✅ Verified | Database check constraint `workspace_travel_duration_1_24` enforces $0 < \text{duration\_hours} \le 24.00$. |
+| **M07-FG3-03** | **Automatic M06 Labor Bridging** | [`services.py`](../src/apps/workspace/services.py) | ✅ Verified | When `record_labor_entry=True`, automatically creates an authoritative `WorkOrderLabor` entry linked via foreign key. |
+| **M07-FG3-04** | **Future Date Prevention** | [`services.py`](../src/apps/workspace/services.py) | ✅ Verified | Rejects transit entries with dates beyond `timezone.localdate()`, preventing fraudulent future billing. |
 
 ---
 
@@ -73,9 +73,9 @@ In strict compliance with architectural boundary rule **`D-041`**, Module M07 fu
 
 | Feature ID | Functional Capability | Implementation File | Status | Description |
 | :--- | :--- | :--- | :---: | :--- |
-| **M07-FG4-01** | **Append-Only Work Notes** | [`models.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/workspace/models.py) | ✅ Verified | Stores timestamped notes linked to author and work order; updates and deletions strictly prohibited. |
-| **M07-FG4-02** | **Character Boundary Validation** | [`services.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/workspace/services.py) | ✅ Verified | Enforces $1 \le \text{length} \le 2000$ characters; rejects empty or whitespace-only submissions with `ValidationFailed`. |
-| **M07-FG4-03** | **Live Timeline Stream** | [`views.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/workspace/views.py) | ✅ Verified | Renders ascending chronological feed with author name and timestamp for instant field team situational awareness. |
+| **M07-FG4-01** | **Append-Only Work Notes** | [`models.py`](../src/apps/workspace/models.py) | ✅ Verified | Stores timestamped notes linked to author and work order; updates and deletions strictly prohibited. |
+| **M07-FG4-02** | **Character Boundary Validation** | [`services.py`](../src/apps/workspace/services.py) | ✅ Verified | Enforces $1 \le \text{length} \le 2000$ characters; rejects empty or whitespace-only submissions with `ValidationFailed`. |
+| **M07-FG4-03** | **Live Timeline Stream** | [`views.py`](../src/apps/workspace/views.py) | ✅ Verified | Renders ascending chronological feed with author name and timestamp for instant field team situational awareness. |
 
 ---
 

@@ -42,7 +42,7 @@ pytest tests/checklists/test_m08_ui_views.py -v
 | 8 | `test_inspection_api_flow_and_malicious_calls[viewer]` | Read-only viewer cannot execute inspection | PASS |
 | 9 | `test_malicious_completion_of_work_through_api_is_blocked[bypasser]` | Direct API bypass of incomplete checklist items blocked with 400 Bad Request | PASS |
 | 10 | `test_malicious_completion_of_work_through_api_is_blocked[missing_photo]` | Direct API completion with missing mandatory photo blocked with 400 Bad Request | PASS |
-| 11 | `test_findings_api_resolve_permissions_and_filters[supervisor]` | Supervisor can filter and resolve findings via `/api/v1/inspections/findings/{id}/resolve/` | PASS |
+| 11 | `test_findings_api_resolve_permissions_and_filters[supervisor]` | Supervisor can filter and resolve findings via `/api/v1/findings/{id}/resolve/` | PASS |
 | 12 | `test_findings_api_resolve_permissions_and_filters[technician]` | Technician cannot resolve findings (requires supervisor role) | PASS |
 | 13 | `test_evidence_api_validation_and_download_authorisation[authorized]` | Scoped members can download evidence through secure token endpoints | PASS |
 | 14 | `test_evidence_api_validation_and_download_authorisation[cross_tenant]` | Cross-tenant access to evidence files returns 404 Not Found | PASS |

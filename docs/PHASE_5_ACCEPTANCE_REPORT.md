@@ -110,23 +110,23 @@ All requirements outlined in HPE PRD Section 7.2 and the architectural constrain
 
 All module code, templates, tests, and documentation artifacts are persisted:
 
-* **Engine:** [`FieldOps_Nexus_Internal/src/apps/dashboards/metrics.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/dashboards/metrics.py)
-* **API Handlers:** [`FieldOps_Nexus_Internal/src/apps/dashboards/api_views.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/dashboards/api_views.py)
-* **Web Handlers:** [`FieldOps_Nexus_Internal/src/apps/dashboards/views.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/dashboards/views.py)
-* **Sidebar Menu:** [`FieldOps_Nexus_Internal/src/apps/dashboards/navigation.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/dashboards/navigation.py)
+* **Engine:** [`FieldOps_Nexus_Internal/src/apps/dashboards/metrics.py`](../src/apps/dashboards/metrics.py)
+* **API Handlers:** [`FieldOps_Nexus_Internal/src/apps/dashboards/api_views.py`](../src/apps/dashboards/api_views.py)
+* **Web Handlers:** [`FieldOps_Nexus_Internal/src/apps/dashboards/views.py`](../src/apps/dashboards/views.py)
+* **Sidebar Menu:** [`FieldOps_Nexus_Internal/src/apps/dashboards/navigation.py`](../src/apps/dashboards/navigation.py)
 * **HTML Templates:**
-  * [`hub.html`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/templates/dashboards/hub.html)
-  * [`my_work.html`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/templates/dashboards/my_work.html)
-  * [`_kpi_card.html`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/templates/dashboards/_kpi_card.html)
-  * [`_css_bars.html`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/templates/dashboards/_css_bars.html)
-* **Automated Tests:** [`FieldOps_Nexus_Internal/tests/test_m14_dashboards.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/tests/test_m14_dashboards.py)
+  * [`hub.html`](../src/templates/dashboards/hub.html)
+  * [`my_work.html`](../src/templates/dashboards/my_work.html)
+  * [`_kpi_card.html`](../src/templates/dashboards/_kpi_card.html)
+  * [`_css_bars.html`](../src/templates/dashboards/_css_bars.html)
+* **Automated Tests:** [`FieldOps_Nexus_Internal/tests/test_m14_dashboards.py`](../tests/test_m14_dashboards.py)
 * **Documentation Suite:**
-  * [M14 Implementation Guide](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/docs/M14_IMPLEMENTATION_GUIDE.md)
-  * [M14 Functionality Report](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/docs/M14_FUNCTIONALITY_REPORT.md)
-  * [M14 Unit Test Report](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/docs/testing/M14_UNIT_TEST_REPORT.md)
-  * [M14 API Test Report](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/docs/testing/M14_API_TEST_REPORT.md)
-  * [M14 Regression Test Report](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/docs/testing/M14_REGRESSION_TEST_REPORT.md)
-  * [M14 Manual Testing Workflow Guide](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/docs/testing/M14_MANUAL_TESTING_WORKFLOW_GUIDE.md)
+  * [M14 Implementation Guide](M14_IMPLEMENTATION_GUIDE.md)
+  * [M14 Functionality Report](M14_FUNCTIONALITY_REPORT.md)
+  * [M14 Unit Test Report](testing/M14_UNIT_TEST_REPORT.md)
+  * [M14 API Test Report](testing/M14_API_TEST_REPORT.md)
+  * [M14 Regression Test Report](testing/M14_REGRESSION_TEST_REPORT.md)
+  * [M14 Manual Testing Workflow Guide](testing/M14_MANUAL_TESTING_WORKFLOW_GUIDE.md)
 
 ---
 

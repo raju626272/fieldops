@@ -2,7 +2,7 @@
 
 **Project:** FieldOps Nexus ERP (`HPE-PRD-2026-FOPS02`)  
 **Module:** M07 Technician Workspace (`apps.workspace`)  
-**Test Suite:** [`tests/test_workspace_integration.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/tests/test_workspace_integration.py), [`tests/test_workspace_execution.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/tests/test_workspace_execution.py)  
+**Test Suite:** [`tests/test_workspace_integration.py`](../tests/test_workspace_integration.py), [`tests/test_workspace_execution.py`](../tests/test_workspace_execution.py)  
 **Date:** October 12, 2026  
 **Status:** **PASSED (100% Green)**  
 

@@ -16,10 +16,10 @@
 ### Architecture & Hardening Highlights
 * **Zero Mock Persistence**: 77 first-party relational models (`87` total Django models) backed by PostgreSQL (`124` Django migration files across `src/apps/*`).
 * **Fail-Closed Multi-Tenancy**: Organization-scoped ORM managers, `TenantContextMiddleware`, and strict cross-tenant `404`/`403` isolation.
-* **Fine-Grained RBAC**: 11 site-scoped enterprise role templates plus least-privilege permission gates on HTML and REST views, backed by cached RBAC/JWT lookup optimizations.
-* **Security Controls**: `django-axes` HTTP 429 login throttling, JWT JTI/user revocation, delivery-time SSRF & HTTP redirect protection on webhook outbox delivery, auto-escaped HTML breadcrumbs, psycopg SQL identifier quoting, clean dependency lockfile (`0` CVEs via `pip-audit`), Content Security Policy middleware, and SSR-safe SEO/sitemap/robots crawler routes (`/sitemap/`, `/sitemap.xml`, `/robots.txt`).
+* **Fine-Grained RBAC**: `12` system role templates (Organization Owner plus 11 operational/client roles across `99` registered permissions) and least-privilege permission gates on HTML and REST views, backed by short-TTL Redis membership/permission caching.
+* **Security Controls**: `django-axes` Redis/cache-backed HTTP 429 login throttling (with DB fallback when Redis is unset), JWT JTI/user revocation, delivery-time SSRF & HTTP redirect protection on webhook outbox delivery, auto-escaped HTML breadcrumbs, psycopg SQL identifier quoting, clean dependency lockfile (`0` CVEs via `pip-audit`), Content Security Policy middleware, and SSR-safe SEO/sitemap/robots crawler routes (`/sitemap/`, `/sitemap.xml`, `/robots.txt`).
 * **Immutable Audit Trail**: Append-only `audit_auditlog` secured by PostgreSQL row triggers (`UPDATE`/`DELETE` blocked) and least-privilege DB role separation scripts (`scripts/harden_db_roles.py`).
-* **OpenAPI 3.0.3 Contract**: `386` documented API paths, `522` operations, `348` component schemas (`0` OpenAPI validation errors).
+* **OpenAPI 3.0.3 Contract**: `413` documented API paths, `557` operations, `350` component schemas (`0` OpenAPI validation errors).
 
 ---
 
@@ -78,17 +78,17 @@ python manage.py runserver 8000
 
 ## 4. Demo User Accounts
 
-All local seed accounts share the default development password: **`FieldOps-Dev-2026!`**
+Local development seeding (`python manage.py seed_dev_demo`) creates the default demo accounts sharing **`FieldOps-Dev-2026!`** (overridable via `FIELDOPS_DEMO_PASSWORD`):
 
 | Login Email | Enterprise Role Persona | Scope & Visibility |
 |---|---|---|
-| `platform@fieldops.local` | Platform Super Admin | Global cross-organization administration |
+| `platform@fieldops.local` | Platform Super Admin | Global cross-organization platform console (`/platform/`) |
 | `owner@demo.local` | Organization Owner | Full tenant access across all sites and modules |
-| `admin@demo.local` | Organization Admin | User management, RBAC, inventory, and facility config |
-| `planner@demo.local` | Maintenance Planner | Work order planning, PM scheduling, and dispatch |
+| `admin@demo.local` | Organization Admin | User management, RBAC, sites, calendars, and facility config |
 | `supervisor@demo.local` | Maintenance Supervisor | Work order review, closure approval, and site operations |
 | `technician@demo.local` | Field Service Technician | Assigned work orders, travel log, parts consumption, workspace |
-| `requester@demo.local` | Client Requester | Client Service Portal (`/portal/`), service request tracking |
+
+Full multi-role enterprise sample data (sites, asset hierarchy, and operational role accounts such as `asset.manager@apexindustrial.com`, `planner@apexindustrial.com`, `lead.technician@apexindustrial.com` with `Password123!`) can also be populated via `python scripts/seed_demo_data.py`, and module-level demos via `seed_phase1_demo`, `seed_checklists_demo`, `seed_m05_demo`, `seed_sla_demo`, and `seed_workorders`.
 
 ---
 
@@ -109,17 +109,17 @@ bandit -r src -q -ll
 $env:DJANGO_SETTINGS_MODULE = 'config.settings.test'
 $env:TEST_DATABASE_URL = 'postgres://fieldops:fieldops@127.0.0.1:5432/fieldops'
 python -m pytest tests/ --ignore=tests/qa_playwright -q --tb=short
-python -m pytest src/apps/assets/tests.py src/apps/sla/tests.py src/apps/workspace/tests.py -q --tb=short
+foreach ($app in 'assets', 'sla', 'workspace') { python -m pytest "src/apps/$app/tests.py" -q --tb=short }
 
 # Concurrent HTTP load benchmark (k6)
 k6 run scripts/k6_load_test.js
 ```
 
-**Latest Verified Baseline (PostgreSQL 16/17 + `Django 5.2.20`):**
-- **Test Suite (`tests/ --ignore=tests/qa_playwright`):** `1,779` passed, `1` skipped (`tests/test_db_role_hardening.py::test_postgres_truncate_privilege_removal_verified` skips locally when the DB role lacks `SUPERUSER`/`CREATEROLE`).
-- **App-Embedded Suites (`src/apps/{assets,sla,workspace}/tests.py`):** `36` passed, `0` failed.
-- **Playwright Browser E2E Suite (`tests/qa_playwright/`):** 18 multi-module Playwright test suites maintained separately (`pytest tests/qa_playwright`).
-- **Static, Migration & OpenAPI Checks:** `ruff check src tests manage.py` = `0` errors; `manage.py makemigrations --check --dry-run` = clean; `manage.py check --fail-level ERROR` = `0` issues; `manage.py spectacular --validate` = `0` errors across `386` paths / `522` operations / `348` schemas.
+**Latest Verified Baseline (PostgreSQL test suite; dependencies pinned in `requirements.lock` including `Django==5.2.20`):**
+- **Test Suite (`tests/ --ignore=tests/qa_playwright`):** `1,792` passed, `1` skipped (`tests/test_db_role_hardening.py::test_postgres_truncate_privilege_removal_verified` skips locally when the DB role lacks `SUPERUSER`/`CREATEROLE`).
+- **App-Embedded Suites (`src/apps/{assets,sla,workspace}/tests.py`):** `36` passed (`8` assets, `24` sla, `4` workspace), `0` failed.
+- **Playwright Browser E2E Suite (`tests/qa_playwright/`):** `16` `test_*.py` Playwright test suites (`18` Python files total) maintained separately (`pytest tests/qa_playwright`).
+- **Static, Migration & OpenAPI Checks:** `ruff check src tests manage.py` = `0` errors; `manage.py makemigrations --check --dry-run` = clean; `manage.py check --deploy --fail-level ERROR` = `0` errors; `manage.py spectacular --validate` = `0` errors across `413` paths / `557` operations / `350` schemas.
 
 ---
 
@@ -129,7 +129,10 @@ k6 run scripts/k6_load_test.js
 * [Requirements Traceability Matrix](docs/REQUIREMENTS_TRACEABILITY_MATRIX.md)
 * [Architecture Guide](docs/ARCHITECTURE.md)
 * [Auth & RBAC Foundation](docs/AUTH_RBAC_FOUNDATION.md)
+* [RBAC Permission Matrix](docs/RBAC_MATRIX.md)
 * [Domain Model](docs/DOMAIN_MODEL.md)
 * [Deployment & Production Hardening](docs/DEPLOYMENT.md)
+* [Operations & Admin Guide](docs/OPERATIONS_ADMIN_GUIDE.md)
+* [Handover, KT & Risks Register (includes all 21 `src/apps/*/README.md` guides)](docs/HANDOVER_KT_AND_RISKS.md)
 * [Architectural Decisions Log](docs/DECISIONS.md)
 * [Master Business Workflow](docs/FIELDOPS_NEXUS_MASTER_BUSINESS_WORKFLOW.md)

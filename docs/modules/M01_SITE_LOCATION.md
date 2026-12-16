@@ -12,5 +12,5 @@ Part of the ONE integrated FieldOps Nexus ERP. Read `docs/PROJECT_SOURCE_OF_TRUT
 - **Status:** IMPLEMENTED (Phase 1; `apps/sites`); browser acceptance partially done, approval pending
 - **Evidence so far:** Site create/edit/deactivate (browser, UI=API=DB=audit), 4-level location tree, calendars/holidays/contacts (earlier QA run). Not yet on the Supabase data: calendars, contacts, cross-tenant/site-scope browser checks, responsive sweep.
 
-Related: `docs/MODULE_STATUS.md`, `docs/TRACEABILITY.md`, `docs/DOMAIN_MODEL.md`, `docs/DECISIONS.md`, `docs/blueprint/04_MODULE_RESPONSIBILITIES.md`, `docs/integrations/sites-assets-contracts.md`.
+Related: `docs/REQUIREMENTS_TRACEABILITY_MATRIX.md`, `docs/FIELDOPS_NEXUS_MASTER_BUSINESS_WORKFLOW.md`, `docs/DOMAIN_MODEL.md`, `docs/DECISIONS.md`, `src/apps/sites/README.md`.
 Done means: requirement, feature, database, service, permission, tenant isolation, API/view, UI, browser workflow, PostgreSQL verification, audit verification, integration verification, automated + negative + regression tests (see PROJECT_SOURCE_OF_TRUTH section 5).

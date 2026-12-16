@@ -1024,7 +1024,17 @@ def _notify(t: SLATracking, rules, *, title: str, body: str, level: str) -> int:
                                     email=level == Notification.Level.CRITICAL))
 
 
-def _rules(t: SLATracking, kind: str, trigger: str):
+def _rules(t: SLATracking, kind: str, trigger: str, *, rules_cache: dict | None = None):
+    if rules_cache is not None:
+        key = (t.profile_id, kind, trigger)
+        if key not in rules_cache:
+            rules_cache[key] = list(
+                EscalationRule.objects.for_organization(t.organization)
+                .filter(profile=t.profile, target_kind=kind, trigger=trigger)
+                .select_related("notify_role")
+                .order_by("after_minutes")
+            )
+        return rules_cache[key]
     return list(EscalationRule.objects.for_organization(t.organization).filter(
         profile=t.profile, target_kind=kind, trigger=trigger).select_related("notify_role").order_by("after_minutes"))
 
@@ -1049,7 +1059,7 @@ def _fire(t: SLATracking, event_type: str, kind: str, now: datetime, *, dedupe: 
     return True
 
 
-def _check_target(t: SLATracking, kind: str, now: datetime, result: dict) -> None:
+def _check_target(t: SLATracking, kind: str, now: datetime, result: dict, *, rules_cache: dict | None = None) -> None:
     from apps.notifications.models import Notification
 
     met = t.response_met_at if kind == RESPONSE else t.resolution_met_at
@@ -1061,7 +1071,8 @@ def _check_target(t: SLATracking, kind: str, now: datetime, result: dict) -> Non
     warn_at = due - timedelta(seconds=minutes * 60 * (100 - t.warning_percent) / 100)
     if warn_at <= now < due:
         pct = t.warning_percent
-        if _fire(t, "WARNING", kind, now, dedupe=f"warning:{kind}", rules=_rules(t, kind, "WARNING"),
+        if _fire(t, "WARNING", kind, now, dedupe=f"warning:{kind}",
+                 rules=_rules(t, kind, "WARNING", rules_cache=rules_cache),
                  title=f"{label} SLA warning", level=Notification.Level.WARNING,
                  detail=f"{label} target is {pct}% elapsed; due {due.isoformat(timespec='minutes')}.",
                  result=result):
@@ -1074,6 +1085,12 @@ def _check_target(t: SLATracking, kind: str, now: datetime, result: dict) -> Non
             _event(t, "AT_RISK", at=now, kind=kind, detail=f"{label} target reached its warning threshold")
     if now < due:
         return
+
+    escalation_rules = _rules(t, kind, "ESCALATION", rules_cache=rules_cache)
+    target_state = t.response_state if kind == RESPONSE else t.resolution_state
+    if target_state == TS.BREACHED and t.status == Status.BREACHED and not escalation_rules:
+        return
+
     breach, created = _record_breach(t, kind, due, now)
     if created:
         if kind == RESPONSE:
@@ -1081,7 +1098,8 @@ def _check_target(t: SLATracking, kind: str, now: datetime, result: dict) -> Non
         else:
             t.resolution_state = TS.BREACHED
         t.save(update_fields=["response_state", "resolution_state", "updated_at"])
-        _fire(t, "BREACHED", kind, now, dedupe=f"breach:{kind}", rules=_rules(t, kind, "BREACH"),
+        _fire(t, "BREACHED", kind, now, dedupe=f"breach:{kind}",
+              rules=_rules(t, kind, "BREACH", rules_cache=rules_cache),
               title=f"{label} SLA breached", level=Notification.Level.CRITICAL,
               detail=f"{label} target was due {due.isoformat(timespec='minutes')} and is still unmet.",
               result=result)
@@ -1093,7 +1111,7 @@ def _check_target(t: SLATracking, kind: str, now: datetime, result: dict) -> Non
     if breach.status in (SLABreach.Status.OPEN, SLABreach.Status.ACKNOWLEDGED) and t.status != Status.BREACHED:
         t.status = Status.BREACHED
         t.save(update_fields=["status", "updated_at"])
-    for rule in _rules(t, kind, "ESCALATION"):
+    for rule in escalation_rules:
         if now < due + timedelta(minutes=rule.after_minutes):
             continue
         if _fire(t, "ESCALATED", kind, now, dedupe=f"escalation:{rule.pk}", rules=[rule], rule=rule,
@@ -1108,17 +1126,27 @@ def _check_target(t: SLATracking, kind: str, now: datetime, result: dict) -> Non
             result["escalations"] += 1
 
 
+_NOOP_CHECK_INTERVAL = timedelta(minutes=5)
+
+
 @transaction.atomic
-def process_tracking(tracking: SLATracking, now: datetime | None = None) -> dict:
+def process_tracking(
+    tracking: SLATracking,
+    now: datetime | None = None,
+    *,
+    _rules_cache: dict | None = None,
+    _skip_recent_noop_save: bool = False,
+) -> dict:
     """Evaluates one tracking at ``now``: warning -> breach -> escalations. Safe to repeat."""
     now = now or timezone.now()
     result = {"warnings": 0, "breaches": 0, "escalations": 0, "notifications": 0, "actions": []}
     t = SLATracking.objects.select_for_update(of=("self",)).select_related(
         "profile", "request", "work_order", "site").get(pk=tracking.pk)
-    t.last_checked_at = now
+    prev_checked_at = t.last_checked_at
+    prev_status = t.status
     if t.status in (Status.ACTIVE, Status.AT_RISK, Status.BREACHED):  # paused/finished trackings are not evaluated
         for kind in (RESPONSE, RESOLUTION):
-            _check_target(t, kind, now, result)
+            _check_target(t, kind, now, result, rules_cache=_rules_cache)
         pending_due = []
         for kind in (RESPONSE, RESOLUTION):
             met = t.response_met_at if kind == RESPONSE else t.resolution_met_at
@@ -1131,7 +1159,22 @@ def process_tracking(tracking: SLATracking, now: datetime | None = None) -> dict
             t.status = Status.ACTIVE
             t.save(update_fields=["status", "updated_at"])
             _event(t, "RISK_CLEARED", at=now, detail="No unmet target is currently at risk")
-    t.save(update_fields=["last_checked_at", "updated_at"])
+
+    changed = (
+        t.status != prev_status
+        or result["warnings"] > 0
+        or result["breaches"] > 0
+        or result["escalations"] > 0
+    )
+    should_persist_ts = (
+        not _skip_recent_noop_save
+        or prev_checked_at is None
+        or changed
+        or (now - prev_checked_at) >= _NOOP_CHECK_INTERVAL
+    )
+    if should_persist_ts:
+        t.last_checked_at = now
+        t.save(update_fields=["last_checked_at", "updated_at"])
 
     # If no newly fired actions occurred in this run, record the item's operational standing
     if not result["actions"]:
@@ -1142,6 +1185,7 @@ def process_tracking(tracking: SLATracking, now: datetime | None = None) -> dict
         else:
             result["actions"].append("On Track (running within targets)")
 
+    result["status"] = t.status
     return result
 
 
@@ -1165,9 +1209,31 @@ def process_organization(org, now: datetime | None = None) -> dict:
         trackings_qs = SLATracking.objects.for_organization(org).filter(
             status__in=(Status.ACTIVE, Status.AT_RISK, Status.BREACHED)
         ).select_related("request", "work_order", "site", "profile")
-        for t_obj in list(trackings_qs):
+        trackings = list(trackings_qs)
+        rules_cache: dict = {}
+        if trackings:
+            profile_ids = {t.profile_id for t in trackings if t.profile_id}
+            for pk in profile_ids:
+                for kind in (RESPONSE, RESOLUTION):
+                    for trig in ("WARNING", "BREACH", "ESCALATION"):
+                        rules_cache[(pk, kind, trig)] = []
+            for rule in (
+                EscalationRule.objects.for_organization(org)
+                .filter(profile_id__in=profile_ids)
+                .select_related("notify_role")
+                .order_by("after_minutes")
+            ):
+                key = (rule.profile_id, rule.target_kind, rule.trigger)
+                if key in rules_cache:
+                    rules_cache[key].append(rule)
+        for t_obj in trackings:
             try:
-                res = process_tracking(t_obj, now)
+                res = process_tracking(
+                    t_obj,
+                    now,
+                    _rules_cache=rules_cache,
+                    _skip_recent_noop_save=True,
+                )
             except Exception:  # noqa: BLE001
                 total["errors"] += 1
                 log.exception("SLA processing failed for tracking %s", t_obj.pk)
@@ -1176,7 +1242,6 @@ def process_organization(org, now: datetime | None = None) -> dict:
             for key in ("warnings", "breaches", "escalations", "notifications"):
                 total[key] += res.get(key, 0)
 
-            t_refreshed = SLATracking.objects.filter(pk=t_obj.pk).first() or t_obj
             num = t_obj.request.number if t_obj.request else (t_obj.work_order.number if t_obj.work_order else "Item")
             title = t_obj.request.title if t_obj.request else (t_obj.work_order.title if t_obj.work_order else "")
             link = f"/app/incidents/{t_obj.request_id}/" if t_obj.request_id else f"/app/work-orders/{t_obj.work_order_id}/"
@@ -1190,7 +1255,7 @@ def process_organization(org, now: datetime | None = None) -> dict:
                 "site": t_obj.site.code if t_obj.site else "Organization",
                 "priority": t_obj.priority,
                 "profile": t_obj.profile.name if t_obj.profile else "Default",
-                "status": t_refreshed.status,
+                "status": res.get("status", t_obj.status),
                 "warnings": res.get("warnings", 0),
                 "breaches": res.get("breaches", 0),
                 "escalations": res.get("escalations", 0),

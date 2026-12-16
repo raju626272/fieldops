@@ -5,7 +5,7 @@ FieldOps Nexus --- Inspection & Checklist Engine Module
 **HPE Code:** HPE-PRD-2026-FOPS02  
 **Module ID:** FON-M08  
 **Django App:** `apps.checklists`  
-**Status:** **100% COMPLETE** (All 51 automated unit, integration, API, and UI tests passing)
+**Status:** **100% COMPLETE** (verified across `tests/checklists/` — `59` tests collected, plus `tests/test_checklist_permissions.py` and `tests/test_workorder_m08_boundary.py`)
 
 ---
 
@@ -35,7 +35,7 @@ Within the FieldOps Nexus ERP, FON-M08 acts as the **operational quality gatekee
 | **Work Order Gatekeeper** | Prevents Work Order closure in M06 if required checklists are incomplete | ✅ **Complete** | `apps/checklists/services.py` (`completion_issues`), `test_m08_integration.py` |
 | **Standalone Inspections** | Ad-hoc or routine inspections executed directly on Assets (M02) without a work order | ✅ **Complete** | `apps/checklists/services.py` (`start_inspection`), `test_m08_checklists.py` |
 | **Interactive Runner UI** | Dynamic execution runner with progress bar, question cards, and embeddable modal | ✅ **Complete** | `templates/checklists/runner.html`, `_runner_modal.html` |
-| **REST APIs** | Endpoints for templates, inspections, answers, evidence, and findings | ✅ **Complete** | `apps/checklists/api_views.py`, `urls.py` |
+| **REST APIs** | Endpoints for templates, inspections, responses, evidence, and findings | ✅ **Complete** | `src/apps/checklists/api_views.py`, `src/config/urls.py` |
 | **RBAC & Multi-Tenancy** | Role authorization (Planner, Technician, Supervisor) and strict tenant data isolation | ✅ **Complete** | `apps/checklists/permissions.py`, `test_m08_checklists.py` |
 
 > **Audit Conclusion**: **Zero sub-modules are pending.** The module is 100% complete and fully verified.
@@ -49,7 +49,7 @@ Within the FieldOps Nexus ERP, FON-M08 acts as the **operational quality gatekee
 * `Inspection`: Concrete execution instance tied to an Asset and/or Work Order, assigned technician, status (`IN_PROGRESS`, `COMPLETED`), and execution timestamps.
 * `InspectionResponse`: Captured technician answers with typed values (`value_text`, `value_bool`, `value_numeric`), out-of-bounds flag (`is_exception`), and notes.
 * `Finding`: Non-conformance defect record linked to failed items with severity, mitigation notes, and resolution state.
-* `InspectionEvidence`: Uploaded photos, documents, or measurements with file tokens and audit metadata.
+* Photo and document evidence is stored via the centralized `apps.files.models.Attachment` model bound to responses and findings.
 
 ---
 
@@ -76,8 +76,9 @@ flowchart TD
 
 ## 5. Verification & Test Evidence
 
-* Full test suite: **51 automated tests**, **0 failures** (100% pass rate).
+* Automated suite: **`59` tests collected** in `tests/checklists/` (plus `tests/test_checklist_permissions.py` and `tests/test_workorder_m08_boundary.py`).
+* Module README: [`src/apps/checklists/README.md`](../../src/apps/checklists/README.md)
 * Documentation reports:
-  * Unit tests: [`docs/testing/M08_UNIT_TESTS.md`](file:///c:/Users/ABC/Desktop/Projects/Nexus/FieldOps_Nexus_Internal/docs/testing/M08_UNIT_TESTS.md)
-  * Integration tests: [`docs/testing/M08_INTEGRATION_TESTS.md`](file:///c:/Users/ABC/Desktop/Projects/Nexus/FieldOps_Nexus_Internal/docs/testing/M08_INTEGRATION_TESTS.md)
-  * Regression tests: [`docs/testing/M08_REGRESSION_TESTS.md`](file:///c:/Users/ABC/Desktop/Projects/Nexus/FieldOps_Nexus_Internal/docs/testing/M08_REGRESSION_TESTS.md)
+  * Unit tests: [`docs/testing/M08_UNIT_TESTS.md`](../testing/M08_UNIT_TESTS.md)
+  * Integration tests: [`docs/testing/M08_INTEGRATION_TESTS.md`](../testing/M08_INTEGRATION_TESTS.md)
+  * Regression tests: [`docs/testing/M08_REGRESSION_TESTS.md`](../testing/M08_REGRESSION_TESTS.md)

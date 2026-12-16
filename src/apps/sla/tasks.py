@@ -43,11 +43,26 @@ def monitor_sla_for_org(self, organization_id: str) -> dict:
 
 @shared_task(name="apps.sla.tasks.fan_out_sla_monitor")
 def fan_out_sla_monitor() -> dict:
-    """Beat entry point: one independent task per active organization (a slow or failing tenant cannot delay the
-    others, and workers process tenants in parallel)."""
+    """Beat entry point: one independent task per active organization with open SLA trackings."""
+    from apps.core.tenant import platform_context
     from apps.tenancy.models import Organization
 
-    ids = [str(pk) for pk in Organization.objects.filter(status=Organization.Status.ACTIVE).values_list("pk", flat=True)]
+    from .models import SLATracking
+
+    with platform_context():
+        ids = [
+            str(pk)
+            for pk in SLATracking.objects.filter(
+                organization__status=Organization.Status.ACTIVE,
+                status__in=(
+                    SLATracking.Status.ACTIVE,
+                    SLATracking.Status.AT_RISK,
+                    SLATracking.Status.BREACHED,
+                ),
+            )
+            .values_list("organization_id", flat=True)
+            .distinct()
+        ]
     for pk in ids:
         monitor_sla_for_org.delay(pk)
     return {"dispatched": len(ids)}
