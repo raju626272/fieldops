@@ -64,11 +64,14 @@ def test_files_download_rejects_query_param_jwt_allows_bearer_header(client, org
 
 @pytest.mark.django_db
 def test_runtime_helpers_contain_no_mock_introspection(org_a, owner_a, make_member):
+    from types import SimpleNamespace
+
     for mod in (ui_utils, rbac):
         src = inspect.getsource(mod)
         assert "unittest.mock" not in src
         assert "is_client_mock" not in src
         assert "is_owner_mock" not in src
+        assert "Mocked / non-DB membership fallback" not in src
         assert '"_is_client"' not in src
         assert '"_is_owner"' not in src
 
@@ -81,6 +84,19 @@ def test_runtime_helpers_contain_no_mock_introspection(org_a, owner_a, make_memb
     assert rbac.is_owner(tech_membership) is False
     assert ui_utils.is_client_membership(owner_membership) is False
     assert ui_utils.is_client_membership(client_membership) is True
+    assert ui_utils.is_technician_membership(tech_membership) is True
+
+    # Non-DB / mock objects must fail closed instead of triggering non-DB fallbacks
+    fake_client = SimpleNamespace(
+        pk="fake-id",
+        organization_id=org_a.pk,
+        user=SimpleNamespace(email="client.requester@fake.test"),
+        portal_account=SimpleNamespace(is_enabled=True),
+    )
+    assert ui_utils.is_client_membership(fake_client) is False
+    assert ui_utils.is_technician_membership(fake_client) is False
+    assert ui_utils.is_client_membership(Membership(organization=org_a)) is False
+    assert ui_utils.is_technician_membership(Membership(organization=org_a)) is False
 
 
 @pytest.mark.django_db

@@ -148,6 +148,7 @@ api_v1 = [
     re_path(r"^platform/users/?$", PlatformUserViewSet.as_view({"post": "create"}),
          name="platform-users-create"),
     re_path(r"^portal/", include("apps.portal.api_urls")),
+    re_path(r"^client/", include(("apps.portal.api_urls", "portal_api"), namespace="client_api")),
     path("", include(router.urls)),
     path("", include("apps.workspace.api_urls")),
     path("", include("apps.dashboards.api_urls")),

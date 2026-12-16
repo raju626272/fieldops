@@ -8,6 +8,8 @@ from .api_views import (
     PortalRequestDetailView,
     PortalRequestListCreateView,
     PortalRequestReopenView,
+    PortalRequestStatusView,
+    PortalStatusSummaryView,
 )
 
 app_name = "portal_api"
@@ -18,10 +20,14 @@ account_toggle = PortalAccountViewSet.as_view({"post": "toggle"})
 
 urlpatterns = [
     path("me/", PortalMeView.as_view(), name="me"),
+    path("status/", PortalStatusSummaryView.as_view(), name="status_summary"),
+    path("status", PortalStatusSummaryView.as_view()),
     path("assets/", PortalAssetListView.as_view(), name="assets"),
     path("assets", PortalAssetListView.as_view()),
     path("requests/", PortalRequestListCreateView.as_view(), name="requests"),
     path("requests", PortalRequestListCreateView.as_view()),
+    path("requests/<str:pk>/status/", PortalRequestStatusView.as_view(), name="request_status"),
+    path("requests/<str:pk>/status", PortalRequestStatusView.as_view()),
     path("requests/<str:pk>/confirm/", PortalRequestConfirmView.as_view(), name="request_confirm"),
     path("requests/<str:pk>/confirm", PortalRequestConfirmView.as_view()),
     path("requests/<str:pk>/reopen/", PortalRequestReopenView.as_view(), name="request_reopen"),

@@ -12,7 +12,8 @@ from apps.assets import selectors as asset_selectors
 from apps.assets.models import AssetMeter
 from apps.core.api import StandardPagination
 from apps.core.apiutils import ID_PARAM, paginate, query_param, require_permission
-from apps.core.exceptions import NotFound
+from apps.core.exceptions import Conflict, NotFound
+from apps.rbac import services as rbac
 from apps.sites.selectors import scoped_get
 from apps.tenancy.api import TenantAPIMixin
 from apps.workorders.models import WorkOrder
@@ -123,6 +124,12 @@ class CycleSerializer(serializers.ModelSerializer):
         return selectors.cycle_state(obj)
 
 
+class PlanGenerateWorkOrdersSerializer(serializers.Serializer):
+    plan = serializers.UUIDField(required=False, allow_null=True)
+    schedule = serializers.UUIDField(required=False, allow_null=True)
+    manual = serializers.BooleanField(required=False, default=True)
+
+
 def _validated(serializer_cls, request, partial=False):
     ser = serializer_cls(data=request.data, partial=partial)
     ser.is_valid(raise_exception=True)
@@ -149,6 +156,8 @@ class MaintenancePlanViewSet(TenantAPIMixin, viewsets.ViewSet):
         "list": "maintenance.view", "retrieve": "maintenance.view", "create": "maintenance.create",
         "partial_update": "maintenance.update", "enable": "maintenance.update", "disable": "maintenance.update",
         "schedules:get": "maintenance.view", "schedules:post": "maintenance.create",
+        "generate_work_orders": "maintenance.generate",
+        "generate_plan_work_orders": "maintenance.generate",
     }
 
     def _plan(self, request, pk, code=None) -> MaintenancePlan:
@@ -212,6 +221,87 @@ class MaintenancePlanViewSet(TenantAPIMixin, viewsets.ViewSet):
             d["meter"] = _resolve_meter(request, plan, d["meter"])
         sch = services.create_schedule(plan, actor=request.user, request=request, **d)
         return Response(ScheduleSerializer(sch).data, status=status.HTTP_201_CREATED)
+
+    def _run_plan_generation(self, request, plan: MaintenancePlan, *, schedule_id=None, manual: bool = True):
+        if not plan.is_active and manual:
+            raise Conflict("This maintenance plan is disabled.", code="plan_disabled")
+        qs = selectors.schedules_for(request.membership, request.organization).filter(plan=plan, is_active=True)
+        if schedule_id is not None:
+            sch = scoped_get(qs, schedule_id, "Schedule")
+            schedules = [sch]
+        else:
+            schedules = list(qs.order_by("created_at"))
+        cycles = []
+        for sch in schedules:
+            try:
+                cycle = services.generate_cycle(sch, actor=request.user, manual=manual, request=request)
+            except Conflict:
+                if len(schedules) == 1:
+                    raise
+                continue
+            if cycle is not None:
+                cycles.append(scoped_get(selectors.cycles_for(request.membership, request.organization), cycle.pk, "Cycle"))
+        payload = {"plan": str(plan.pk), "generated": len(cycles), "cycles": CycleSerializer(cycles, many=True).data}
+        return Response(payload, status=status.HTTP_201_CREATED if cycles else status.HTTP_200_OK)
+
+    @extend_schema(
+        request=PlanGenerateWorkOrdersSerializer,
+        responses={201: OpenApiTypes.OBJECT, 200: OpenApiTypes.OBJECT},
+        operation_id="maintenance_plans_generate_work_orders",
+        summary="Generate preventive maintenance work orders",
+        description="PRD alias for generating work orders for due schedules in scope, or for a target plan/schedule.",
+    )
+    @action(detail=False, methods=["post"], url_path="generate-work-orders")
+    def generate_work_orders(self, request):
+        d = _validated(PlanGenerateWorkOrdersSerializer, request)
+        manual = d.get("manual", True)
+        if d.get("schedule"):
+            sch = scoped_get(selectors.schedules_for(request.membership, request.organization), d["schedule"], "Schedule")
+            require_permission(request.membership, "maintenance.generate", sch.plan.site_id)
+            cycle = services.generate_cycle(sch, actor=request.user, manual=manual, request=request)
+            cycles = (
+                [scoped_get(selectors.cycles_for(request.membership, request.organization), cycle.pk, "Cycle")]
+                if cycle is not None
+                else []
+            )
+            return Response(
+                {"generated": len(cycles), "cycles": CycleSerializer(cycles, many=True).data},
+                status=status.HTTP_201_CREATED if cycles else status.HTTP_200_OK,
+            )
+        if d.get("plan"):
+            plan = self._plan(request, d["plan"], "maintenance.generate")
+            return self._run_plan_generation(request, plan, manual=manual)
+
+        due_ids = services.due_schedule_ids(request.organization)
+        cycles = []
+        for sch_id in due_ids:
+            sch = MaintenanceSchedule.objects.select_related("plan__site").get(pk=sch_id)
+            if not rbac.has_permission(request.membership, "maintenance.generate", sch.plan.site_id):
+                continue
+            cycle = services.generate_cycle(sch, actor=request.user, manual=False, request=request)
+            if cycle is not None:
+                cycles.append(scoped_get(selectors.cycles_for(request.membership, request.organization), cycle.pk, "Cycle"))
+        return Response(
+            {"generated": len(cycles), "cycles": CycleSerializer(cycles, many=True).data},
+            status=status.HTTP_201_CREATED if cycles else status.HTTP_200_OK,
+        )
+
+    @extend_schema(
+        request=PlanGenerateWorkOrdersSerializer,
+        responses={201: OpenApiTypes.OBJECT, 200: OpenApiTypes.OBJECT},
+        operation_id="maintenance_plans_detail_generate_work_orders",
+        summary="Generate work orders for a maintenance plan",
+    )
+    @action(detail=True, methods=["post"], url_path="generate-work-orders")
+    def generate_plan_work_orders(self, request, pk=None):
+        plan = self._plan(request, pk, "maintenance.generate")
+        d = _validated(PlanGenerateWorkOrdersSerializer, request)
+        return self._run_plan_generation(
+            request,
+            plan,
+            schedule_id=d.get("schedule"),
+            manual=d.get("manual", True),
+        )
 
 
 @extend_schema(parameters=[ID_PARAM])
