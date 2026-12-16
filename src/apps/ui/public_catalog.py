@@ -1,6 +1,6 @@
 """
 FieldOps Nexus — Public Marketing and Product Catalog
-Provides rich metadata, capability cards, metrics, and photography mappings
+Provides rich metadata, capability cards, metrics, and photography  mappings
 for Product, Solutions, and Modules detail pages.
 """
 
@@ -11,7 +11,7 @@ DETAIL_PAGES = {
         "tagline": "Explore the complete FieldOps Nexus enterprise platform.",
         "description": "Unified, end-to-end operational visibility connecting service intake, asset management, automated scheduling, inventory control, and executive analytics into one seamless platform.",
         "image_path": "images/operational-visibility.webp",
-        "overlay_label": "FieldOps Nexus Enterprise Architecture Active",
+        "overlay_label": "FieldOps Nexus Enterprise Architecture Active ",
         "metrics": [
             ["100%", "Operational Connectivity", "Single source of truth uniting dispatch, assets, inventory, and field personnel"],
             ["60%", "Resolution Acceleration", "Streamlined triage, automatic routing, and technician workspace empowerment"],
