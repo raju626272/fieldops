@@ -12,7 +12,7 @@
   const hoursError = document.getElementById("estimated-hours-rule-error");
 
   function validateDates() {
-    // 0. Planned Start: must not be earlier than incident logged date/time, must be today or incident date
+    // 0. Planned Start: must not be earlier than incident logged date/time or in the past
     if (start) {
       start.setCustomValidity("");
       if (startError) {
@@ -40,8 +40,8 @@
               startError.textContent = msg;
               startError.hidden = false;
             }
-          } else if (startDate !== incidentDate && startDate !== today) {
-            const msg = "Planned start date must be today or the incident logged date.";
+          } else if (startDate < today && startDate !== incidentDate) {
+            const msg = "Planned start date cannot be in the past.";
             start.setCustomValidity(msg);
             if (startError) {
               startError.textContent = msg;

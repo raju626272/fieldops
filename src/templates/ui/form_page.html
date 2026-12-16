@@ -120,24 +120,26 @@
       partNumberEl.addEventListener("change", validatePartNumber);
     }
 
-    // Unit validation: Only numeric values allowed
+    function getUnitError(rawVal, requiredMsg) {
+      const val = (rawVal || "").trim();
+      if (!val) {
+        return requiredMsg ? "Unit is required." : "";
+      }
+      if (!/[\p{L}\p{N}]/u.test(val)) {
+        return "Unit must contain letters or numbers.";
+      }
+      if (/[^\p{L}\p{N}\-./_\s]/u.test(val)) {
+        return "Unit can contain only letters, numbers, and standard separators (-, ., /, _).";
+      }
+      return "";
+    }
+
+    // Unit validation aligned with PartForm.clean_unit (alphanumeric + standard separators)
     if (unitEl && partNumberEl) {
       function validateUnit() {
-        const val = unitEl.value.trim();
-        if (!val) {
-          setLiveError(unitEl, "");
-          return true;
-        }
-        if (/[a-zA-Z]/.test(val)) {
-          setLiveError(unitEl, "Unit must contain only numbers and cannot contain letters.");
-          return false;
-        }
-        if (!/^\d+$/.test(val)) {
-          setLiveError(unitEl, "Unit must contain only numbers.");
-          return false;
-        }
-        setLiveError(unitEl, "");
-        return true;
+        const err = getUnitError(unitEl.value, false);
+        setLiveError(unitEl, err);
+        return !err;
       }
       unitEl.addEventListener("input", validateUnit);
       unitEl.addEventListener("change", validateUnit);
@@ -238,22 +240,10 @@
           }
         }
         if (unitEl) {
-          const uVal = unitEl.value.trim();
-          if (!uVal) {
+          const uErr = getUnitError(unitEl.value, true);
+          if (uErr) {
             e.preventDefault();
-            setLiveError(unitEl, "Unit is required.");
-            unitEl.focus();
-            return;
-          }
-          if (/[a-zA-Z]/.test(uVal)) {
-            e.preventDefault();
-            setLiveError(unitEl, "Unit must contain only numbers and cannot contain letters.");
-            unitEl.focus();
-            return;
-          }
-          if (!/^\d+$/.test(uVal)) {
-            e.preventDefault();
-            setLiveError(unitEl, "Unit must contain only numbers.");
+            setLiveError(unitEl, uErr);
             unitEl.focus();
             return;
           }
