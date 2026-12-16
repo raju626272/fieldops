@@ -34,7 +34,7 @@ pytest -v --ignore=tests/test_m10_contracts.py --ignore=tests/test_m10_m11_cover
 ## Findings not caused by Module 1
 
 1. `test_tenant_isolation.py::test_unscoped_is_only_used_in_trusted_modules` fails because `apps/accounts/management/commands/seed_user_roles.py` (added by another team member) calls `.unscoped()` but is not on the allow-list in `tests/test_tenant_isolation.py`. Fix: add it to the allow-list or remove the call.
-2. `tests/test_m10_contracts.py` and `tests/test_m10_m11_coverage_sla.py` fail at collection on dev (`apps.contracts` is not in `INSTALLED_APPS`); excluded from this run. Owner: M10.
+2. Historical Oct 6 drafts for M10/M11 (`test_m10_contracts.py` and `test_m10_m11_coverage_sla.py`, later superseded by [tests/test_contracts_export.py](../../tests/test_contracts_export.py), [tests/test_coverage_automation.py](../../tests/test_coverage_automation.py), and the `tests/test_sla_*.py` suite) were excluded while `apps.contracts` was not yet in `INSTALLED_APPS`. Owner: M10.
 
 ## Module 1 tests in the full run
 

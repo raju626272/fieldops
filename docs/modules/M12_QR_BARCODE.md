@@ -9,9 +9,9 @@ Part of the ONE integrated FieldOps Nexus ERP. Read `docs/PROJECT_SOURCE_OF_TRUT
 - **Consumes:** M02 assets, M05.
 - **Provides:** Asset context from a scan.
 - **Boundary rules:** Identifiers opaque and non-secret, no sensitive DB ids. Does not own the incident/WO lifecycle.
-- **Status:** IMPLEMENTED (Phase 8, decision D-050); automated tests `tests/test_m12_identification.py` (21); browser verification pending (final audit).
-- **Where:** app `src/apps/identification/`; API `/api/v1/asset-identifiers/`, `/api/v1/scan/{resolve,report}/`; UI asset page "Labels" tab, `/app/identification/scan/`, `/app/s/<token>/`, printable label, SVG/PNG downloads; permissions `qr.view|qr.generate` (+ `asset.view` / `incident.create` for scanning).
+- **Status:** IMPLEMENTED (`apps.identification`, D-050); verified across `tests/test_identification.py`, `tests/test_scan_to_incident.py`, and `tests/unit_spec/test_part3_inv_war_sla_qr_anl.py`.
+- **Where:** app `src/apps/identification/`; API `/api/v1/asset-identifiers/`, `/api/v1/asset-identifiers/resolve/`; UI asset page "Labels" tab, `/app/scan/`, `/app/s/<token>/`, `/app/s/<token>/report/`, printable label, SVG/PNG downloads; permissions `qr.view|qr.generate` (+ `asset.view` / `incident.create` for scanning).
 
 
-Related: `docs/MODULE_STATUS.md`, `docs/TRACEABILITY.md`, `docs/DOMAIN_MODEL.md`, `docs/DECISIONS.md`, `docs/blueprint/04_MODULE_RESPONSIBILITIES.md`.
+Related: `docs/REQUIREMENTS_TRACEABILITY_MATRIX.md`, `docs/DOMAIN_MODEL.md`, `docs/DECISIONS.md`, `src/apps/identification/README.md`.
 Done means: requirement, feature, database, service, permission, tenant isolation, API/view, UI, browser workflow, PostgreSQL verification, audit verification, integration verification, automated + negative + regression tests (see PROJECT_SOURCE_OF_TRUTH section 5).

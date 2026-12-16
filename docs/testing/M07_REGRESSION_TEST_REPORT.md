@@ -11,7 +11,7 @@
 
 ## 1. Executive Summary
 
-A comprehensive regression test campaign was executed against **Module M07 (Technician Workspace)** to certify that the implementation of the technician execution cockpit, transit logging engine, and cross-module bridges introduces zero behavioral regressions across existing modules ([M01 Sites](file:///c:/Users/win10/Desktop/fieldops/M01_SITE_LOCATION_MASTER.md), [M02 Asset Registry](file:///c:/Users/win10/Desktop/fieldops/M02_ASSET_REGISTRY.md), [M03 Asset Hierarchy](file:///c:/Users/win10/Desktop/fieldops/M03_ASSET_HIERARCHY.md), [M06 Work Orders](file:///c:/Users/win10/Desktop/fieldops/M06_WORK_ORDER.md), [M08 Checklists](file:///c:/Users/win10/Desktop/fieldops/M08_CHECKLISTS.md), [M09 Inventory](file:///c:/Users/win10/Desktop/fieldops/M09_INVENTORY.md), and [M15 Audit](file:///c:/Users/win10/Desktop/fieldops/M15_AUDIT.md)).
+A comprehensive regression test campaign was executed against **Module M07 (Technician Workspace)** to certify that the implementation of the technician execution cockpit, transit logging engine, and cross-module bridges introduces zero behavioral regressions across existing modules ([M01 Sites](../modules/M01_SITE_LOCATION.md), [M02 Asset Registry](../modules/M02_ASSET_REGISTRY.md), [M03 Asset Hierarchy](../modules/M03_ASSET_HIERARCHY.md), [M06 Work Orders](../modules/M06_WORK_ORDER.md), [M08 Checklists](../modules/M08_INSPECTION_CHECKLIST.md), [M09 Inventory](../modules/M09_INVENTORY.md), and [M15 Audit](../modules/M15_AUDIT.md)).
 
 Special emphasis was placed on validating architectural boundary rule **`D-041`**—confirming that M07 drives the authoritative M06 state machine without introducing divergent or orphaned statuses.
 

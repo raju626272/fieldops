@@ -1298,3 +1298,183 @@ class TestApiReadCache:
             q for q in _non_sp_queries(ctx_pf_status) if 'from "checklists_inspection"' in q["sql"].lower()
         ]
         assert len(pf_insp_queries) == 0
+
+
+class TestRenderPollingAndLoginOptimizations:
+    def test_base_settings_enables_redis_axes_handler_and_render_beat_defaults(self, monkeypatch):
+        base_path = Path(base_settings.BASE_DIR) / "config" / "settings" / "base.py"
+        monkeypatch.setenv("DJANGO_SECRET_KEY", "unit-test-secret-value")
+        monkeypatch.setenv("DATABASE_URL", "postgres://fieldops:fieldops@127.0.0.1:5432/fieldops")
+        monkeypatch.setenv("REDIS_URL", "redis://red-example:6379")
+        monkeypatch.setenv("RENDER", "true")
+        monkeypatch.delenv("AXES_HANDLER", raising=False)
+        monkeypatch.delenv("CELERY_SLA_MONITOR_SECONDS", raising=False)
+        monkeypatch.delenv("CELERY_OUTBOX_POLL_SECONDS", raising=False)
+
+        spec = importlib.util.spec_from_file_location("test_render_base_cfg", base_path)
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        assert mod.AXES_HANDLER == "axes.handlers.cache.AxesCacheHandler"
+        assert mod.AXES_CACHE == "login_throttle"
+        assert mod.CACHES["login_throttle"]["OPTIONS"] == {
+            "socket_connect_timeout": 2,
+            "socket_timeout": 2,
+        }
+        assert mod.CELERY_BEAT_SCHEDULE["monitor-sla"]["schedule"] == 180
+        assert mod.CELERY_BEAT_SCHEDULE["process-integration-outbox"]["schedule"] == 180
+
+    def test_axes_cache_handler_locks_out_and_resets_without_db_attempts(self, owner_a, monkeypatch):
+        from django.test import Client
+
+        from apps.accounts import views as acct_views
+
+        AccessAttempt.objects.all().delete()
+        cache.clear()
+        acct_views._WEB_LOGIN_FALLBACK_CACHE.clear()
+        api = APIClient()
+
+        with (
+            override_settings(
+                AXES_ENABLED=True,
+                AXES_HANDLER="axes.handlers.cache.AxesCacheHandler",
+                AXES_CACHE="default",
+                AXES_FAILURE_LIMIT=5,
+                RATE_LIMITING_ENABLED=True,
+            ),
+            mock.patch.object(Client, "post", side_effect=AssertionError("unexpected")),
+        ):
+            for _ in range(5):
+                resp = api.post(
+                    "/api/v1/auth/token/",
+                    {"email": owner_a.email, "password": "WrongPassword!999"},
+                    format="json",
+                    REMOTE_ADDR="198.51.100.77",
+                )
+                assert resp.status_code == 401
+
+            locked = api.post(
+                "/api/v1/auth/token/",
+                {"email": owner_a.email, "password": PASSWORD},
+                format="json",
+                REMOTE_ADDR="198.51.100.77",
+            )
+            assert locked.status_code == 429
+            assert AccessAttempt.objects.count() == 0
+
+            # Other IP remains unlocked and resets its cache failure counter cleanly on login
+            acct_views._WEB_LOGIN_FALLBACK_CACHE.clear()
+            ok = api.post(
+                "/api/v1/auth/token/",
+                {"email": owner_a.email, "password": PASSWORD},
+                format="json",
+                REMOTE_ADDR="198.51.100.88",
+            )
+            assert ok.status_code == 200
+            assert AccessAttempt.objects.count() == 0
+
+    def test_fan_out_tasks_skip_empty_orgs_and_sla_monitor_skips_noop_writes(
+        self, org_a, org_b, owner_a, make_site, make_asset
+    ):
+        from apps.maintenance import tasks as m04_tasks
+        from apps.sla import services as sla_services
+        from apps.sla import tasks as sla_tasks
+        from apps.sla.models import SLATracking
+        from apps.workorders.models import WorkOrder
+
+        site_a = make_site(org_a, "SITE-A")
+        asset_a = make_asset(org_a, site_a, "AST-SLA-1")
+        profile_a = SLAProfile.objects.create(
+            organization=org_a, name="SLA Profile A", applies_to="WORK_ORDER", is_active=True
+        )
+        SLATarget.objects.create(
+            organization=org_a, profile=profile_a, priority="HIGH", response_minutes=15, resolution_minutes=60
+        )
+        t0 = timezone.now()
+        trackings = []
+        for idx in (1, 2):
+            wo = WorkOrder.objects.create(
+                organization=org_a,
+                site=site_a,
+                asset=asset_a,
+                order_number=f"WO-SLA-PERF-{idx}",
+                title=f"Compressor Trip {idx}",
+                work_type="CORRECTIVE",
+                status="ASSIGNED",
+            )
+            trackings.append(
+                SLATracking.objects.create(
+                    organization=org_a,
+                    profile=profile_a,
+                    work_order=wo,
+                    site=site_a,
+                    priority="HIGH",
+                    response_minutes=15,
+                    resolution_minutes=60,
+                    warning_percent=80,
+                    started_at=t0 - datetime.timedelta(hours=3),
+                    response_due_at=t0 - datetime.timedelta(hours=1),
+                    resolution_due_at=t0 - datetime.timedelta(minutes=10),
+                    status=SLATracking.Status.ACTIVE,
+                    response_state=SLATracking.TargetState.PENDING,
+                    resolution_state=SLATracking.TargetState.PENDING,
+                )
+            )
+        tracking = trackings[0]
+
+        plan_a = MaintenancePlan.objects.create(
+            organization=org_a,
+            asset=asset_a,
+            site=site_a,
+            name="PM Pump Check",
+            priority="MEDIUM",
+            is_active=True,
+        )
+        MaintenanceSchedule.objects.create(
+            organization=org_a,
+            plan=plan_a,
+            trigger_type=MaintenanceSchedule.Trigger.TIME,
+            frequency=MaintenanceSchedule.Frequency.MONTHLY,
+            interval_count=1,
+            start_date=t0.date(),
+            is_active=True,
+        )
+
+        # org_b has no SLA trackings and no active maintenance schedules, so both fan-outs skip org_b
+        with mock.patch.object(sla_tasks.monitor_sla_for_org, "delay") as sla_delay:
+            res_sla = sla_tasks.fan_out_sla_monitor()
+        assert res_sla == {"dispatched": 1}
+        sla_delay.assert_called_once_with(str(org_a.pk))
+
+        with mock.patch.object(m04_tasks.generate_due_maintenance_for_org, "delay") as pm_delay:
+            res_pm = m04_tasks.fan_out_maintenance()
+        assert res_pm == {"dispatched": 1}
+        pm_delay.assert_called_once_with(str(org_a.pk))
+
+        # 1st process_organization detects breach & updates last_checked_at
+        run1 = sla_services.process_organization(org_a, now=t0)
+        assert run1["checked"] == 2
+        assert run1["breaches"] == 4
+        tracking.refresh_from_db()
+        assert tracking.status == SLATracking.Status.BREACHED
+        assert tracking.last_checked_at == t0
+
+        # 2nd run within 5 minutes batches EscalationRule to 1 query total across both items,
+        # executes zero SLABreach queries, and executes zero last_checked_at UPDATEs
+        with CaptureQueriesContext(connection) as ctx_repeat:
+            run2 = sla_services.process_organization(org_a, now=t0 + datetime.timedelta(seconds=60))
+        assert run2["checked"] == 2
+        assert run2["breaches"] == 0
+        sqls = [q["sql"].lower() for q in _non_sp_queries(ctx_repeat)]
+        assert not any(s.startswith("update ") and "sla_slatracking" in s for s in sqls)
+        assert sum(1 for s in sqls if "sla_escalationrule" in s) <= 1
+        assert not any("sla_slabreach" in s for s in sqls)
+        tracking.refresh_from_db()
+        assert tracking.last_checked_at == t0
+
+        # After >= 5 minutes, last_checked_at is refreshed cleanly
+        t_later = t0 + datetime.timedelta(minutes=6)
+        sla_services.process_organization(org_a, now=t_later)
+        tracking.refresh_from_db()
+        assert tracking.last_checked_at == t_later

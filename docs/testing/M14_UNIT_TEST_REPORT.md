@@ -2,7 +2,7 @@
 
 **Project:** FieldOps Nexus ERP (`HPE-PRD-2026-FOPS02`)  
 **Module:** M14 — Operational Dashboards (`apps.dashboards`)  
-**Test Suite Script:** [`tests/test_m14_dashboards.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/tests/test_m14_dashboards.py)  
+**Test Suite Script:** [`tests/test_m14_dashboards.py`](../../tests/test_m14_dashboards.py)  
 **Execution Environment:** Python 3.12 / Django 5.2 / PostgreSQL 16 (`test_fieldops` in Docker container `fieldops_nexus_internal-web-1`)  
 **Lead QA Reviewer:** QA Engineering Lead  
 **Execution Timestamp:** 2026-10-13 14:15:22 UTC  
@@ -130,6 +130,6 @@ $$\text{Net Consumption} = \sum Q_{\text{ISSUE}} - \sum Q_{\text{RETURN}}$$
 
 The unit test suite for Module M14 has achieved a **100% pass rate** across all 34 test cases. All formulas, boundary constraints, error handlers, and security invariants are formally verified and certified ready for production release.
 
-* **Test Suite:** [`tests/test_m14_dashboards.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/tests/test_m14_dashboards.py)
+* **Test Suite:** [`tests/test_m14_dashboards.py`](../../tests/test_m14_dashboards.py)
 * **Lead QA Sign-Off:** QA Engineering Lead
 * **Date:** 2026-10-13

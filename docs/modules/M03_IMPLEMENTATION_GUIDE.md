@@ -203,10 +203,10 @@ All test suites executed against the production database confirmed **zero defect
 
 | Quality Test Suite | Report Document | Test Result |
 | :--- | :--- | :---: |
-| **Full Regression Suite** | [M03_REGRESSION_TEST_REPORT.md](file:///c:/Users/win10/Desktop/fieldops/M03_REGRESSION_TEST_REPORT.md) | 🟢 **31 / 31 (100% PASS)** |
-| **Unit Test Suite** | [M03_UNIT_TEST_REPORT.md](file:///c:/Users/win10/Desktop/fieldops/M03_UNIT_TEST_REPORT.md) | 🟢 **11 / 11 (100% PASS)** |
-| **REST API Test Suite** | [M03_API_TEST_REPORT.md](file:///c:/Users/win10/Desktop/fieldops/M03_API_TEST_REPORT.md) | 🟢 **11 / 11 (100% PASS)** |
-| **Cross-Module Integration** | [M03_INTEGRATION_TEST_REPORT.md](file:///c:/Users/win10/Desktop/fieldops/M03_INTEGRATION_TEST_REPORT.md) | 🟢 **6 / 6 (100% PASS)** |
+| **Full Regression Suite** | [M03_REGRESSION_TEST_REPORT.md](../testing/M03_REGRESSION_TEST_REPORT.md) | 🟢 **31 / 31 (100% PASS)** |
+| **Unit Test Suite** | [M03_UNIT_TEST_REPORT.md](../testing/M03_UNIT_TEST_REPORT.md) | 🟢 **11 / 11 (100% PASS)** |
+| **REST API Test Suite** | [M03_API_TEST_REPORT.md](../testing/M03_API_TEST_REPORT.md) | 🟢 **11 / 11 (100% PASS)** |
+| **Cross-Module Integration** | [M03_INTEGRATION_TEST_REPORT.md](../testing/M03_INTEGRATION_TEST_REPORT.md) | 🟢 **6 / 6 (100% PASS)** |
 
 ---
 
@@ -214,12 +214,12 @@ All test suites executed against the production database confirmed **zero defect
 
 | File / Component | Purpose |
 | :--- | :--- |
-| [`apps/assets/hierarchy.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/assets/hierarchy.py) | Core domain engine: Graph algorithms, 10 integrity guardrails, locking |
-| [`apps/assets/api_views.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/assets/api_views.py) | REST API endpoints for tree, validation, components, move, replace |
-| [`apps/assets/views.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/assets/views.py) | Web UI views for Hierarchy Hub, Tree renderer, Component CRUD |
-| [`apps/ui/templatetags/ui_tags.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/ui/templatetags/ui_tags.py) | `hierarchy_trail` breadcrumb tag & vector SVG icon engine |
-| [`templates/assets/hierarchy_hub.html`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/templates/assets/hierarchy_hub.html) | Hierarchy Hub command center template |
-| [`templates/assets/_tree_node.html`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/templates/assets/_tree_node.html) | Glassmorphic tree node template with action dropdowns & catalog links |
-| [`scripts/run_m03_unit_tests.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/scripts/run_m03_unit_tests.py) | Automated unit test runner |
-| [`scripts/run_m03_integration_tests.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/scripts/run_m03_integration_tests.py) | Cross-module integration test runner |
-| [`scripts/verify_m03_api.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/scripts/verify_m03_api.py) | Automated REST API test runner |
+| [`apps/assets/hierarchy.py`](../../src/apps/assets/hierarchy.py) | Core domain engine: Graph algorithms, 10 integrity guardrails, locking |
+| [`apps/assets/api_views.py`](../../src/apps/assets/api_views.py) | REST API endpoints for tree, validation, components, move, replace |
+| [`apps/assets/views.py`](../../src/apps/assets/views.py) | Web UI views for Hierarchy Hub, Tree renderer, Component CRUD |
+| [`apps/ui/templatetags/ui_tags.py`](../../src/apps/ui/templatetags/ui_tags.py) | `hierarchy_trail` breadcrumb tag & vector SVG icon engine |
+| [`templates/assets/hierarchy_hub.html`](../../src/templates/assets/hierarchy_hub.html) | Hierarchy Hub command center template |
+| [`templates/assets/_tree_node.html`](../../src/templates/assets/_tree_node.html) | Glassmorphic tree node template with action dropdowns & catalog links |
+| [`scripts/run_m03_unit_tests.py`](../../scripts/run_m03_unit_tests.py) | Automated unit test runner |
+| [`scripts/run_m03_integration_tests.py`](../../scripts/run_m03_integration_tests.py) | Cross-module integration test runner |
+| [`scripts/verify_m03_api.py`](../../scripts/verify_m03_api.py) | Automated REST API test runner |

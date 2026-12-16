@@ -13,5 +13,5 @@ Part of the ONE integrated FieldOps Nexus ERP. Read `docs/PROJECT_SOURCE_OF_TRUT
 - **Where:** `src/apps/audit/` (`selectors.py` pipeline + categories, `exports.py`, `views.py` `/app/audit/`, `/app/audit/reports/`, `/app/audit/export/`, `api_views.py` `/api/v1/audit-logs/` + `export/`), migration `audit.0003` (site_id); permissions `audit.view` (site-scoped), `audit.export`.
 
 
-Related: `docs/MODULE_STATUS.md`, `docs/TRACEABILITY.md`, `docs/DOMAIN_MODEL.md`, `docs/DECISIONS.md`, `docs/blueprint/04_MODULE_RESPONSIBILITIES.md`.
+Related: `docs/REQUIREMENTS_TRACEABILITY_MATRIX.md`, `docs/DOMAIN_MODEL.md`, `docs/DECISIONS.md`, `src/apps/audit/README.md`.
 Done means: requirement, feature, database, service, permission, tenant isolation, API/view, UI, browser workflow, PostgreSQL verification, audit verification, integration verification, automated + negative + regression tests (see PROJECT_SOURCE_OF_TRUTH section 5).

@@ -105,8 +105,8 @@ Every metric displayed on the dashboard hub or returned by the REST API has been
 * **Multi-Tab Switching:** URL parameter `?section=<section>` switches cleanly between Operations, Assets, Maintenance, Service, and Inventory.
 * **Component Architecture:**
   * Header displays active organization name and **"Live Aggregation"** pill.
-  * Reusable KPI card component ([`_kpi_card.html`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/templates/dashboards/_kpi_card.html)) displays value, unit, and formula tooltips.
-  * Pure CSS progress bars ([`_css_bars.html`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/templates/dashboards/_css_bars.html)) display normalized distributions.
+  * Reusable KPI card component ([`_kpi_card.html`](../src/templates/dashboards/_kpi_card.html)) displays value, unit, and formula tooltips.
+  * Pure CSS progress bars ([`_css_bars.html`](../src/templates/dashboards/_css_bars.html)) display normalized distributions.
   * Direct-link tables display recent records with status badges.
 * **Status:** 🟢 **VERIFIED**
 

@@ -10,23 +10,23 @@
 
 | HTTP Method | Route | Description | Required Permission |
 |---|---|---|---|
-| `GET` / `POST` | `/api/v1/inventory/parts/` | List and create spare parts | `inventory.view` / `inventory.manage` |
-| `GET` / `PATCH` | `/api/v1/inventory/parts/{id}/` | Retrieve / update part | `inventory.view` / `inventory.manage` |
-| `GET` / `POST` | `/api/v1/inventory/warehouses/` | List and create warehouses | `inventory.view` / `inventory.manage` |
-| `GET` / `PATCH` | `/api/v1/inventory/warehouses/{id}/` | Retrieve / update warehouse | `inventory.view` / `inventory.manage` |
-| `GET` | `/api/v1/inventory/stock-balances/` | Query real-time stock balances | `inventory.view` |
-| `POST` | `/api/v1/inventory/stock-balances/receive/` | Receive inbound vendor stock | `inventory.receive` |
-| `POST` | `/api/v1/inventory/stock-balances/adjust/` | Adjust stock count | `inventory.manage` |
-| `POST` | `/api/v1/inventory/stock-balances/scrap/` | Scrap damaged inventory | `inventory.manage` |
-| `POST` | `/api/v1/inventory/stock-balances/transfer/` | Inter-warehouse stock transfer | `inventory.manage` |
-| `POST` | `/api/v1/inventory/stock-balances/levels/` | Set min/max and reorder levels | `inventory.manage` |
-| `GET` | `/api/v1/inventory/stock-movements/` | View append-only ledger movements | `inventory.view` |
-| `GET` / `POST` | `/api/v1/inventory/work-order-parts/` | Query and request parts on WO | `work_order.view` / `work_order.record` |
-| `POST` | `/api/v1/inventory/work-order-parts/{id}/reserve/` | Reserve parts for work order | `inventory.issue` |
-| `POST` | `/api/v1/inventory/work-order-parts/{id}/issue/` | Issue parts to technician | `inventory.issue` |
-| `POST` | `/api/v1/inventory/work-order-parts/{id}/consume/` | Record part consumption | `work_order.record` |
-| `POST` | `/api/v1/inventory/work-order-parts/{id}/return-stock/` | Return unused parts | `inventory.issue` |
-| `POST` | `/api/v1/inventory/work-order-parts/{id}/reconcile/` | Reconcile completed part line | `inventory.manage` |
+| `GET` / `POST` | `/api/v1/parts/` *(alias `/api/v1/spare-parts/`)* | List and create spare parts | `inventory.part.view` / `inventory.part.manage` |
+| `GET` / `PATCH` | `/api/v1/parts/{id}/` | Retrieve / update part | `inventory.part.view` / `inventory.part.manage` |
+| `GET` / `POST` | `/api/v1/warehouses/` | List and create warehouses | `inventory.view` / `inventory.warehouse.manage` |
+| `GET` / `PATCH` | `/api/v1/warehouses/{id}/` | Retrieve / update warehouse | `inventory.view` / `inventory.warehouse.manage` |
+| `GET` | `/api/v1/stock-balances/` *(alias `/api/v1/stocks/`)* | Query real-time stock balances | `inventory.view` |
+| `POST` | `/api/v1/stock-balances/receive/` | Receive inbound vendor stock | `inventory.receive` |
+| `POST` | `/api/v1/stock-balances/adjust/` | Adjust stock count | `inventory.adjust` |
+| `POST` | `/api/v1/stock-balances/scrap/` | Scrap damaged inventory | `inventory.adjust` |
+| `POST` | `/api/v1/stock-balances/transfer/` | Inter-warehouse stock transfer | `inventory.transfer` |
+| `POST` | `/api/v1/stock-balances/levels/` | Set min/max and reorder levels | `inventory.adjust` |
+| `GET` | `/api/v1/stock-movements/` | View append-only ledger movements | `inventory.view` |
+| `GET` / `POST` | `/api/v1/work-order-parts/` | Query and request parts on WO | `work_order.view` / `inventory.request` |
+| `POST` | `/api/v1/work-order-parts/{id}/reserve/` | Reserve parts for work order | `inventory.reserve` |
+| `POST` | `/api/v1/work-order-parts/{id}/issue/` | Issue parts to technician | `inventory.issue` |
+| `POST` | `/api/v1/work-order-parts/{id}/consume/` | Record part consumption | `inventory.consume` |
+| `POST` | `/api/v1/work-order-parts/{id}/return/` | Return unused parts | `inventory.return` |
+| `POST` | `/api/v1/work-order-parts/{id}/reconcile/` | Reconcile completed part line | `inventory.reconcile` |
 
 ---
 
@@ -38,8 +38,8 @@
 
 ### B. Role-Based Access Control (RBAC)
 - **Stores Manager / Storekeeper**: Has full access to receive, adjust, scrap, transfer, reserve, and issue stock.
-- **Field Technician**: Restricted to viewing parts catalog and requesting / consuming parts on assigned work orders. Attempts to access `/api/v1/inventory/stock-balances/` or perform receipts return `HTTP 403 Forbidden`.
-- **Auditor**: Read-only access to `/api/v1/inventory/stock-movements/` and balances; mutation actions blocked with `HTTP 403 Forbidden`.
+- **Field Technician**: Restricted to viewing parts catalog and requesting / consuming parts on assigned work orders. Attempts to access `/api/v1/stock-balances/` or perform receipts return `HTTP 403 Forbidden`.
+- **Auditor**: Read-only access to `/api/v1/stock-movements/` and balances; mutation actions blocked with `HTTP 403 Forbidden`.
 
 ### C. Multi-Tenancy & IDOR Prevention
 - **Cross-Tenant IDOR**: Attempting to query or manipulate Tenant B's warehouse, part, or stock balance using Tenant A's credentials yields `HTTP 404 Not Found` (zero existence leakage).

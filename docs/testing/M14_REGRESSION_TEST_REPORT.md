@@ -13,13 +13,13 @@
 
 A comprehensive regression audit was conducted following the implementation of **Module M14: Operational Dashboards** (`apps.dashboards`). The objective of this campaign was to certify that the read-only calculation engine, REST API endpoints, server-rendered views, pure CSS visualizations, and shell sidebar navigation introduce zero functional regressions, zero database performance degradation, and zero state mutations across all upstream modules:
 
-* [**M01 Site Location Master**](file:///c:/Users/win10/Desktop/fieldops/M01_SITE_LOCATION_MASTER.md) (`apps.sites`)
-* [**M02 Asset Registry**](file:///c:/Users/win10/Desktop/fieldops/M02_ASSET_REGISTRY.md) & [**M03 Asset Hierarchy**](file:///c:/Users/win10/Desktop/fieldops/M03_ASSET_HIERARCHY.md) (`apps.assets`)
-* [**M05 Incident Management**](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/docs/testing/M05_REGRESSION_TESTS.md) (`apps.incidents`)
-* [**M06 Work Order Lifecycle**](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/docs/testing/M06_WORK_ORDER_STATE_MACHINE.md) (`apps.workorders`)
-* [**M07 Technician Workspace**](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/docs/testing/M07_REGRESSION_TEST_REPORT.md) (`apps.workspace`)
-* [**M08 Checklist Execution**](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/docs/testing/M08_REGRESSION_TESTS.md) (`apps.checklists`)
-* [**M09 Inventory & Warehouses**](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/docs/M09_INVENTORY_IMPLEMENTATION_SUMMARY.md) (`apps.inventory`)
+* [**M01 Site Location Master**](../modules/M01_SITE_LOCATION.md) (`apps.sites`)
+* [**M02 Asset Registry**](../modules/M02_ASSET_REGISTRY.md) & [**M03 Asset Hierarchy**](../modules/M03_ASSET_HIERARCHY.md) (`apps.assets`)
+* [**M05 Incident Management**](M05_REGRESSION_TESTS.md) (`apps.incidents`)
+* [**M06 Work Order Lifecycle**](../modules/M06_WORK_ORDER.md) (`apps.workorders`)
+* [**M07 Technician Workspace**](M07_REGRESSION_TEST_REPORT.md) (`apps.workspace`)
+* [**M08 Checklist Execution**](M08_REGRESSION_TESTS.md) (`apps.checklists`)
+* [**M09 Inventory & Warehouses**](../modules/M09_INVENTORY.md) (`apps.inventory`)
 * **M11 Service Level Agreements** (`apps.sla`)
 
 ---
@@ -107,6 +107,6 @@ A comprehensive regression audit was conducted following the implementation of *
 
 Module M14 has passed all regression verification criteria with zero defects, zero schema drift, and 100% backward compatibility across all existing FieldOps Nexus modules.
 
-* **Target Regression Suite:** [`tests/test_m14_dashboards.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/tests/test_m14_dashboards.py)
+* **Target Regression Suite:** [`tests/test_m14_dashboards.py`](../../tests/test_m14_dashboards.py)
 * **Lead QA Sign-Off:** QA Engineering Lead
 * **Date:** 2026-10-13

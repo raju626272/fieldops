@@ -35,7 +35,7 @@
 
 ### Infrastructure, Worker Queueing & Deployment Config
 - **Celery Queue Routing Alignment (`scripts/render_start.py`, `docker-compose.yml`):** Explicitly subscribed Celery workers to `-Q default,integrations` so integration webhook outbox tasks (`apps.core.tasks.process_integration_events`) execute alongside default queues. Verified via `tests/test_celery_schedule.py::CeleryWorkerQueueRoutingTests`.
-- **Keepalive & Doc Cross-References (`.github/workflows/keepalive.yml`, `docs/DEPLOYMENT.md`, `docs/PROJECT_SOURCE_OF_TRUTH.md`):** Replaced unreachable `fieldops-nexus-web.onrender.com` URL references with `${{ vars.RENDER_HEALTH_URL }}` defaulting to `https://fieldops-vpd-nb4u.onrender.com/health/live/`, and replaced nonexistent doc/script references (`scripts/smoke_stack.py`, `MODULE_STATUS.md`, `TRACEABILITY.md`, `PROJECT_MAP.md`, `PHASE_0_MANUAL_TEST.md`) with verified repository paths. Verified via `tests/test_docs_and_deploy_config.py`.
+- **Keepalive & Doc Cross-References (`.github/workflows/keepalive.yml`, `docs/DEPLOYMENT.md`, `docs/PROJECT_SOURCE_OF_TRUTH.md`):** Replaced unreachable `fieldops-nexus-web.onrender.com` URL references with `${{ vars.RENDER_HEALTH_URL }}` defaulting to `https://fieldops-vpd-nb4u.onrender.com/health/live/`, and replaced retired doc/script references with verified repository paths. Verified via `tests/test_docs_and_deploy_config.py`.
 
 ### Security & Production Runtime Hygiene
 - **HTML Escaping (`src/apps/workspace/views.py`):** Wrapped `DomainError.message` inside `format_html` in the HTMX drawer 403 error response.
@@ -62,3 +62,16 @@
 ### Security, UI & Public SEO
 - **Production Security & Media Guards (`src/apps/files/views.py`, `src/apps/accounts/`, `src/apps/ui/`):** Preserved client onboarding persistence, refresh-token revocation checks, strict media/platform access scoping, and production Celery broker guards.
 - **Public SEO, Sitemap & Crawler Rules (`src/apps/ui/`, `src/config/urls.py`, `src/templates/public/`):** Added extensible `{% block seo %}` metadata blocks (meta description, robots directives, path-only canonical tags, Open Graph, and Twitter Card tags) while retaining `fetchpriority="high"` image preloads and deferred landing video loading; added deterministic `/sitemap.xml`, `public/sitemap.html`, and updated `/robots.txt`.
+
+---
+
+## [1.2.1] — Runtime Hardening, API Alias Routes & Documentation Suite
+
+### Runtime & Free-Tier Performance Tuning
+- **Fail-Closed Membership Helpers (`src/apps/ui/utils.py`):** Removed non-database membership fallback blocks in `is_technician_membership` and `is_client_membership` so non-DB objects always fail closed (`False`).
+- **Redis-Backed Axes Lockout Handler (`src/config/settings/base.py`):** Automatically configures `axes.handlers.cache.AxesCacheHandler` backed by `login_throttle` Redis (with 2 s socket timeouts) when `REDIS_URL` is configured, eliminating per-login PostgreSQL attempt cleanup/reset overhead in production while retaining `AxesDatabaseHandler` fallback when Redis is unset.
+- **Selective Celery Beat Fan-Out & Configurable Intervals (`src/config/settings/base.py`, `src/apps/sla/tasks.py`, `src/apps/sla/services.py`, `src/apps/maintenance/tasks.py`, `render.yaml`):** Made Beat monitor/outbox/maintenance intervals env-configurable (`CELERY_SLA_MONITOR_SECONDS`, `CELERY_OUTBOX_POLL_SECONDS`, `CELERY_MAINTENANCE_FANOUT_SECONDS`, defaulting `monitor-sla` and `process-integration-outbox` to `180 s` under Render), filtered `fan_out_sla_monitor` and `fan_out_maintenance` to active tenants with open trackings or active schedules, preloaded org `EscalationRule` records once per run, and skipped redundant 5-minute `last_checked_at` updates on unchanged SLA trackings.
+
+### API Routing & Documentation Deliverables
+- **PM Work-Order Generation & Client Status Endpoints (`src/apps/maintenance/api_views.py`, `src/apps/portal/api_views.py`, `src/apps/portal/api_urls.py`, `src/apps/tenancy/api.py`, `src/config/urls.py`):** Exposed `POST /api/v1/maintenance-plans/generate-work-orders/`, `POST /api/v1/maintenance-plans/{id}/generate-work-orders/`, `/api/v1/client/` routing alias, `GET /api/v1/client/status/` (and `/api/v1/portal/status/`), and `GET /api/v1/client/requests/{id}/status/` (and `/api/v1/portal/requests/{id}/status/`).
+- **Module READMEs & Handover Documentation (`src/apps/*/README.md`, `docs/`):** Added dedicated `README.md` guides across all `21` modules in `src/apps/`, corrected API/test/link references across `README.md`, `docs/`, `docs/modules/`, `docs/testing/`, and `qa/reports/`, and added `docs/RBAC_MATRIX.md`, `docs/OPERATIONS_ADMIN_GUIDE.md`, and `docs/HANDOVER_KT_AND_RISKS.md`.

@@ -58,10 +58,23 @@ def generate_due_maintenance_for_org(self, organization_id: str) -> dict:
 
 @shared_task(name="apps.maintenance.tasks.fan_out_maintenance")
 def fan_out_maintenance() -> dict:
-    """Beat entry point: one independent task per active organization."""
+    """Beat entry point: one independent task per active organization with active maintenance schedules."""
+    from apps.core.tenant import platform_context
     from apps.tenancy.models import Organization
 
-    ids = [str(pk) for pk in Organization.objects.filter(status=Organization.Status.ACTIVE).values_list("pk", flat=True)]
+    from .models import MaintenanceSchedule
+
+    with platform_context():
+        ids = [
+            str(pk)
+            for pk in MaintenanceSchedule.objects.filter(
+                organization__status=Organization.Status.ACTIVE,
+                is_active=True,
+                plan__is_active=True,
+            )
+            .values_list("organization_id", flat=True)
+            .distinct()
+        ]
     for pk in ids:
         generate_due_maintenance_for_org.delay(pk)
     return {"dispatched": len(ids)}
