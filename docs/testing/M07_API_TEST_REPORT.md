@@ -2,7 +2,7 @@
 
 **Project:** FieldOps Nexus ERP (`HPE-PRD-2026-FOPS02`)  
 **Module:** M07 — Technician Workspace API (`apps.workspace.api_views`, `apps.workspace.api_urls`)  
-**Test Suite Script:** [`tests/test_workspace_execution.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/tests/test_workspace_execution.py), [`tests/test_workspace_integration.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/tests/test_workspace_integration.py)  
+**Test Suite Script:** [`tests/test_workspace_execution.py`](../../tests/test_workspace_execution.py), [`tests/test_workspace_integration.py`](../../tests/test_workspace_integration.py)  
 **Test Lead:** QA Lead Test Engineer  
 **Execution Timestamp:** 2026-10-13 05:34:38 UTC  
 **Environment:** Python 3.12 / Django 5.2 / Django REST Framework / PostgreSQL 16 (Docker container `fieldops_nexus_internal-web-1`, `test_fieldops` database)  

@@ -5,13 +5,13 @@
 **Document Type:** Functional Specification & Verification Report  
 **Author / Team Lead:** Veeresh  
 **Verification Status:** 🟢 **100% Implemented, Verified & Production-Ready**  
-**Associated Source Code:** [`FieldOps_Nexus_Internal/src/apps/assets/`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/assets/)
+**Associated Source Code:** [`FieldOps_Nexus_Internal/src/apps/assets/`](../../src/apps/assets)
 
 ---
 
 ## 1. Executive Summary
 
-**Module M03 (Asset Hierarchy)** serves as the physical and logical topology engine of the FieldOps Nexus ERP. It transforms flat equipment records from [M02 Asset Registry](file:///c:/Users/win10/Desktop/fieldops/M02_ASSET_REGISTRY.md) into structured multi-tier machinery trees, providing essential context for maintenance scheduling ([M04](file:///c:/Users/win10/Desktop/fieldops/M04_PREVENTIVE_MAINTENANCE.md)), breakdown triage ([M05](file:///c:/Users/win10/Desktop/fieldops/M05_INCIDENT_BREAKDOWN.md)), work order execution ([M06](file:///c:/Users/win10/Desktop/fieldops/M06_WORK_ORDER.md)), technician workflows ([M07](file:///c:/Users/win10/Desktop/fieldops/M07_TECHNICIAN_WORKSPACE.md)), and spare parts catalog logistics ([M09](file:///c:/Users/win10/Desktop/fieldops/M09_INVENTORY.md)).
+**Module M03 (Asset Hierarchy)** serves as the physical and logical topology engine of the FieldOps Nexus ERP. It transforms flat equipment records from [M02 Asset Registry](M02_ASSET_REGISTRY.md) into structured multi-tier machinery trees, providing essential context for maintenance scheduling ([M04](M04_PREVENTIVE_MAINTENANCE.md)), breakdown triage ([M05](M05_INCIDENT_BREAKDOWN.md)), work order execution ([M06](M06_WORK_ORDER.md)), technician workflows ([M07](M07_TECHNICIAN_WORKSPACE.md)), and spare parts catalog logistics ([M09](M09_INVENTORY.md)).
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
@@ -33,11 +33,11 @@
 
 | Feature ID | Functional Capability | Implementation File | Status | Description |
 | :--- | :--- | :--- | :---: | :--- |
-| **M03-FG1-01** | **Directed Edge Data Model** | [`models.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/assets/models.py) | ✅ Verified | `AssetComponent` model maps parent-to-child edges with `relationship_type`, `quantity`, `part_number`, and `notes`. |
-| **M03-FG1-02** | **Relationship Classification** | [`models.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/assets/models.py) | ✅ Verified | Supports 3 distinct relationship roles: `ASSEMBLY` (Sub-Assembly), `COMPONENT` (Functional Component), and `REPLACEABLE_PART` (Consumable/Wear Part). |
-| **M03-FG1-03** | **Single-Parent Forest Invariant** | [`models.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/assets/models.py) | ✅ Verified | Child pointer configured as a `OneToOneField`, mathematically guaranteeing that no asset can have more than one direct parent simultaneously. |
-| **M03-FG1-04** | **Subtree & Ancestor Traversal** | [`hierarchy.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/assets/hierarchy.py) | ✅ Verified | Efficient DFS/BFS algorithms for extracting full ancestor paths (`ancestors()`), descendant subtrees (`descendants()`), and tree depth metrics (`subtree_height()`). |
-| **M03-FG1-05** | **JSON Tree Serialization** | [`hierarchy.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/assets/hierarchy.py) | ✅ Verified | Generates structured recursive JSON trees (`build_tree()`) for HTMX frontend rendering and REST API consumption. |
+| **M03-FG1-01** | **Directed Edge Data Model** | [`models.py`](../../src/apps/assets/models.py) | ✅ Verified | `AssetComponent` model maps parent-to-child edges with `relationship_type`, `quantity`, `part_number`, and `notes`. |
+| **M03-FG1-02** | **Relationship Classification** | [`models.py`](../../src/apps/assets/models.py) | ✅ Verified | Supports 3 distinct relationship roles: `ASSEMBLY` (Sub-Assembly), `COMPONENT` (Functional Component), and `REPLACEABLE_PART` (Consumable/Wear Part). |
+| **M03-FG1-03** | **Single-Parent Forest Invariant** | [`models.py`](../../src/apps/assets/models.py) | ✅ Verified | Child pointer configured as a `OneToOneField`, mathematically guaranteeing that no asset can have more than one direct parent simultaneously. |
+| **M03-FG1-04** | **Subtree & Ancestor Traversal** | [`hierarchy.py`](../../src/apps/assets/hierarchy.py) | ✅ Verified | Efficient DFS/BFS algorithms for extracting full ancestor paths (`ancestors()`), descendant subtrees (`descendants()`), and tree depth metrics (`subtree_height()`). |
+| **M03-FG1-05** | **JSON Tree Serialization** | [`hierarchy.py`](../../src/apps/assets/hierarchy.py) | ✅ Verified | Generates structured recursive JSON trees (`build_tree()`) for HTMX frontend rendering and REST API consumption. |
 
 ---
 
@@ -55,7 +55,7 @@
 
 ### 2.3. Feature Group 3: Domain Invariants & Guardrails (The 10 Invariants)
 
-All hierarchy mutations pass through the domain engine in [`apps/assets/hierarchy.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/assets/hierarchy.py) which strictly enforces 10 boundary rules:
+All hierarchy mutations pass through the domain engine in [`apps/assets/hierarchy.py`](../../src/apps/assets/hierarchy.py) which strictly enforces 10 boundary rules:
 
 ```mermaid
 flowchart TD
@@ -84,7 +84,7 @@ flowchart TD
 
 1. **Self-Parent Rejection (`self_parent`)**: An asset cannot be linked as a child of itself ($A \to A$).
 2. **Cross-Tenant Isolation (`cross_tenant`)**: Parent and child assets must belong to the exact same organization.
-3. **Physical Site Consistency (`site_mismatch`)**: Parent and child must reside at the same physical [M01 Site](file:///c:/Users/win10/Desktop/fieldops/M01_SITE_LOCATION.md).
+3. **Physical Site Consistency (`site_mismatch`)**: Parent and child must reside at the same physical [M01 Site](M01_SITE_LOCATION.md).
 4. **Terminal Status Guard (`asset_terminal`)**: Components cannot be attached to parents in `RETIRED` or `DISPOSED` states.
 5. **Direct Cycle Detection (`hierarchy_cycle`)**: Immediate circular loops ($A \to B \to A$) are rejected.
 6. **Deep Multi-Hop Cycle Detection (`hierarchy_cycle`)**: Multi-level indirect cycles ($A \to B \to C \to D \to A$) are mathematically detected and aborted.
@@ -99,11 +99,11 @@ flowchart TD
 
 | UI Feature | Route / Template | Key Capabilities |
 | :--- | :--- | :--- |
-| **Equipment Hierarchy Hub** | `/app/assets/hierarchy/`<br>[`hierarchy_hub.html`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/templates/assets/hierarchy_hub.html) | • Real-time KPI stat cards (*Root Assemblies, Total Sub-Items, Replaceable Parts, Missing Part Numbers*).<br>• Live client-side instant search filter.<br>• Segmented role pills (*All, Assemblies, Components, Replaceable Parts*).<br>• Tree density toggle (*Compact / Normal*) and Expand/Collapse All buttons. |
-| **Interactive Glassmorphic Tree Nodes** | [`_tree_node.html`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/templates/assets/_tree_node.html) | • High-DPI Vector SVG status badges & role icons.<br>• One-click copyable part number pills with visual feedback.<br>• Contextual action menus (*Move, Replace, Quick Inspect, Detach*).<br>• Direct 1-click M09 Parts Catalog navigation icon. |
-| **Quick-View Inspection Modal** | `/app/assets/<pk>/quick-view/`<br>[`_detail_modal.html`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/templates/assets/_detail_modal.html) | • High-density pop-up drawer loading technical specifications, parent machine link, direct parts catalog link, and installed child components without page reloads. |
-| **Global Component Directory** | `/app/assets/components/`<br>[`component_list.html`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/templates/assets/component_list.html) | • Organization-wide flat view of all installed sub-parts.<br>• Filtering by role, site, part number, and parent asset. |
-| **Vector SVG Icon Engine** | [`ui_tags.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/ui/templatetags/ui_tags.py) | • 17 custom vector SVG icon paths rendering sharp, pixel-perfect visuals across mobile, tablet, and 4K displays. |
+| **Equipment Hierarchy Hub** | `/app/assets/hierarchy/`<br>[`hierarchy_hub.html`](../../src/templates/assets/hierarchy_hub.html) | • Real-time KPI stat cards (*Root Assemblies, Total Sub-Items, Replaceable Parts, Missing Part Numbers*).<br>• Live client-side instant search filter.<br>• Segmented role pills (*All, Assemblies, Components, Replaceable Parts*).<br>• Tree density toggle (*Compact / Normal*) and Expand/Collapse All buttons. |
+| **Interactive Glassmorphic Tree Nodes** | [`_tree_node.html`](../../src/templates/assets/_tree_node.html) | • High-DPI Vector SVG status badges & role icons.<br>• One-click copyable part number pills with visual feedback.<br>• Contextual action menus (*Move, Replace, Quick Inspect, Detach*).<br>• Direct 1-click M09 Parts Catalog navigation icon. |
+| **Quick-View Inspection Modal** | `/app/assets/<pk>/quick-view/`<br>[`_detail_modal.html`](../../src/templates/assets/_detail_modal.html) | • High-density pop-up drawer loading technical specifications, parent machine link, direct parts catalog link, and installed child components without page reloads. |
+| **Global Component Directory** | `/app/assets/components/`<br>[`component_list.html`](../../src/templates/assets/component_list.html) | • Organization-wide flat view of all installed sub-parts.<br>• Filtering by role, site, part number, and parent asset. |
+| **Vector SVG Icon Engine** | [`ui_tags.py`](../../src/apps/ui/templatetags/ui_tags.py) | • 17 custom vector SVG icon paths rendering sharp, pixel-perfect visuals across mobile, tablet, and 4K displays. |
 
 ---
 
@@ -134,7 +134,7 @@ graph LR
 
 ### 2.6. Feature Group 6: REST API Specification
 
-All REST API endpoints in [`apps/assets/api_views.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/assets/api_views.py) enforce multi-tenant isolation and granular RBAC permissions:
+All REST API endpoints in [`apps/assets/api_views.py`](../../src/apps/assets/api_views.py) enforce multi-tenant isolation and granular RBAC permissions:
 
 | Endpoint | Method | Required RBAC | Request Body / Parameters | Response Status |
 | :--- | :---: | :--- | :--- | :---: |
@@ -171,16 +171,16 @@ Module M03 has been verified across 4 automated test suites with a **100% pass r
 
 ### 3.1. Verification Breakdown by Suite
 
-1. **Unit Test Suite** ([M03_UNIT_TEST_REPORT.md](file:///c:/Users/win10/Desktop/fieldops/M03_UNIT_TEST_REPORT.md)):
+1. **Unit Test Suite** ([M03_UNIT_TEST_REPORT.md](../testing/M03_UNIT_TEST_REPORT.md)):
    - **Coverage:** Model methods, DFS ancestor traversals, `build_tree()`, depth calculations, template tag sanitization.
    - **Result:** 🟢 11 / 11 Passed.
-2. **Integration Test Suite** ([M03_INTEGRATION_TEST_REPORT.md](file:///c:/Users/win10/Desktop/fieldops/M03_INTEGRATION_TEST_REPORT.md)):
+2. **Integration Test Suite** ([M03_INTEGRATION_TEST_REPORT.md](../testing/M03_INTEGRATION_TEST_REPORT.md)):
    - **Coverage:** Multi-step re-parenting, atomic part swaps, status updates (`UNDER_MAINTENANCE` $\leftrightarrow$ `ACTIVE`), work order & incident breadcrumb rendering, M09 parts catalog links.
    - **Result:** 🟢 6 / 6 Passed.
-3. **REST API Test Suite** ([M03_API_TEST_REPORT.md](file:///c:/Users/win10/Desktop/fieldops/M03_API_TEST_REPORT.md)):
+3. **REST API Test Suite** ([M03_API_TEST_REPORT.md](../testing/M03_API_TEST_REPORT.md)):
    - **Coverage:** JSON tree serialization, validation dry-runs, component CRUD, move/replace API actions, multi-tenant isolation, RBAC checks.
    - **Result:** 🟢 11 / 11 Passed.
-4. **Full Regression Suite** ([M03_REGRESSION_TEST_REPORT.md](file:///c:/Users/win10/Desktop/fieldops/M03_REGRESSION_TEST_REPORT.md)):
+4. **Full Regression Suite** ([M03_REGRESSION_TEST_REPORT.md](../testing/M03_REGRESSION_TEST_REPORT.md)):
    - **Coverage:** All 10 domain guardrails, UI rendering, SVG icons, flash message error handling, and cross-module workflows.
    - **Result:** 🟢 31 / 31 Passed.
 
@@ -190,15 +190,15 @@ Module M03 has been verified across 4 automated test suites with a **100% pass r
 
 | Component | Absolute File Path |
 | :--- | :--- |
-| **Domain Model** | [`apps/assets/models.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/assets/models.py) |
-| **Hierarchy Engine** | [`apps/assets/hierarchy.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/assets/hierarchy.py) |
-| **Web Views & Controllers** | [`apps/assets/views.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/assets/views.py) |
-| **REST API Views** | [`apps/assets/api_views.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/assets/api_views.py) |
-| **URL Routing** | [`apps/assets/urls.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/assets/urls.py) |
-| **Breadcrumb & Icon Tags** | [`apps/ui/templatetags/ui_tags.py`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/apps/ui/templatetags/ui_tags.py) |
-| **Hierarchy Hub Template** | [`templates/assets/hierarchy_hub.html`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/templates/assets/hierarchy_hub.html) |
-| **Tree Node Template** | [`templates/assets/_tree_node.html`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/templates/assets/_tree_node.html) |
-| **Detail Modal Template** | [`templates/assets/_detail_modal.html`](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/src/templates/assets/_detail_modal.html) |
+| **Domain Model** | [`apps/assets/models.py`](../../src/apps/assets/models.py) |
+| **Hierarchy Engine** | [`apps/assets/hierarchy.py`](../../src/apps/assets/hierarchy.py) |
+| **Web Views & Controllers** | [`apps/assets/views.py`](../../src/apps/assets/views.py) |
+| **REST API Views** | [`apps/assets/api_views.py`](../../src/apps/assets/api_views.py) |
+| **URL Routing** | [`apps/assets/urls.py`](../../src/apps/assets/urls.py) |
+| **Breadcrumb & Icon Tags** | [`apps/ui/templatetags/ui_tags.py`](../../src/apps/ui/templatetags/ui_tags.py) |
+| **Hierarchy Hub Template** | [`templates/assets/hierarchy_hub.html`](../../src/templates/assets/hierarchy_hub.html) |
+| **Tree Node Template** | [`templates/assets/_tree_node.html`](../../src/templates/assets/_tree_node.html) |
+| **Detail Modal Template** | [`templates/assets/_detail_modal.html`](../../src/templates/assets/_detail_modal.html) |
 
 ---
 

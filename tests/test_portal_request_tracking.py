@@ -415,3 +415,67 @@ def test_portal_tracking_ui_views(client, org_a, asset_a, make_portal_client):
     client.force_login(user_other)
     res_other = client.get(f"/app/portal/requests/{sr.id}/")
     assert res_other.status_code == 404
+
+
+def test_prd_client_and_status_api_aliases(as_user, org_a, org_b, asset_a, asset_b, make_portal_client):
+    from rest_framework.test import APIClient
+
+    user_a1, _, _ = make_portal_client(org_a, "client.alias1@acme.test")
+    user_a2, _, _ = make_portal_client(org_a, "client.alias2@acme.test")
+    user_b1, _, _ = make_portal_client(org_b, "client.alias.b@beta.test")
+
+    api_a1 = as_user(user_a1, org_a)
+    api_a2 = as_user(user_a2, org_a)
+    api_b1 = as_user(user_b1, org_b)
+    anon = APIClient()
+
+    # Unauthenticated blocked
+    assert anon.get("/api/v1/client/requests/").status_code in (401, 403)
+    assert anon.get("/api/v1/client/status/").status_code in (401, 403)
+
+    # Create via PRD literal path /api/v1/client/requests/
+    res_create = api_a1.post(
+        "/api/v1/client/requests/",
+        {
+            "title": "Coolant pressure drop via client alias",
+            "description": "Submitted through /api/v1/client/requests/.",
+            "asset": str(asset_a.pk),
+            "severity": "HIGH",
+        },
+        format="json",
+    )
+    assert res_create.status_code == 201
+    sr_id = res_create.json()["id"]
+
+    # List via /api/v1/client/requests/ and summary /api/v1/client/status/ + /api/v1/portal/status/
+    res_list = api_a1.get("/api/v1/client/requests/")
+    assert res_list.status_code == 200
+    assert any(item["id"] == sr_id for item in res_list.json()["results"])
+
+    res_summary = api_a1.get("/api/v1/client/status/")
+    assert res_summary.status_code == 200
+    assert res_summary.json()["total"] == 1
+    assert res_summary.json()["by_status"]["NEW"] == 1
+    assert api_a1.get("/api/v1/portal/status/").status_code == 200
+
+    # Per-request status endpoints on both /api/v1/client/ and /api/v1/portal/
+    for status_url in (
+        f"/api/v1/client/requests/{sr_id}/status/",
+        f"/api/v1/portal/requests/{sr_id}/status/",
+    ):
+        r_status = api_a1.get(status_url)
+        assert r_status.status_code == 200
+        body = r_status.json()
+        assert body["id"] == sr_id
+        assert body["status"] == "NEW"
+        assert body["status_label"] == "Submitted"
+        assert body["asset_tag"] == asset_a.asset_tag
+
+    # Ownership & Cross-Tenant Isolation (404 for another client in same org or other org)
+    assert api_a2.get(f"/api/v1/client/requests/{sr_id}/status/").status_code == 404
+    assert api_b1.get(f"/api/v1/client/requests/{sr_id}/status/").status_code == 404
+    assert api_a2.get("/api/v1/client/status/").json()["total"] == 0
+
+    # Staff endpoints remain 403 blocked for client personas even with /api/v1/client/ enabled
+    assert api_a1.get("/api/v1/assets/").status_code == 403
+    assert api_a1.get("/api/v1/work-orders/").status_code == 403

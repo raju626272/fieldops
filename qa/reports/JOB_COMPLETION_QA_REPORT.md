@@ -65,8 +65,9 @@ The feature enables assigned field technicians to:
 ---
 
 ## 4. Screenshot Evidence Artifacts
-- **TC-01 Screen Load**: [tc01_completion_screen.png](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/qa/artifacts/screenshots/tc01_completion_screen.png)
-- **TC-02 Signature Canvas**: [tc02_signature_canvas.png](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/qa/artifacts/screenshots/tc02_signature_canvas.png)
-- **TC-03 Validation Alerts**: [tc03_validation_error.png](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/qa/artifacts/screenshots/tc03_validation_error.png)
-- **TC-04 Completed Redirect**: [tc04_completed_redirect.png](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/qa/artifacts/screenshots/tc04_completed_redirect.png)
-- **TC-05 Read-Only Sign-off**: [tc05_readonly_signoff.png](file:///c:/Users/win10/Desktop/fieldops/FieldOps_Nexus_Internal/qa/artifacts/screenshots/tc05_readonly_signoff.png)
+Generated locally during Playwright execution under gitignored `qa/artifacts/screenshots/` (run `pytest tests/qa_playwright/test_technician_job_completion.py` to regenerate):
+- **TC-01 Screen Load**: `tc01_completion_screen.png`
+- **TC-02 Signature Canvas**: `tc02_signature_canvas.png`
+- **TC-03 Validation Alerts**: `tc03_validation_error.png`
+- **TC-04 Completed Redirect**: `tc04_completed_redirect.png`
+- **TC-05 Read-Only Sign-off**: `tc05_readonly_signoff.png`

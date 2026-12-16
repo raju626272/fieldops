@@ -115,6 +115,19 @@ def filter_inspections(qs, params):
     status = (params.get("status") or "").strip().upper()
     if status:
         qs = qs.filter(status=status) if status in ("IN_PROGRESS", "COMPLETED") else qs.none()
+    q = (params.get("q") or "").strip()
+    if q:
+        qs = qs.filter(
+            Q(template__name__icontains=q)
+            | Q(asset__asset_tag__icontains=q)
+            | Q(asset__name__icontains=q)
+            | Q(site__code__icontains=q)
+            | Q(site__name__icontains=q)
+            | Q(work_order__order_number__icontains=q)
+            | Q(work_order__number__icontains=q)
+            | Q(started_by__user__full_name__icontains=q)
+            | Q(started_by__user__email__icontains=q)
+        )
     return qs.order_by("-started_at", "-id")
 
 

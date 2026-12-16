@@ -65,39 +65,47 @@ stateDiagram-v2
 
 ## 4. REST API Endpoints
 
-All endpoints require authentication and site-scoped RBAC permissions (`inventory.view`, `inventory.manage`, `inventory.receive`, `inventory.issue`):
+All endpoints are mounted directly under `/api/v1/` in [urls.py](../../config/urls.py) and require authentication plus site/org-scoped RBAC permissions (`inventory.part.view`, `inventory.part.manage`, `inventory.view`, `inventory.warehouse.manage`, `inventory.receive`, `inventory.adjust`, `inventory.transfer`, `inventory.request`, `inventory.reserve`, `inventory.issue`, `inventory.consume`, `inventory.return`, `inventory.reconcile`):
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` / `POST` | `/api/v1/inventory/parts/` | List and create spare parts |
-| `GET` / `PATCH` | `/api/v1/inventory/parts/{id}/` | Retrieve and update part details |
-| `GET` / `POST` | `/api/v1/inventory/warehouses/` | List and create warehouses |
-| `GET` / `PATCH` | `/api/v1/inventory/warehouses/{id}/` | Retrieve and update warehouse details |
-| `GET` | `/api/v1/inventory/stock-balances/` | Query real-time stock levels |
-| `POST` | `/api/v1/inventory/stock-balances/receive/` | Receive new stock into warehouse |
-| `POST` | `/api/v1/inventory/stock-balances/adjust/` | Perform cycle count adjustments |
-| `POST` | `/api/v1/inventory/stock-balances/scrap/` | Decommission / scrap damaged stock |
-| `POST` | `/api/v1/inventory/stock-balances/transfer/` | Inter-warehouse stock transfer |
-| `POST` | `/api/v1/inventory/stock-balances/levels/` | Configure min/max reorder thresholds |
-| `GET` | `/api/v1/inventory/stock-movements/` | Audit ledger of stock movements |
-| `GET` / `POST` | `/api/v1/inventory/work-order-parts/` | Request parts for a work order |
-| `POST` | `/api/v1/inventory/work-order-parts/{id}/reserve/` | Reserve parts for work order |
-| `POST` | `/api/v1/inventory/work-order-parts/{id}/issue/` | Issue parts to technician |
-| `POST` | `/api/v1/inventory/work-order-parts/{id}/consume/` | Record part consumption on job |
-| `POST` | `/api/v1/inventory/work-order-parts/{id}/return-stock/` | Return unused parts to store |
-| `POST` | `/api/v1/inventory/work-order-parts/{id}/reconcile/` | Reconcile completed part line |
+| `GET` / `POST` | `/api/v1/parts/` *(alias `/api/v1/spare-parts/`)* | List and create spare parts |
+| `GET` / `PATCH` | `/api/v1/parts/{id}/` | Retrieve and update part details |
+| `POST` | `/api/v1/parts/{id}/activate/` / `deactivate/` | Activate or deactivate a part |
+| `GET` | `/api/v1/parts/{id}/stock/` | View stock balances for a part across warehouses |
+| `GET` / `POST` | `/api/v1/warehouses/` | List and create warehouses |
+| `GET` / `PATCH` | `/api/v1/warehouses/{id}/` | Retrieve and update warehouse details |
+| `POST` | `/api/v1/warehouses/{id}/activate/` / `deactivate/` | Activate or deactivate an empty warehouse |
+| `GET` | `/api/v1/stock-balances/` *(alias `/api/v1/stocks/`)* | Query real-time stock levels |
+| `GET` | `/api/v1/stock-balances/{id}/movements/` | View movement ledger for a stock balance |
+| `POST` | `/api/v1/stock-balances/receive/` | Receive new stock into warehouse |
+| `POST` | `/api/v1/stock-balances/adjust/` | Perform cycle count adjustments |
+| `POST` | `/api/v1/stock-balances/scrap/` | Decommission / scrap damaged stock |
+| `POST` | `/api/v1/stock-balances/transfer/` | Inter-warehouse stock transfer |
+| `POST` | `/api/v1/stock-balances/levels/` | Configure min/max reorder thresholds |
+| `GET` | `/api/v1/stock-movements/` | Audit ledger of stock movements |
+| `GET` | `/api/v1/part-reservations/` | List active/historical part reservations |
+| `GET` / `POST` | `/api/v1/work-order-parts/` | Request parts for a work order |
+| `POST` | `/api/v1/work-order-parts/{id}/reserve/` | Reserve parts for work order |
+| `POST` | `/api/v1/work-order-parts/{id}/release/` | Release reserved parts back to available stock |
+| `POST` | `/api/v1/work-order-parts/{id}/issue/` | Issue parts to technician |
+| `POST` | `/api/v1/work-order-parts/{id}/consume/` | Record part consumption on job |
+| `POST` | `/api/v1/work-order-parts/{id}/return/` | Return unused parts to store |
+| `POST` | `/api/v1/work-order-parts/{id}/reconcile/` | Reconcile completed part line |
+| `POST` | `/api/v1/work-order-parts/{id}/cancel/` | Cancel unissued part line |
 
 ---
 
 ## 5. Web UI Interface
 
-Located at `/app/inventory/`:
-- **Parts Catalog**: `/app/inventory/parts/` - Search, filter, view stock across warehouses, create parts.
-- **Warehouses**: `/app/inventory/warehouses/` - View site warehouses, stock breakdowns, and activity.
-- **Stock Balances**: `/app/inventory/stock/` - On-hand, reserved, and available indicators with low-stock badges.
-- **Receive Stock**: `/app/inventory/receive/` - Intake form for inbound vendor receipts.
-- **Stock Movement Ledger**: `/app/inventory/movements/` - Complete audit trail filterable by warehouse, part, and type.
-- **Work Order Parts Tab**: `/app/work-orders/{id}/parts/` - Interactive technician/storekeeper workspace for requesting, reserving, issuing, and returning parts.
+Located under `/app/` ([urls.py](urls.py)):
+- **Parts Catalog**: `/app/inventory/parts/` (`new/`, `<id>/edit/`, `<id>/active/`) — Search, filter, view stock across warehouses, create/edit parts.
+- **Warehouses**: `/app/inventory/warehouses/` (`new/`, `<id>/edit/`, `<id>/active/`) — View site warehouses, stock breakdowns, and activity.
+- **Stock Balances**: `/app/inventory/stock/` (`<id>/adjust/`, `<id>/scrap/`, `<id>/levels/`) — On-hand, reserved, and available indicators with low-stock badges.
+- **Receive & Transfer Stock**: `/app/inventory/stock/receive/`, `/app/inventory/stock/transfer/` — Intake and inter-warehouse transfer forms.
+- **Part Requests & Reservations**: `/app/inventory/requests/`, `/app/inventory/reservations/`.
+- **Stock Movement Ledger**: `/app/inventory/movements/` — Complete audit trail filterable by warehouse, part, and type.
+- **Work Order Parts Tab**: `/app/work-orders/{id}/parts/` — Interactive technician/storekeeper workspace for requesting, reserving, issuing, consuming, returning, and reconciling parts.
 
 ---
 
@@ -112,5 +120,5 @@ Located at `/app/inventory/`:
 
 Run module tests against PostgreSQL:
 ```bash
-uv run pytest tests/test_inventory.py tests/test_m09_inventory.py -v
+python -m pytest tests/test_inventory.py tests/test_m09_inventory.py tests/test_m09_api.py tests/test_m09_concurrency.py tests/test_m09_ui.py -v
 ```

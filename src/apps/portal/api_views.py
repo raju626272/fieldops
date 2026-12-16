@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 
-from django.db.models import Q
+from django.db.models import Count, Q
 from drf_spectacular.utils import extend_schema, extend_schema_field
 from rest_framework import parsers, serializers, status, viewsets
 from rest_framework.decorators import action
@@ -645,6 +645,74 @@ class PortalRequestDetailView(TenantAPIMixin, APIView):
 
         serializer = PortalServiceRequestDetailSerializer(sr)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class PortalRequestStatusView(TenantAPIMixin, APIView):
+    """Client / Requester status endpoint for a specific service request (/status/)."""
+
+    permission_map = {
+        "get": "portal.request.view",
+    }
+
+    @extend_schema(
+        responses={200: PortalServiceRequestDetailSerializer},
+        summary="Get client service request status",
+        description="Returns current status, SLA progression, work-order state, and history for a client request.",
+    )
+    def get(self, request, pk):
+        try:
+            services.verify_portal_access(request.membership)
+        except DomainError as exc:
+            raise DRFPermissionDenied(str(exc)) from exc
+
+        sr = selectors.get_client_request(request.membership, pk)
+        if sr is None:
+            raise NotFound("Service request not found.")
+
+        serializer = PortalServiceRequestDetailSerializer(sr, context={"request": request})
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class PortalStatusSummarySerializer(serializers.Serializer):
+    total = serializers.IntegerField()
+    by_status = serializers.DictField(child=serializers.IntegerField())
+    recent_requests = PortalServiceRequestSerializer(many=True)
+
+
+class PortalStatusSummaryView(TenantAPIMixin, APIView):
+    """Client / Requester aggregate status overview across their own requests."""
+
+    permission_map = {
+        "get": "portal.request.view",
+    }
+
+    @extend_schema(
+        responses={200: PortalStatusSummarySerializer},
+        summary="Get client portal status summary",
+        description="Returns status counts and recent service requests for the authenticated client requester.",
+    )
+    def get(self, request):
+        try:
+            services.verify_portal_access(request.membership)
+        except DomainError as exc:
+            raise DRFPermissionDenied(str(exc)) from exc
+
+        qs = selectors.client_requests_for(request.membership)
+        counts = {row["status"]: row["count"] for row in qs.values("status").annotate(count=Count("id"))}
+        recent = list(qs[:10])
+        attachments_counts = selectors.attachment_counts_for_requests(request.organization, recent)
+        return Response(
+            {
+                "total": sum(counts.values()),
+                "by_status": counts,
+                "recent_requests": PortalServiceRequestSerializer(
+                    recent,
+                    many=True,
+                    context={"attachments_counts": attachments_counts},
+                ).data,
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class PortalRequestConfirmSerializer(serializers.Serializer):

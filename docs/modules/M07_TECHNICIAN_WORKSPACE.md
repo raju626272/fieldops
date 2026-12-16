@@ -9,8 +9,8 @@ Part of the ONE integrated FieldOps Nexus ERP. Read `docs/PROJECT_SOURCE_OF_TRUT
 - **Consumes:** M06 (authoritative WO), M08, M09, M01, M02.
 - **Provides:** Execution evidence into M06/M08/M09.
 - **Boundary rules:** Must not become a second Work Order lifecycle.
-- **Status:** IMPLEMENTED (Phase 3: app `workspace`, D-041); automated tests on local PostgreSQL; browser/responsive acceptance DEFERRED; awaiting Team Lead approval. Evidence: `docs/PHASE_3_ACCEPTANCE_REPORT.md`.
+- **Status:** IMPLEMENTED (`apps.workspace`, D-041); verified across `tests/test_workspace_*.py`, `src/apps/workspace/tests.py`, and Playwright QA suites.
 
 
-Related: `docs/MODULE_STATUS.md`, `docs/TRACEABILITY.md`, `docs/DOMAIN_MODEL.md`, `docs/DECISIONS.md`, `docs/blueprint/04_MODULE_RESPONSIBILITIES.md`.
+Related: `docs/REQUIREMENTS_TRACEABILITY_MATRIX.md`, `docs/END_TO_END_TECHNICIAN_WORKSPACE_EXECUTION_WORKFLOW.md`, `docs/DOMAIN_MODEL.md`, `docs/DECISIONS.md`, `src/apps/workspace/README.md`.
 Done means: requirement, feature, database, service, permission, tenant isolation, API/view, UI, browser workflow, PostgreSQL verification, audit verification, integration verification, automated + negative + regression tests (see PROJECT_SOURCE_OF_TRUTH section 5).

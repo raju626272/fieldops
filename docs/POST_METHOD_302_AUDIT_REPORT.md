@@ -114,22 +114,20 @@ In the FieldOps Nexus ERP architecture, requests are strictly divided into two d
   * `POST /app/incidents/<pk>/create-work-order/` &rarr; `302 Found` (redirects to `workorders:detail`)
 * **Equivalent REST API (Returns 200/201 JSON, Never 302):**
   * `POST /api/v1/service-requests/` &rarr; `201 Created`
-  * `POST /api/v1/service-requests/<pk>/triage/` &rarr; `200 OK`
-  * `POST /api/v1/service-requests/<pk>/approve/` &rarr; `200 OK`
-  * `POST /api/v1/service-requests/<pk>/resolve/` &rarr; `200 OK`
+  * `POST /api/v1/service-requests/<pk>/transition/` (`action=triage|approve|reject|confirm|reopen|close`) &rarr; `200 OK`
 
 ---
 
 ### Module 08: Inspection Checklists (`apps.checklists`)
 * **Source:** `src/apps/checklists/views.py`
 * **Web UI Endpoints returning 302 on POST:**
-  * `POST /app/checklists/templates/create/` &rarr; `302 Found` (redirects to `checklists:detail`)
-  * `POST /app/checklists/templates/<pk>/edit/` &rarr; `302 Found` (redirects to `checklists:detail`)
-  * `POST /app/checklists/templates/<pk>/activate/` &rarr; `302 Found` (redirects to `checklists:detail`)
-  * `POST /app/checklists/templates/<pk>/new-version/` &rarr; `302 Found` (redirects to `checklists:detail`)
-  * `POST /app/checklists/inspections/create/` &rarr; `302 Found` (redirects to `checklists:inspection`)
-  * `POST /app/checklists/inspections/<pk>/run/` &rarr; `302 Found` (redirects to `checklists:inspection` when completed)
-  * `POST /app/checklists/findings/<pk>/resolve/` &rarr; `302 Found` (redirects to `checklists:inspection`)
+  * `POST /app/checklists/new/` &rarr; `302 Found` (redirects to `checklists:detail`)
+  * `POST /app/checklists/<pk>/edit/` &rarr; `302 Found` (redirects to `checklists:detail`)
+  * `POST /app/checklists/<pk>/activate/` &rarr; `302 Found` (redirects to `checklists:detail`)
+  * `POST /app/checklists/<pk>/new_version/` &rarr; `302 Found` (redirects to `checklists:detail`)
+  * `POST /app/inspections/` &rarr; `302 Found` (redirects to `checklists:inspection`)
+  * `POST /app/inspections/<pk>/complete/` &rarr; `302 Found` (redirects to `checklists:inspection` when completed)
+  * `POST /app/findings/<pk>/resolve/` &rarr; `302 Found` (redirects to `checklists:inspection`)
 * **Equivalent REST API (Returns 200/201 JSON, Never 302):**
   * `POST /api/v1/checklist-templates/` &rarr; `201 Created`
   * `POST /api/v1/inspections/` &rarr; `201 Created`

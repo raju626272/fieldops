@@ -13867,6 +13867,11 @@ a.fx-footer-location-link:focus-visible {
     padding-right: 1rem !important;
   }
 
+  .container-xl.px-4 > .row.g-5,
+  .container-xl.px-4 > .row.gx-5 {
+    --bs-gutter-x: 2rem;
+  }
+
   .fx-benefit-title,
   .fx-benefit-desc,
   .fx-card-title,
@@ -14074,6 +14079,10 @@ a.fx-footer-location-link:focus-visible {
    Inner Pages Initial & Scrolled Navbar Dark Navy Glassmorphism
    (Strictly isolated from Home page .fx-page-home)
    ========================================================================== */
+body.fx-public-site {
+  overflow-x: clip;
+}
+
 body.fx-public-site:not(.fx-page-home) .fx-pub-header {
   background: rgba(7, 20, 38, 0.94);
   backdrop-filter: blur(8px);

@@ -123,7 +123,7 @@ class HasOrgPermission(permissions.BasePermission):
         from apps.ui.utils import is_client_membership
         if is_client_membership(membership):
             # Client persona isolation
-            if request.path.startswith(("/api/v1/portal/", "/api/v1/portal-accounts/")):
+            if request.path.startswith(("/api/v1/portal/", "/api/v1/client/", "/api/v1/portal-accounts/")):
                 if code == MEMBER_ONLY:
                     return membership.is_active
                 if isinstance(code, (tuple, list, set)):

@@ -124,3 +124,58 @@ def test_ui_sla_profiles_list(page: Page, base_url: str, login_as):
     page.wait_for_load_state("networkidle")
     assert res.status == 200
     assert "/accounts/login" not in page.url
+
+
+def test_ui_site_form_valid_submission_without_js_errors(page: Page, base_url: str, login_as):
+    """Verify valid Site creation submits cleanly without ReferenceError in initSiteForm."""
+    import uuid
+
+    page_errors = []
+    page.on("pageerror", lambda err: page_errors.append(str(err)))
+
+    login_as(page, "admin@apexindustrial.com", "Password123!")
+    page.goto(f"{base_url}/app/sites/new/")
+    page.wait_for_load_state("networkidle")
+
+    unique_code = f"TEMP-QA-{uuid.uuid4().hex[:6].upper()}"
+    page.fill("input[name='code']", unique_code)
+    page.fill("input[name='name']", "Playwright Validated Site")
+    page.select_option("#id_country", "IN")
+    page.dispatch_event("#id_country", "change")
+    page.select_option("#id_state_region", "Karnataka")
+    page.dispatch_event("#id_state_region", "change")
+    page.select_option("#id_city", "Bengaluru")
+    page.fill("#id_postal_code", "560001")
+    page.select_option("#id_timezone", "Asia/Kolkata")
+
+    page.click("#main form button[type='submit']")
+    page.wait_for_load_state("networkidle")
+
+    assert page_errors == [], f"Uncaught JS errors on site form submit: {page_errors}"
+    assert "/app/sites/new" not in page.url, f"Valid site form failed to submit; stayed at {page.url}"
+    assert "/app/sites/" in page.url
+
+
+def test_ui_technician_live_validation_focusout_without_js_errors(page: Page, base_url: str, login_as):
+    """Verify blurring data-live-validate inputs on technician form throws no ReferenceError."""
+    page_errors = []
+    page.on("pageerror", lambda err: page_errors.append(str(err)))
+
+    login_as(page, "admin@apexindustrial.com", "Password123!")
+    page.goto(f"{base_url}/app/workspace/technicians/")
+    page.wait_for_load_state("networkidle")
+
+    tech_link = page.locator("a[href*='/app/workspace/technicians/']").first
+    assert tech_link.count() > 0, "Expected at least one technician link"
+    href = tech_link.get_attribute("href")
+    page.goto(f"{base_url}{href}")
+    page.wait_for_load_state("networkidle")
+
+    skills_input = page.locator("input[name='skills_text']")
+    if skills_input.count() > 0 and skills_input.is_visible():
+        skills_input.click()
+        skills_input.fill("HVAC, Electrical")
+        page.locator("h1").first.click()
+        page.wait_for_timeout(200)
+
+    assert page_errors == [], f"Uncaught JS errors during focusout live validation: {page_errors}"

@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import urllib.error
+import urllib.parse
 import urllib.request
 from email.utils import parseaddr
 
@@ -50,6 +51,9 @@ class BrevoAPIEmailBackend(BaseEmailBackend):
             raise ImproperlyConfigured("BREVO_API_KEY must be configured to use BrevoAPIEmailBackend.")
 
         api_url = self._get_api_url()
+        parsed_url = urllib.parse.urlsplit(api_url)
+        if parsed_url.scheme.lower() not in {"https", "http"} or not parsed_url.netloc:
+            raise ImproperlyConfigured(f"BREVO_API_URL must use an http(s) URL with a valid host: {api_url!r}")
         timeout = int(getattr(settings, "EMAIL_TIMEOUT", 20))
         sent = 0
         for msg in email_messages:
@@ -83,7 +87,8 @@ class BrevoAPIEmailBackend(BaseEmailBackend):
                 method="POST",
             )
             try:
-                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                # URL scheme verified http/https above; keep urlopen for test patching.
+                with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310
                     if 200 <= resp.status < 300:
                         sent += 1
                     elif not self.fail_silently:

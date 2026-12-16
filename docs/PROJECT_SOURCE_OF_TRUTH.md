@@ -1,6 +1,6 @@
 # Project source of truth (read this first, every session)
 
-The repository is the project's memory, not any chat. Before modifying any module read, in order: `docs/DEVELOPMENT_RULES.md`, this file, `docs/FIELDOPS_NEXUS_MASTER_BUSINESS_WORKFLOW.md`, `docs/DECISIONS.md`, `docs/ARCHITECTURE.md`, `docs/REQUIREMENTS_TRACEABILITY_MATRIX.md`, `docs/DOMAIN_MODEL.md`, then only the relevant `docs/modules/Mxx_*.md` and blueprint files. Use symbol search and targeted reads; do not load the whole repository.
+The repository is the project's memory, not any chat. Before modifying any module read, in order: `docs/DEVELOPMENT_RULES.md`, this file, `docs/FIELDOPS_NEXUS_MASTER_BUSINESS_WORKFLOW.md`, `docs/DECISIONS.md`, `docs/ARCHITECTURE.md`, `docs/REQUIREMENTS_TRACEABILITY_MATRIX.md`, `docs/DOMAIN_MODEL.md`, then only the relevant `docs/modules/Mxx_*.md` and `src/apps/<module>/README.md` files. Use symbol search and targeted reads; do not load the whole repository.
 
 ## 1. Source priority (Team Lead directive 2026-10-03, D-032)
 1. Explicit HPE PRD requirement
@@ -9,7 +9,7 @@ The repository is the project's memory, not any chat. Before modifying any modul
 4. Documented implementation decision/assumption (`docs/DECISIONS.md`; there is no separate `assumptions.md`, DECISIONS.md plays that role)
 5. Existing implementation, only if it does not contradict 1-4
 6. General engineering assumptions
-`docs/blueprint/` is working source material beneath level 2: it informs decisions but never overrides the master documents.
+Working drafts are beneath level 2: they inform decisions but never override the master documents (`docs/modules/` and `docs/DECISIONS.md`).
 Never silently invent a requirement. Where HPE is silent label it: HPE CONFIRMED / OUR IMPLEMENTATION DECISION / CLARIFICATION REQUIRED / EXAMPLE. If two documents conflict: stop, identify the exact conflict, compare the statements, prefer the higher-priority source, record the resolution in DECISIONS.md, never choose silently. Conflicts that need the Team Lead are listed in section 8 below and not resolved by an agent.
 
 ## 2. Golden rules
@@ -39,7 +39,7 @@ When a major decision changes update `docs/DECISIONS.md`, `docs/REQUIREMENTS_TRA
 
 ## 8. Open documentation conflicts (need Team Lead decision; not resolved by an agent)
 - **C-1 Test database. TEAM LEAD DECISION 2026-10-03 (chat): browser acceptance for Phase 1 may and should run against Supabase (schema `fieldops`, persistent QA data); pytest and fresh-DB migration tests stay on local Docker Postgres. Directive Part 32 is superseded for this purpose; docs/DEVELOPMENT_RULES.md rule 8 still forbids pytest against Supabase.** Original conflict: The master directive (Part 32) says: never use a shared remote production database as the test database; use a dedicated local/QA PostgreSQL. A later explicit Team Lead instruction (D-031, 2026-10-03) says persistent test organizations/data and each phase's migrations live in the Supabase `fieldops` schema, with local PostgreSQL only for pytest/fresh-DB tests. the rule that tests never use Supabase also says tests never point at Supabase. Current practice follows D-031 for browser/acceptance data and keeps pytest on local Docker Postgres. CLARIFICATION REQUIRED: confirm whether browser acceptance may run against Supabase, or restore local/QA only.
-- **C-2 Meters ownership (M02 vs M03).** The master directive (Parts 8, 11) assigns meters and meter readings to M03. HPE lists `AssetMeter` as a core entity without assigning it to a module; the Phase 1 blueprint (`04_MODULE_RESPONSIBILITIES.md`) and the implementation put meters/readings in M02 (app `assets`, `/api/v1/meters/`). Same Django app, same API group (HPE `Assets: /assets/, /assets/{id}/history/, /meters/`). CLARIFICATION REQUIRED: keep as is (module-ownership label only) or relabel.
+- **C-2 Meters ownership (M02 vs M03).** The master directive (Parts 8, 11) assigns meters and meter readings to M03. HPE lists `AssetMeter` as a core entity without assigning it to a module; the Phase 1 design and implementation put meters/readings in M02 (`apps.assets`, `/api/v1/asset-meters/`). Same Django app, same API group (HPE `Assets: /assets/, /assets/{id}/history/, /meters/`). CLARIFICATION REQUIRED: keep as is (module-ownership label only) or relabel.
 - **C-3 Source-priority list.** `docs/DEVELOPMENT_RULES.md` previously ranked HPE > blueprint > repo > agent ideas; the master directive ranks HPE > master workflow > Team Lead decisions > documented decisions > implementation > general assumptions. Resolved by the newer explicit directive and recorded as D-032 (docs/DEVELOPMENT_RULES.md updated); noted here for transparency.
 - **C-4 `assumptions.md`** is referenced by the directive but does not exist; `docs/DECISIONS.md` serves that role (recorded, not a conflict of substance).
 

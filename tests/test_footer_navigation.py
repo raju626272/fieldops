@@ -247,7 +247,7 @@ def test_robots_txt_declares_sitemap_and_allows_public_platform(client):
 
 @pytest.mark.django_db
 def test_public_and_auth_pages_seo_tags_preserve_lcp_optimizations(client):
-    """Verify landing/detail SEO tags work cleanly without breaking LCP preload or lazy video."""
+    """Verify landing/detail SEO tags work cleanly without breaking LCP image preload or showcase video."""
     landing = client.get("/")
     assert landing.status_code == 200
     landing_html = landing.content.decode("utf-8")
@@ -256,8 +256,8 @@ def test_public_and_auth_pages_seo_tags_preserve_lcp_optimizations(client):
     assert 'property="og:image" content="http://testserver/static/images/fieldops-nexus-horizontal.webp"' in landing_html
     assert 'rel="preload" as="image"' in landing_html
     assert 'fetchpriority="high"' in landing_html
-    assert 'preload="none"' in landing_html
-    assert "data-src=" in landing_html
+    assert 'preload="auto"' in landing_html
+    assert 'class="fx-showcase-video"' in landing_html
 
     detail = client.get("/product/asset-management/")
     assert detail.status_code == 200

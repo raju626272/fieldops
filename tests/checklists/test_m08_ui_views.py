@@ -164,3 +164,50 @@ def test_inspection_runner_ui_and_mandatory_photo_flow(p3, client):
     assert insp.status == "COMPLETED"
     assert insp.summary == "All filters inspected and clean"
 
+
+def test_inspections_list_and_api_search_filters_by_query(p3, client):
+    """DEF-001 regression: /app/inspections/?q= and /api/v1/inspections/?q= filter matching rows cleanly."""
+    sup = p3["sup"]
+    tech = p3["tech"]
+    t_pump = make_template(p3, name="Centrifugal Pump Inspection")
+    t_valve = make_template(p3, name="Boiler Relief Valve Audit")
+    wo1 = wo_in_progress(p3)
+    insp1 = cl.start_inspection(p3["org"], template=t_pump, membership=tech, actor=tech.user, work_order=wo1)
+    insp2 = cl.start_inspection(p3["org"], template=t_valve, membership=tech, actor=tech.user, asset=p3["asset"])
+
+    client.force_login(sup.user)
+    session = client.session
+    session["organization_id"] = str(p3["org"].pk)
+    session.save()
+
+    # Matching template search keeps only matching inspection
+    r_match = client.get("/app/inspections/", {"q": "Centrifugal Pump"})
+    assert r_match.status_code == 200
+    body_match = r_match.content.decode()
+    assert f"/app/inspections/{insp1.pk}/" in body_match
+    assert f"/app/inspections/{insp2.pk}/" not in body_match
+
+    # Matching work order number search returns matching inspection
+    wo_num = wo1.order_number or wo1.number
+    r_wo = client.get("/app/inspections/", {"q": wo_num})
+    assert r_wo.status_code == 200
+    assert f"/app/inspections/{insp1.pk}/" in r_wo.content.decode()
+    assert f"/app/inspections/{insp2.pk}/" not in r_wo.content.decode()
+
+    # Non-matching search renders empty state with zero inspection detail links
+    r_none = client.get("/app/inspections/", {"q": "UNMATCHED_QUERY_99999"})
+    assert r_none.status_code == 200
+    body_none = r_none.content.decode()
+    assert f"/app/inspections/{insp1.pk}/" not in body_none
+    assert f"/app/inspections/{insp2.pk}/" not in body_none
+    assert "No inspections recorded" in body_none
+
+    # API list uses the same selector and respects ?q=
+    api_match = client.get("/api/v1/inspections/", {"q": "Boiler Relief"}, HTTP_X_ORGANIZATION=str(p3["org"].pk))
+    assert api_match.status_code == 200
+    assert [row["id"] for row in api_match.json()["results"]] == [str(insp2.pk)]
+
+    api_none = client.get("/api/v1/inspections/", {"q": "UNMATCHED_QUERY_99999"}, HTTP_X_ORGANIZATION=str(p3["org"].pk))
+    assert api_none.status_code == 200
+    assert api_none.json()["results"] == []
+

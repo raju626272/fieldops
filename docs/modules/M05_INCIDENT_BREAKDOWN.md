@@ -9,8 +9,8 @@ Part of the ONE integrated FieldOps Nexus ERP. Read `docs/PROJECT_SOURCE_OF_TRUT
 - **Consumes:** M02/M03 assets, M01 sites, M13 requests.
 - **Provides:** Approved requests that create/link a Work Order; downtime for M14.
 - **Boundary rules:** May create/link a WO after approval; M06 owns the WO lifecycle. M05 must not become M06.
-- **Status:** IMPLEMENTED on local PostgreSQL (Phase 2, D-034..D-038); browser acceptance and Supabase apply pending; awaiting Team Lead approval. See `docs/integrations/incidents-workorders.md`.
+- **Status:** IMPLEMENTED (`apps.incidents`, D-034..D-038); verified across `tests/test_incidents.py`, `tests/test_incident_comments.py`, `tests/test_incident_dashboard.py`, and Playwright QA suites.
 
 
-Related: `docs/MODULE_STATUS.md`, `docs/TRACEABILITY.md`, `docs/DOMAIN_MODEL.md`, `docs/DECISIONS.md`, `docs/blueprint/04_MODULE_RESPONSIBILITIES.md`.
+Related: `docs/REQUIREMENTS_TRACEABILITY_MATRIX.md`, `docs/FIELDOPS_NEXUS_MASTER_BUSINESS_WORKFLOW.md`, `docs/DOMAIN_MODEL.md`, `docs/DECISIONS.md`, `src/apps/incidents/README.md`.
 Done means: requirement, feature, database, service, permission, tenant isolation, API/view, UI, browser workflow, PostgreSQL verification, audit verification, integration verification, automated + negative + regression tests (see PROJECT_SOURCE_OF_TRUTH section 5).

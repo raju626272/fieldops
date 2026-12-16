@@ -275,6 +275,10 @@ if REDIS_URL:
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
         "LOCATION": REDIS_URL,
         "KEY_PREFIX": "fieldops-login-throttle",
+        "OPTIONS": {
+            "socket_connect_timeout": 2,
+            "socket_timeout": 2,
+        },
     }
 else:
     CACHES["login_throttle"] = {
@@ -283,6 +287,15 @@ else:
         "KEY_PREFIX": "fieldops-login-throttle",
         "OPTIONS": {"MAX_ENTRIES": 50000, "CULL_FREQUENCY": 3},
     }
+
+# Use Redis-backed axes lockout cache when Redis is configured so logins avoid per-request DB cleanup/writes.
+_default_axes_handler = (
+    "axes.handlers.cache.AxesCacheHandler"
+    if REDIS_URL and CACHES.get("login_throttle", {}).get("BACKEND") == "django.core.cache.backends.redis.RedisCache"
+    else "axes.handlers.database.AxesDatabaseHandler"
+)
+AXES_CACHE = env("AXES_CACHE", "login_throttle")
+AXES_HANDLER = env("AXES_HANDLER", _default_axes_handler)
 
 # --- Celery -----------------------------------------------------------------------------------
 CELERY_BROKER_URL = env("CELERY_BROKER_URL", REDIS_URL or "memory://")
@@ -295,6 +308,11 @@ CELERY_TASK_DEFAULT_QUEUE = "default"
 CELERY_TASK_ROUTES = {
     "apps.core.tasks.process_integration_events": {"queue": "integrations"},
 }
+_IS_RENDER_RUNTIME = bool(env("RENDER", "") or env("RENDER_EXTERNAL_HOSTNAME", ""))
+CELERY_MAINTENANCE_FANOUT_SECONDS = env_int("CELERY_MAINTENANCE_FANOUT_SECONDS", 60 * 15, minimum=60)
+CELERY_SLA_MONITOR_SECONDS = env_int("CELERY_SLA_MONITOR_SECONDS", 180 if _IS_RENDER_RUNTIME else 60, minimum=30)
+CELERY_OUTBOX_POLL_SECONDS = env_int("CELERY_OUTBOX_POLL_SECONDS", 180 if _IS_RENDER_RUNTIME else 30, minimum=15)
+
 CELERY_BEAT_SCHEDULE = {
     "clear-expired-sessions": {
         "task": "apps.core.tasks.clear_expired_sessions",
@@ -302,11 +320,11 @@ CELERY_BEAT_SCHEDULE = {
     },
     "generate-due-maintenance": {
         "task": "apps.maintenance.tasks.fan_out_maintenance",
-        "schedule": 60 * 15,
+        "schedule": CELERY_MAINTENANCE_FANOUT_SECONDS,
     },
     "monitor-sla": {
         "task": "apps.sla.tasks.fan_out_sla_monitor",
-        "schedule": 60,
+        "schedule": CELERY_SLA_MONITOR_SECONDS,
     },
     "contract-renewal-alerts": {
         "task": "apps.contracts.tasks.fan_out_renewal_alerts",
@@ -322,7 +340,7 @@ CELERY_BEAT_SCHEDULE = {
     },
     "process-integration-outbox": {
         "task": "apps.core.tasks.process_integration_events",
-        "schedule": 30,
+        "schedule": CELERY_OUTBOX_POLL_SECONDS,
     },
     "archive-report-snapshots": {
         "task": "apps.dashboards.tasks.archive_periodic_report_snapshots",

@@ -49,13 +49,15 @@ SELECT rolsuper, rolbypassrls, rolcreaterole, rolcreatedb FROM pg_roles WHERE ro
 ## Production runtime configuration
 Required environment variables for web/worker/beat (`render.yaml` + Render dashboard): `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `SITE_BASE_URL`, SMTP settings, `REDIS_URL`/`CELERY_BROKER_URL` (internal Render URL).
 
-## Backup / restore
-Supabase automated backups (plan dependent) + periodic `pg_dump -n fieldops`; restore into an empty database, then `migrate --check`.
+## Backup / restore & operations runbook
+Supabase automated backups (plan dependent) + periodic `pg_dump -n fieldops`; restore into an empty database, then `migrate --check`. Full operator procedures, troubleshooting, and scheduled job tuning are documented in [OPERATIONS_ADMIN_GUIDE.md](OPERATIONS_ADMIN_GUIDE.md).
 
 ## Render Free runtime (live)
-- One free web service `fieldops-4rja` (`https://fieldops-4rja.onrender.com`, defined in `render.yaml`) runs `python scripts/render_start.py`: Gunicorn (1 worker, threads) + Celery worker with embedded beat subscribing to `-Q default,integrations` under a fail-fast supervisor (any child exit stops the container so Render restarts it). Uses the single Celery app `config` and the Render Key Value `fieldops-nexus-redis` (internal URL).
-- Database: Supabase pooler (session mode) `aws-0-ap-southeast-1.pooler.supabase.com:5432`, user `fieldops_app.<ref>`. Migrations run at start (`RUN_MIGRATIONS_ON_START=true`).
-- Email: Brevo SMTP relay on **port 2525**. Render Free blocks outbound SMTP on 25/465/587 (tasks time out with `TimeoutError(110)`); `EMAIL_TIMEOUT=20` stops a blocked port from hanging the worker.
+- One free web service `fieldops-4rja` (`https://fieldops-4rja.onrender.com`, defined in `render.yaml`) runs `python scripts/render_start.py`: Gunicorn (`WEB_CONCURRENCY=1`, `GUNICORN_THREADS=6` in `render.yaml`, default `12`) + Celery worker with embedded beat subscribing to `-Q default,integrations` under a fail-fast supervisor (any child exit stops the container so Render restarts it). Uses the single Celery app `config` and Render Key Value `fieldops-nexus-redis` (internal URL).
+- `ARGON2_MAX_CONCURRENT=2` in `render.yaml` (default `4`) caps parallel native Argon2id memory bursts (`19 MiB` per verification) inside the `512 MiB` container. When `REDIS_URL` is set, `django-axes` defaults to `AxesCacheHandler` backed by `login_throttle` Redis so logins avoid extra synchronous PostgreSQL lockout writes/cleanups.
+- `CELERY_SLA_MONITOR_SECONDS` and `CELERY_OUTBOX_POLL_SECONDS` default to `180` seconds when `RENDER` / `RENDER_EXTERNAL_HOSTNAME` is set (`60` / `30` elsewhere), and `fan_out_sla_monitor` / `fan_out_maintenance` skip active organizations that have zero open trackings or active schedules.
+- Database: ensure `DATABASE_URL` points to the same **Singapore (`ap-southeast-1`)** pooler region as Render (`aws-0-ap-southeast-1.pooler.supabase.com:5432`, user `fieldops_app.<ref>`) rather than `ap-south-1` so cross-region query latency does not stall logins or tasks. Set `RUN_MIGRATIONS_ON_START=false` on stable deployments and run migrations explicitly via `fieldops_migrator`.
+- Email: Brevo SMTP relay on **port 2525** (or `apps.core.email.BrevoAPIEmailBackend` via HTTPS). Render Free blocks outbound SMTP on 25/465/587 (tasks time out with `TimeoutError(110)`); `EMAIL_TIMEOUT=20` stops a blocked port from hanging the worker.
 - Free tier sleeps after ~15 min without traffic (Celery/beat sleep with it): `.github/workflows/keepalive.yml` pings `/health/live/` every 5 minutes. SLA/PM catch up from stored due times after any sleep.
 - Secrets live only in Render env vars (never in Git). Rotate `DJANGO_SECRET_KEY`, the Supabase `fieldops_app` password and the Brevo SMTP key if they were ever shared.
 
