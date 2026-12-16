@@ -172,37 +172,46 @@ document.addEventListener("change", function (e) {
 });
 
 /* Universal FieldOps Nexus Toast & Notification System */
+window.fxSyncToastStack = function (container) {
+  if (!container) return;
+  var active = Array.from(container.querySelectorAll(".fx-toast-message:not([data-dismissing='1'])"));
+  while (active.length > 3) {
+    var excess = active.shift();
+    window.fxDismissToast(excess);
+  }
+  for (var i = 0; i < active.length; i++) {
+    active[i].setAttribute("data-toast-index", String(active.length - 1 - i));
+  }
+};
+
 window.fxDismissToast = function (item) {
-  if (!item || item.getAttribute('data-dismissing') === '1') return;
-  item.setAttribute('data-dismissing', '1');
-  item.style.transition = 'opacity 0.3s ease, max-height 0.35s ease, margin 0.35s ease, padding 0.35s ease';
-  item.style.opacity = '0';
-  item.style.maxHeight = item.offsetHeight + 'px';
-  item.offsetHeight; // trigger reflow
-  item.style.maxHeight = '0px';
-  item.style.marginTop = '0px';
-  item.style.marginBottom = '0px';
-  item.style.paddingTop = '0px';
-  item.style.paddingBottom = '0px';
-  item.style.overflow = 'hidden';
+  if (!item || item.getAttribute("data-dismissing") === "1") return;
+  item.setAttribute("data-dismissing", "1");
+  item.removeAttribute("data-toast-index");
+  var parent = item.closest(".fx-toast-container");
+  if (parent) window.fxSyncToastStack(parent);
+  item.style.transition = "opacity 0.14s ease-in, transform 0.14s ease-in";
+  item.style.opacity = "0";
+  item.style.transform = "translateY(-6px) scale(0.97)";
   setTimeout(function () {
     if (item && item.parentNode) {
-      var parent = item.closest('.fx-toast-container');
       item.remove();
       if (parent && parent.children.length === 0) parent.remove();
     }
-  }, 360);
+  }, 150);
 };
 
 window.initToastElement = function (el) {
-  if (!el || el.getAttribute('data-dismiss-queued') === '1') return;
-  el.setAttribute('data-dismiss-queued', '1');
-  var timeoutMs = parseInt(el.getAttribute('data-auto-dismiss') || '4000', 10);
+  if (!el || el.getAttribute("data-dismiss-queued") === "1") return;
+  el.setAttribute("data-dismiss-queued", "1");
+  var timeoutMs = parseInt(el.getAttribute("data-auto-dismiss") || "4000", 10);
   var timer = null;
   var remaining = timeoutMs;
   var start = Date.now();
 
   function startTimer() {
+    if (el.getAttribute("data-dismissing") === "1") return;
+    if (timer) clearTimeout(timer);
     start = Date.now();
     timer = setTimeout(function () {
       window.fxDismissToast(el);
@@ -218,56 +227,74 @@ window.initToastElement = function (el) {
     }
   }
 
+  el._fxPauseToast = pauseTimer;
+  el._fxResumeToast = startTimer;
   startTimer();
-  el.addEventListener('mouseenter', pauseTimer);
-  el.addEventListener('mouseleave', startTimer);
 
-  var closeBtn = el.querySelector('.btn-close');
+  var container = el.closest(".fx-toast-container");
+  if (container && !container.dataset.fxHoverBound) {
+    container.dataset.fxHoverBound = "1";
+    container.addEventListener("mouseenter", function () {
+      container.querySelectorAll(".fx-toast-message").forEach(function (t) {
+        if (typeof t._fxPauseToast === "function") t._fxPauseToast();
+      });
+    });
+    container.addEventListener("mouseleave", function () {
+      container.querySelectorAll(".fx-toast-message").forEach(function (t) {
+        if (typeof t._fxResumeToast === "function") t._fxResumeToast();
+      });
+    });
+  }
+
+  var closeBtn = el.querySelector(".btn-close");
   if (closeBtn) {
-    closeBtn.addEventListener('click', function (e) {
+    closeBtn.addEventListener("click", function (e) {
       e.preventDefault();
       window.fxDismissToast(el);
     });
   }
+  if (container) window.fxSyncToastStack(container);
 };
 
 window.fxToast = function (message, type) {
   if (!message) return;
-  type = type || 'success';
-  if (type === 'error') type = 'danger';
+  type = type || "success";
+  if (type === "error") type = "danger";
 
-  var container = document.querySelector('.fx-toast-container');
+  var container = document.querySelector(".fx-toast-container");
   if (!container) {
-    container = document.createElement('div');
-    container.className = 'fx-toast-container mb-3';
-    container.setAttribute('role', 'status');
-    container.setAttribute('aria-live', 'polite');
-    var main = document.getElementById('main') || document.querySelector('main') || document.body;
+    container = document.createElement("div");
+    container.className = "fx-toast-container";
+    container.setAttribute("role", "status");
+    container.setAttribute("aria-live", "polite");
+    var main = document.getElementById("main") || document.querySelector("main") || document.body;
     main.prepend(container);
   }
 
-  var iconHtml = '';
-  if (type === 'danger') {
+  var iconHtml = "";
+  if (type === "danger") {
     iconHtml = '<span class="fx-toast-icon text-danger" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg></span>';
-  } else if (type === 'warning') {
+  } else if (type === "warning") {
     iconHtml = '<span class="fx-toast-icon text-warning" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg></span>';
-  } else if (type === 'info') {
+  } else if (type === "info") {
     iconHtml = '<span class="fx-toast-icon text-info" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></span>';
   } else {
     iconHtml = '<span class="fx-toast-icon text-success" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>';
   }
 
-  var timeoutMs = (type === 'danger' || type === 'warning') ? 6000 : 4500;
-  var toast = document.createElement('div');
-  toast.className = 'alert alert-' + type + ' fx-toast-message alert-dismissible fade show d-flex align-items-center justify-content-between py-2 px-3 mb-2 shadow-sm';
-  toast.setAttribute('role', 'alert');
-  toast.setAttribute('data-auto-dismiss', timeoutMs.toString());
+  var timeoutMs = (type === "danger" || type === "warning") ? 6000 : 4500;
+  var toast = document.createElement("div");
+  toast.className = "alert alert-" + type + " fx-toast-message alert-dismissible fade show d-flex align-items-center justify-content-between py-2 px-3 shadow-sm";
+  toast.setAttribute("role", "alert");
+  toast.setAttribute("data-auto-dismiss", timeoutMs.toString());
 
   toast.innerHTML = '<div class="d-flex align-items-center gap-2 flex-grow-1">' +
     iconHtml +
-    '<span class="fx-toast-text">' + message + '</span>' +
+    '<span class="fx-toast-text"></span>' +
     '</div>' +
     '<button type="button" class="btn-close ms-3 p-1" data-bs-dismiss="alert" aria-label="Close" style="font-size: 0.75rem; flex-shrink: 0;"></button>';
+  var textSpan = toast.querySelector(".fx-toast-text");
+  if (textSpan) textSpan.textContent = String(message);
 
   container.appendChild(toast);
   window.initToastElement(toast);
@@ -507,13 +534,19 @@ document.addEventListener("DOMContentLoaded", function () {
 })();
 
 
-/* Global HTMX Loading Bar (300ms spinner delay to prevent flicker on fast swaps) & Modal Event Management */
+/* Global HTMX Loading Bar (300ms spinner delay), Button Reset & Save Pulse */
 (function () {
   var loaderTimer = null;
   var pendingRequests = 0;
 
-  function scheduleLoader() {
+  function scheduleLoader(evt) {
     pendingRequests += 1;
+    var cfg = evt && evt.detail && evt.detail.requestConfig;
+    var verb = cfg && cfg.verb ? String(cfg.verb).toLowerCase() : "get";
+    var target = evt && evt.detail && evt.detail.target;
+    if (target && (verb === "post" || verb === "put" || verb === "patch" || verb === "delete")) {
+      target._fxMutatingSave = true;
+    }
     if (loaderTimer) return;
     loaderTimer = setTimeout(function () {
       loaderTimer = null;
@@ -524,8 +557,13 @@ document.addEventListener("DOMContentLoaded", function () {
     }, 300);
   }
 
-  function settleLoader() {
+  function settleLoader(evt) {
     pendingRequests = Math.max(0, pendingRequests - 1);
+    var elt = evt && evt.detail && evt.detail.elt;
+    if (elt && typeof window.fxClearSubmitting === "function") {
+      var hostForm = elt.tagName && elt.tagName.toLowerCase() === "form" ? elt : elt.closest && elt.closest("form");
+      if (hostForm) window.fxClearSubmitting(hostForm);
+    }
     if (pendingRequests === 0) {
       if (loaderTimer) {
         clearTimeout(loaderTimer);
@@ -539,6 +577,18 @@ document.addEventListener("DOMContentLoaded", function () {
   document.addEventListener("htmx:beforeRequest", scheduleLoader);
   document.addEventListener("htmx:afterRequest", settleLoader);
   document.addEventListener("htmx:requestError", settleLoader);
+  document.body.addEventListener("htmx:afterSwap", function (evt) {
+    var target = evt && evt.detail && evt.detail.target;
+    if (target && target._fxMutatingSave) {
+      delete target._fxMutatingSave;
+      if (target.id !== "fx-search-results" && !target.classList.contains("modal-content")) {
+        target.classList.remove("fx-save-pulse");
+        void target.offsetWidth;
+        target.classList.add("fx-save-pulse");
+        setTimeout(function () { target.classList.remove("fx-save-pulse"); }, 600);
+      }
+    }
+  });
   document.body.addEventListener("htmx:responseError", function (evt) {
     settleLoader();
     var status = evt.detail && evt.detail.xhr ? evt.detail.xhr.status : 500;
@@ -934,6 +984,21 @@ window.fxNormalizePhoneInput = function (raw) {
     }
   }
 
+  window.fxClearSubmitting = function (form) {
+    if (!form) return;
+    if (form._fxSubmitTimer) {
+      clearTimeout(form._fxSubmitTimer);
+      form._fxSubmitTimer = null;
+    }
+    delete form.dataset.submitting;
+    form.removeAttribute("aria-busy");
+    form.querySelectorAll("button[type='submit'], input[type='submit']").forEach(function (btn) {
+      btn.disabled = false;
+      btn.classList.remove("is-submitting");
+      btn.removeAttribute("aria-busy");
+    });
+  };
+
   document.addEventListener("submit", function (e) {
     var form = e.target;
     if (!form || form.tagName.toLowerCase() !== "form") return;
@@ -968,22 +1033,33 @@ window.fxNormalizePhoneInput = function (raw) {
         e.preventDefault();
         return;
       }
+      var actionUrl = (form.getAttribute("action") || "").toLowerCase();
+      var skipSpin = form.getAttribute("target") === "_blank" || form.hasAttribute("data-no-spinner") || actionUrl.indexOf("export") !== -1 || actionUrl.indexOf("download") !== -1;
+      if (skipSpin) return;
+      var activeBtn = (e.submitter && e.submitter.form === form) ? e.submitter : form.querySelector("button[type='submit'], input[type='submit']");
       form.dataset.submitting = "true";
+      form.setAttribute("aria-busy", "true");
       setTimeout(function () {
         var submitBtns = form.querySelectorAll("button[type='submit'], input[type='submit']");
         submitBtns.forEach(function (btn) {
           btn.disabled = true;
         });
       }, 50);
+      form._fxSubmitTimer = setTimeout(function () {
+        form._fxSubmitTimer = null;
+        if (form.dataset.submitting === "true" && activeBtn) {
+          activeBtn.setAttribute("aria-busy", "true");
+          if (activeBtn.tagName && activeBtn.tagName.toLowerCase() === "button") {
+            activeBtn.classList.add("is-submitting");
+          }
+        }
+      }, 300);
     }
   });
 
   window.addEventListener("pageshow", function () {
     document.querySelectorAll("form").forEach(function (form) {
-      delete form.dataset.submitting;
-      form.querySelectorAll("button[type='submit'], input[type='submit']").forEach(function (btn) {
-        btn.disabled = false;
-      });
+      window.fxClearSubmitting(form);
     });
   });
 

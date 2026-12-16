@@ -321,12 +321,13 @@ body.fx-app {
     bottom: 0;
     left: calc(-1 * var(--fx-sidebar-w));
     z-index: 1045;
-    transition: left .25s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: left 0.16s cubic-bezier(0.7, 0, 0.84, 0);
     box-shadow: 4px 0 24px rgba(0, 0, 0, 0.45);
   }
 
   .fx-nav-open .fx-sidebar {
     left: 0;
+    transition: left 0.24s cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .fx-main {
@@ -344,12 +345,13 @@ body.fx-app {
     z-index: 1040;
     opacity: 0;
     pointer-events: none;
-    transition: opacity .25s ease-in-out;
+    transition: opacity 0.14s ease-in;
   }
 
   .fx-nav-open .fx-sidebar-backdrop {
     opacity: 1;
     pointer-events: auto;
+    transition: opacity 0.2s ease-out;
   }
 
   .fx-content {
@@ -444,6 +446,15 @@ body.fx-app {
 .fx-table th {
   padding: .75rem 1rem;
   vertical-align: middle;
+}
+
+.fx-app .table td,
+.fx-table td,
+.fx-kpi-card,
+.badge,
+time,
+input[type="number"] {
+  font-variant-numeric: tabular-nums;
 }
 
 .fx-table tbody tr {
@@ -574,6 +585,7 @@ body.fx-app {
   font-weight: 700;
   color: #172033;
   line-height: 1.15;
+  font-variant-numeric: tabular-nums;
 }
 
 .fx-kpi-sub {
@@ -955,16 +967,33 @@ body.fx-app {
 }
 
 /* dialogs / drawer */
+@keyframes fxDialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .fx-dialog {
   border: 1px solid var(--fx-border);
   border-radius: var(--fx-radius);
   padding: 1.25rem;
   max-width: 420px;
   width: 92vw;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+}
+
+.fx-dialog[open] {
+  animation: fxDialogIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .fx-dialog::backdrop {
-  background: rgba(20, 32, 46, .45);
+  background: rgba(15, 23, 42, 0.54);
+  backdrop-filter: blur(2px);
 }
 
 .fx-drawer {
@@ -978,6 +1007,7 @@ body.fx-app {
   padding: 1.25rem;
   overflow-y: auto;
   z-index: 50;
+  animation: fxDialogIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* auth */
@@ -1701,20 +1731,84 @@ body.fx-app {
   }
 }
 
-/* FX Toast & Alert Message Enhancements */
+/* FX Toast & Alert Message Enhancements (fixed overlay avoids CLS + stacked queue) */
 .fx-toast-container {
+  position: fixed;
+  top: 4.25rem;
+  right: 1.25rem;
+  width: min(356px, calc(100vw - 2rem));
+  z-index: 1080;
   display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+  flex-direction: column-reverse;
+  gap: 0.45rem;
+  margin: 0 !important;
+  pointer-events: none;
+}
+
+@media (max-width: 575.98px) {
+  .fx-toast-container {
+    top: 3.85rem;
+    right: 0.75rem;
+    left: 0.75rem;
+    width: auto;
+  }
+}
+
+@media print {
+  .fx-toast-container {
+    display: none !important;
+  }
 }
 
 .fx-toast-message {
+  pointer-events: auto;
   border-radius: 8px !important;
   font-size: 0.88rem !important;
   line-height: 1.4 !important;
   border-left-width: 4px !important;
-  animation: fxToastSlideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-  will-change: opacity, transform, max-height;
+  margin-bottom: 0 !important;
+  animation: fxToastSlideIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.14s ease-in, margin 0.16s ease;
+  will-change: opacity, transform;
+}
+
+.fx-toast-message[data-toast-index="0"] {
+  z-index: 3;
+}
+
+.fx-toast-container:not(:hover):not(:focus-within) .fx-toast-message[data-toast-index="1"] {
+  transform: translateY(-4px) scale(0.96);
+  margin-top: -1.65rem;
+  opacity: 0.88;
+  z-index: 2;
+}
+
+.fx-toast-container:not(:hover):not(:focus-within) .fx-toast-message[data-toast-index="2"] {
+  transform: translateY(-8px) scale(0.92);
+  margin-top: -1.85rem;
+  opacity: 0.72;
+  z-index: 1;
+}
+
+.fx-toast-container:not(:hover):not(:focus-within) .fx-toast-message[data-toast-index="1"] .fx-toast-text,
+.fx-toast-container:not(:hover):not(:focus-within) .fx-toast-message[data-toast-index="2"] .fx-toast-text {
+  opacity: 0.35;
+}
+
+@keyframes fxSuccessIconPulse {
+  0% {
+    transform: scale(0.8);
+  }
+  55% {
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.fx-toast-message.alert-success .fx-toast-icon {
+  animation: fxSuccessIconPulse 0.34s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .fx-toast-message.alert-success {
@@ -2073,15 +2167,6 @@ html:not(:has(body.fx-public-site)), body:not(.fx-public-site) {
   width: 100%;
   overflow-x: hidden;
   box-sizing: border-box;
-}
-
-/* 2. Toast Container Sticky Positioning */
-.fx-toast-container {
-  position: sticky;
-  top: 0.5rem;
-  z-index: 1060;
-  width: 100%;
-  max-width: 100%;
 }
 
 /* 3. Table Responsiveness Guarantee */
@@ -2680,6 +2765,9 @@ html:not(:has(body.fx-public-site)), body:not(.fx-public-site) {
 }
 
 .fx-data-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   background-color: #f8fafc !important;
   color: #475569 !important;
   font-weight: 600;
@@ -2694,6 +2782,7 @@ html:not(:has(body.fx-public-site)), body:not(.fx-public-site) {
   color: #1e293b;
   border-bottom: 1px solid #f1f5f9;
   vertical-align: middle;
+  font-variant-numeric: tabular-nums;
 }
 
 .fx-data-table tbody tr {
@@ -2847,16 +2936,83 @@ div.invalid-feedback ~ div.field-error-message {
   display: none !important;
 }
 
+/* Tactile Press, Delayed Submit Spinner (aria-busy) & Confirmation Pulse */
+.fx-app .btn {
+  transition: transform 0.08s ease-out, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.fx-app .btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+@keyframes fxBtnSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.btn.is-submitting::before {
+  content: "";
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-right: 0.45rem;
+  vertical-align: -0.12em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: fxBtnSpin 0.65s linear infinite;
+}
+
+@keyframes fxSavePulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.18);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0);
+  }
+}
+
+.fx-save-pulse {
+  animation: fxSavePulse 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Fitts's Law: >= 44px touch hitboxes on coarse / mobile viewports */
+@media (pointer: coarse), (max-width: 767.98px) {
+  .fx-nav-link,
+  .fx-topbar .btn,
+  .fx-workflow-bar .btn,
+  .fx-parts-action-group .btn,
+  .fx-dialog button {
+    min-height: 44px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fx-global-loader.is-active,
   .fx-skeleton,
   body:not(.dark) .fx-skeleton,
-  .fx-toast-message {
+  .fx-toast-message,
+  .fx-toast-message.alert-success .fx-toast-icon,
+  .fx-dialog[open],
+  .fx-drawer,
+  .fx-save-pulse,
+  .btn.is-submitting::before {
     animation: none !important;
   }
 
   .fx-nav-link,
   .fx-nav-link .fx-icon,
+  .fx-sidebar,
+  .fx-nav-open .fx-sidebar,
+  .fx-sidebar-backdrop,
+  .fx-nav-open .fx-sidebar-backdrop,
+  .fx-app .btn,
+  .fx-app .btn:active:not(:disabled),
+  .fx-toast-message,
   .card,
   .fx-data-table tbody tr,
   .fx-job-step-card,
@@ -2864,5 +3020,6 @@ div.invalid-feedback ~ div.field-error-message {
   .form-select,
   .fx-global-loader {
     transition: none !important;
+    transform: none !important;
   }
 }

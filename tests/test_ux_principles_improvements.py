@@ -62,3 +62,59 @@ def test_static_ux_assets_contain_expected_guards():
     assert ".offcanvas-end.show" in app_js
 
     assert "Math.round(projectedPos / step)" in public_js
+
+
+def test_enterprise_ux_polish_and_accessibility_guards(client, owner_a):
+    """Verify non-CLS floating stacked toasts, tabular figures, delayed button spinner, save pulse, and Fitts targets."""
+    root = Path(__file__).resolve().parent.parent
+    app_css = (root / "src/static/css/app.css").read_text(encoding="utf-8")
+    wo_css = (root / "src/static/css/workorder.css").read_text(encoding="utf-8")
+    app_js = (root / "src/static/js/app.js").read_text(encoding="utf-8")
+    messages_html = (root / "src/templates/components/_messages.html").read_text(encoding="utf-8")
+    base_html = (root / "src/templates/base.html").read_text(encoding="utf-8")
+
+    # Visual stability + Sonner-style stacked floating toasts (no stale sticky in-flow override)
+    assert "position: fixed;" in app_css
+    assert "Toast Container Sticky Positioning" not in app_css
+    assert "flex-direction: column-reverse;" in app_css
+    assert 'data-toast-index="1"' in app_css
+    assert "fxSyncToastStack" in app_js
+    assert "textSpan.textContent = String(message)" in app_js
+    assert "<script" not in messages_html
+
+    # Tabular numerals across KPIs, tables, and workorder dialogs
+    assert "font-variant-numeric: tabular-nums;" in app_css
+    assert ".fx-app .table td" in app_css
+    assert "font-variant-numeric: tabular-nums;" in wo_css
+
+    # Stage focus scrim, sticky table headers, Fitts >= 44px mobile targets, and reduced motion guards
+    assert "position: sticky;" in app_css
+    assert "min-height: 44px;" in app_css
+    assert "min-height: 44px;" in wo_css
+    assert ".btn.is-submitting::before" in app_css
+    assert ".fx-save-pulse" in app_css
+    assert "fxClearSubmitting" in app_js
+    assert 'aria-busy", "true"' in app_js
+    assert "?v=4.8" in base_html and "?v=5.4" in base_html
+
+    # Rendered shell still links bumped assets cleanly
+    client.force_login(owner_a)
+    resp = client.get("/app/")
+    assert resp.status_code == 200
+    html = resp.content.decode("utf-8")
+    assert "app.css?v=4.8" in html
+    assert "app.js?v=5.4" in html
+
+
+def test_public_mobile_row_gutter_clamp_and_cache_buster(client):
+    """DEF-002/003 regression: <=430px container-xl.px-4 clamps .row.g-5 gutter to prevent 383px overflow."""
+    root = Path(__file__).resolve().parent.parent
+    public_css = (root / "src/static/css/public.css").read_text(encoding="utf-8")
+    assert ".container-xl.px-4 > .row.g-5" in public_css
+    assert "--bs-gutter-x: 2rem;" in public_css
+    assert "body.fx-public-site {\n  overflow-x: clip;\n}" in public_css
+
+    for url in ("/resources/", "/contact-sales/"):
+        r = client.get(url)
+        assert r.status_code == 200
+        assert "public.css?v=10.9" in r.content.decode("utf-8")

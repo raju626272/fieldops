@@ -31,7 +31,10 @@
 </div>
 
 <div class="card border-0 shadow-sm mb-4 p-3 bg-white" style="border-radius:10px;">
-  <form method="get" class="row g-2 align-items-center">
+  <form method="get" id="inspections-filter-form" class="row g-2 align-items-center"
+    hx-get="{% url 'checklists:inspections' %}" hx-trigger="input changed delay:300ms, change"
+    hx-target="#inspections-list-card" hx-select="#inspections-list-card" hx-swap="outerHTML"
+    hx-push-url="true" hx-indicator="#global-loading-indicator">
     <div class="col-12 col-md-4">
       <select class="form-select form-select-sm bg-light" name="site" aria-label="Site">
         <option value="">All Operating Sites</option>
@@ -56,12 +59,13 @@
       </div>
     </div>
     <div class="col-12 col-md-2 d-flex justify-content-md-end gap-2">
+      <button type="submit" class="btn btn-sm btn-primary">Filter</button>
       <a href="{% url 'checklists:inspections' %}" class="btn btn-sm btn-outline-secondary">Reset</a>
     </div>
   </form>
 </div>
 
-<div class="card border-0 shadow-sm bg-white overflow-hidden" style="border-radius:10px;">
+<div class="card border-0 shadow-sm bg-white overflow-hidden" id="inspections-list-card" style="border-radius:10px;">
   <div class="table-responsive">
     <table class="table table-hover align-middle mb-0" id="inspections-table">
       <thead class="table-light text-secondary small text-uppercase fw-semibold border-bottom">
