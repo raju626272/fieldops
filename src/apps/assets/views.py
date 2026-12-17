@@ -980,7 +980,7 @@ class ComponentRemoveView(AssetBase):
 
 
 class CategoryView(AssetBase):
-    required_permission = "asset.view"
+    required_permission = "asset.category.manage"
 
     def get(self, request, form=None):
         return render(request, "assets/categories.html", {

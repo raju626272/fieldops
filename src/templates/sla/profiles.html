@@ -29,9 +29,11 @@
       </button>
     </form>
     {% endif %}
+    {% if can_manage %}
     <a class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1" href="{% url 'sla:profile_new' %}" id="btn-create-profile">
       {% icon 'plus' 14 cls='me-1' %}New profile
     </a>
+    {% endif %}
   </div>
 </div>
 {% include "sla/_tabs.html" %}
@@ -131,9 +133,11 @@
             <a href="{% url 'sla:profile' p.pk %}" class="btn btn-sm btn-outline-primary py-0 px-2" title="View targets and escalation rules">
               {% icon 'eye' 13 cls='me-1' %}View
             </a>
+            {% if can_manage %}
             <a href="{% url 'sla:profile_edit' p.pk %}" class="btn btn-sm btn-outline-secondary py-0 px-2 ms-1" title="Edit profile settings" aria-label="Edit {{ p.name }}">
               {% icon 'pencil' 13 %}
             </a>
+            {% endif %}
             <a href="{% url 'sla:trackings' %}?q={{ p.name|urlencode }}" class="btn btn-sm btn-outline-info py-0 px-2 ms-1" title="View active tracking items for this profile" aria-label="Trackings for {{ p.name }}">
               {% icon 'activity' 13 %}
             </a>

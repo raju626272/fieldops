@@ -10,6 +10,6 @@
     {% for n in items %}<form method="post" action="{% url 'notifications:read' n.pk %}" class="m-0">{% csrf_token %}
       <button class="dropdown-item py-2 {% if not n.read_at %}fw-semibold{% endif %}"><div class="text-truncate">{{ n.title }}</div><div class="small text-body-secondary">{{ n.created_at|timesince }} ago</div></button></form>
     {% empty %}<div class="p-3 small text-body-secondary">You're all caught up.</div>{% endfor %}
-    <a class="dropdown-item text-center small py-2 border-top" href="{% url 'notifications:list' %}">View all</a>
+    {% if not is_client %}<a class="dropdown-item text-center small py-2 border-top" href="{% url 'notifications:list' %}">View all</a>{% endif %}
   </div>
 </div>
