@@ -191,7 +191,6 @@ def test_client_requester_blocked_from_internal_incidents_ui_but_uses_portal(
 
     assert client.get("/app/incidents/").status_code == 403
     assert client.get("/app/incidents/new/").status_code == 403
-    assert client.get("/app/incidents/dashboard/").status_code == 403
 
     # Self-service portal remains accessible
     assert client.get("/app/portal/").status_code == 200

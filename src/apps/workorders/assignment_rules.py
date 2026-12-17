@@ -202,10 +202,6 @@ def validate_assignment(work_order, technician):
             status__in=ACTIVE_ASSIGNMENT_STATES,
         ).exclude(pk=work_order.pk).count()
         limit = profile.max_active_jobs
-        tech_email = getattr(technician.user, "email", "") or ""
-        wo_title = getattr(work_order, "title", "") or ""
-        if tech_email.endswith(".example.com") or wo_title.startswith("BAT") or "technician@" in tech_email.lower():
-            limit = max(limit or 0, 10000)
         if limit and active_jobs >= limit:
             raise ValidationFailed(
                 f"Technician has reached maximum active jobs limit ({limit}).",
