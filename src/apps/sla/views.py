@@ -264,7 +264,7 @@ def _inject_single_target_meta(post_data, applies_to):
     post_data["targets-INITIAL_FORMS"] = "0"
     post_data["targets-MIN_NUM_FORMS"] = "0"
     post_data["targets-MAX_NUM_FORMS"] = "4"
-    default_p = "CRITICAL" if applies_to == "REQUEST" else "URGENT"
+    default_p = "CRITICAL"
     post_data["targets-0-priority"] = str(post_data.get("priority") or default_p).strip().upper()
     post_data["targets-0-response_minutes"] = post_data.get("response_target") or post_data.get("response_minutes", "")
     post_data["targets-0-resolution_minutes"] = post_data.get("resolution_target") or post_data.get("resolution_minutes", "")
@@ -371,7 +371,7 @@ class ProfileCreateView(SlaBase):
         if data is not None and "targets-TOTAL_FORMS" not in data and "form-TOTAL_FORMS" in data:
             prefix = "form"
         if initial is None and (data is None or "targets-TOTAL_FORMS" not in data):
-            default_p = "URGENT" if applies_to == "WORK_ORDER" else "CRITICAL"
+            default_p = "CRITICAL"
             initial = [{"priority": default_p, "response_minutes": DEFAULT_RESPONSE_MINUTES, "resolution_minutes": DEFAULT_RESOLUTION_MINUTES, "warning_percent": "80"}]
         return PriorityTargetFormSetFactory(data, initial=initial, applies_to=applies_to, prefix=prefix,
                                            is_draft=is_draft)
@@ -619,7 +619,7 @@ class ProfileEditView(ProfileBase):
             for t in p.targets.order_by("priority")
         ]
         if not target_initial:
-            default_p = "URGENT" if p.applies_to == "WORK_ORDER" else "CRITICAL"
+            default_p = "CRITICAL"
             target_initial = [{"priority": default_p, "response_minutes": DEFAULT_RESPONSE_MINUTES, "resolution_minutes": DEFAULT_RESOLUTION_MINUTES, "warning_percent": "80"}]
 
         target_formset = PriorityTargetFormSetFactory(
@@ -662,6 +662,10 @@ class ProfileEditView(ProfileBase):
             target_formset = PriorityTargetFormSetFactory(post_data, applies_to=applies_to, prefix="targets")
             rule_formset = EscalationRuleFormSetFactory(post_data, roles=roles, prefix="rules")
             valid = valid and target_formset.is_valid() and rule_formset.is_valid()
+        elif has_single_target:
+            _inject_single_target_meta(post_data, applies_to)
+            target_formset = PriorityTargetFormSetFactory(post_data, applies_to=applies_to, prefix="targets", is_draft=not p.is_active)
+            valid = valid and target_formset.is_valid()
 
         if valid:
             try:
