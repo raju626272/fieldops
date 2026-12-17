@@ -417,11 +417,57 @@ CITY_PINCODES = {
     "Dehradun": "248001", "Shimla": "171001",
 }
 
-# Reverse mapping: City -> State
+# Reverse mapping: City -> State (plus case-insensitive index)
 CITY_TO_STATE = {}
+CITY_TO_STATE_LOWER = {}
 for state_name, cities in CITIES_BY_STATE.items():
     for city_name in cities:
         CITY_TO_STATE[city_name] = state_name
+        CITY_TO_STATE_LOWER[city_name.lower()] = (city_name, state_name)
+
+COUNTRIES_BY_CODE = dict(COUNTRIES)
+
+
+def build_geo_payload(org=None) -> dict:
+    """Return canonical country/state/city metadata merged with any custom geo entries saved in org sites."""
+    countries = [{"code": code, "name": name} for code, name in COUNTRIES]
+    known_codes = {code for code, _ in COUNTRIES}
+    states = {k: list(v) for k, v in STATES_BY_COUNTRY.items()}
+    cities = {k: list(v) for k, v in CITIES_BY_STATE.items()}
+
+    if org is not None:
+        from .models import Site
+
+        rows = (
+            Site.objects.filter(organization=org)
+            .values_list("country", "state_region", "city")
+            .distinct()
+        )
+        for raw_country, raw_state, raw_city in rows:
+            c = (raw_country or "").strip().upper()
+            s = (raw_state or "").strip()
+            ct = (raw_city or "").strip()
+            if c and len(c) == 2 and c.isalpha() and c not in known_codes:
+                known_codes.add(c)
+                countries.append({"code": c, "name": c})
+            if c and s:
+                state_list = states.setdefault(c, [])
+                if not any(existing.lower() == s.lower() for existing in state_list):
+                    state_list.append(s)
+            if s and ct:
+                city_list = cities.setdefault(s, [])
+                if not any(existing.lower() == ct.lower() for existing in city_list):
+                    city_list.append(ct)
+
+    return {
+        "countries": countries,
+        "states": states,
+        "cities": cities,
+        "default_timezones": dict(COUNTRY_DEFAULT_TIMEZONES),
+        "phone_prefixes": dict(COUNTRY_PHONE_PREFIXES),
+        "india_pin_prefixes": dict(INDIA_STATE_PIN_PREFIXES),
+        "city_pincodes": dict(CITY_PINCODES),
+    }
 
 
 def validate_india_pincode(state: str, postal_code: str) -> tuple[bool, str]:
