@@ -38,6 +38,7 @@
       </button>
     </form>
     {% endif %}
+    {% if can_manage %}
     <a class="btn btn-outline-primary" href="{% url 'sla:profile_edit' p.pk %}">
       {% icon 'pencil' 14 cls='me-1' %}Edit Profile
     </a>
@@ -55,6 +56,7 @@
         </button>
       {% endif %}
     </form>
+    {% endif %}
   </div>
 </div>
 
@@ -138,9 +140,11 @@
       <span class="fw-semibold">SLA Targets</span>
       <span class="badge bg-light text-dark border ms-1">{{ targets|length }} Priority Target{{ targets|length|pluralize }}</span>
     </div>
+    {% if can_manage %}
     <button type="button" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1" id="btn_open_target_add" data-bs-toggle="modal" data-bs-target="#targetModal" data-action="add-target">
       {% icon 'plus' 14 %} Add Priority Target
     </button>
+    {% endif %}
   </div>
   <div class="table-responsive">
     <table class="table fx-table mb-0" id="targets-table">
@@ -150,7 +154,7 @@
           <th style="width: 25%;">Response Target</th>
           <th style="width: 25%;">Resolution Target</th>
           <th style="width: 20%;">Warning Alert</th>
-          <th style="width: 10%; text-align: end;">Action</th>
+          {% if can_manage %}<th style="width: 10%; text-align: end;">Action</th>{% endif %}
         </tr>
       </thead>
       <tbody>
@@ -191,6 +195,7 @@
             <div class="fw-semibold text-warning-emphasis">{{ t.warning_percent }}%</div>
             <div class="text-body-secondary small">Alert threshold before breach</div>
           </td>
+          {% if can_manage %}
           <td class="text-end">
             <div class="d-inline-flex align-items-center gap-1">
               <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2"
@@ -211,10 +216,11 @@
               </form>
             </div>
           </td>
+          {% endif %}
         </tr>
         {% empty %}
         <tr>
-          <td colspan="5" class="p-4 text-center text-body-secondary">
+          <td colspan="{% if can_manage %}5{% else %}4{% endif %}" class="p-4 text-center text-body-secondary">
             <div class="mb-2 text-secondary">{% icon 'clock' 26 %}</div>
             No targets defined yet. Add a target above for Critical/Urgent, High, Medium, or Low priority items.
           </td>
@@ -232,14 +238,16 @@
       <span class="fw-semibold">Escalation & Notification Rules</span>
       <span class="text-body-secondary small ms-1">({{ rules|length }} / {{ max_rules }} configured)</span>
     </div>
-    {% if rules|length >= max_rules %}
-      <button type="button" class="btn btn-sm btn-secondary d-inline-flex align-items-center gap-1" disabled title="Maximum of {{ max_rules }} rules reached; edit or remove an existing rule.">
-        {% icon 'plus' 14 %} Max {{ max_rules }} Rules Reached
-      </button>
-    {% else %}
-      <button type="button" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1" id="btn_open_rule_add" data-bs-toggle="modal" data-bs-target="#ruleModal" data-action="add-rule">
-        {% icon 'plus' 14 %} Add Escalation Rule
-      </button>
+    {% if can_manage %}
+      {% if rules|length >= max_rules %}
+        <button type="button" class="btn btn-sm btn-secondary d-inline-flex align-items-center gap-1" disabled title="Maximum of {{ max_rules }} rules reached; edit or remove an existing rule.">
+          {% icon 'plus' 14 %} Max {{ max_rules }} Rules Reached
+        </button>
+      {% else %}
+        <button type="button" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1" id="btn_open_rule_add" data-bs-toggle="modal" data-bs-target="#ruleModal" data-action="add-rule">
+          {% icon 'plus' 14 %} Add Escalation Rule
+        </button>
+      {% endif %}
     {% endif %}
   </div>
 
@@ -252,7 +260,7 @@
           <th style="width: 15%;">Delay / Timing</th>
           <th style="width: 15%;">Escalation Level</th>
           <th style="width: 15%;">Notified Parties</th>
-          <th style="width: 10%; text-align: end;">Action</th>
+          {% if can_manage %}<th style="width: 10%; text-align: end;">Action</th>{% endif %}
         </tr>
       </thead>
       <tbody>
@@ -299,6 +307,7 @@
               {% if r.notify_assignee %}<span class="badge bg-info-subtle text-info-emphasis">Assignee</span>{% endif %}
             </div>
           </td>
+          {% if can_manage %}
           <td class="text-end">
             <div class="d-inline-flex align-items-center gap-1">
               <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2"
@@ -322,10 +331,11 @@
               </form>
             </div>
           </td>
+          {% endif %}
         </tr>
         {% empty %}
         <tr>
-          <td colspan="6" class="p-4 text-center text-body-secondary">
+          <td colspan="{% if can_manage %}6{% else %}5{% endif %}" class="p-4 text-center text-body-secondary">
             <div class="mb-2 text-secondary">{% icon 'bell-off' 26 %}</div>
             No escalation rules configured: breaches will be recorded in the audit trail, but no automated notification emails/alerts will be sent.
           </td>
@@ -336,6 +346,7 @@
   </div>
 </div>
 
+{% if can_manage %}
 <!-- Modal: Add / Edit Priority Target -->
 <div class="modal fade" id="targetModal" tabindex="-1" aria-labelledby="targetModalTitle" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-lg">
@@ -504,6 +515,7 @@
     </div>
   </div>
 </div>
+{% endif %}
 
 {% endblock %}
 

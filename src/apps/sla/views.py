@@ -241,7 +241,7 @@ class ProcessNowView(SlaBase):
 
 
 class ProfileListView(SlaBase):
-    required_permission = PERM_SLA_MANAGE
+    required_permission = PERM_SLA_VIEW
 
     def get(self, request):
         base_profiles = selectors.profiles_for(request.organization)
@@ -251,7 +251,7 @@ class ProfileListView(SlaBase):
         page = _paged(request, base_profiles.prefetch_related("targets"))
         return render(request, "sla/profiles.html", {
             "page": page,
-            "can_manage": True,
+            "can_manage": rbac.has_permission_anywhere(request.membership, PERM_SLA_MANAGE),
             "can_process": rbac.has_permission_anywhere(request.membership, "sla.process"),
             "total_profiles": total_profiles,
             "active_profiles": active_profiles,
@@ -498,6 +498,8 @@ def _profile_choices(request):
 
 
 class ProfileDetailView(ProfileBase):
+    required_permission = PERM_SLA_VIEW
+
     def get(self, request, pk):
         p = self.profile(request, pk)
         org = request.organization
@@ -505,7 +507,7 @@ class ProfileDetailView(ProfileBase):
             "p": p, "targets": p.targets.order_by("priority"), "rules": p.rules.select_related("notify_role"),
             "target_form": TargetForm(applies_to=p.applies_to),
             "rule_form": RuleForm(roles=Role.objects.for_organization(org).order_by("name"), applies_to=p.applies_to),
-            "can_manage": True,
+            "can_manage": rbac.has_permission_anywhere(request.membership, PERM_SLA_MANAGE),
             "can_process": rbac.has_permission_anywhere(request.membership, "sla.process"),
             "max_rules": services.MAX_RULES_PER_PROFILE})
 

@@ -218,8 +218,17 @@ def _dashboard_context(request, *, platform=False):
 
 @login_required
 def dashboard(request):
-    if request.tenant_error or request.membership is None:
+    from apps.portal.models import PortalAccount
+    from apps.ui.utils import _is_db_membership
+
+    if getattr(request, "tenant_error", None) or getattr(request, "membership", None) is None:
         raise PermissionDenied
+    if _is_db_membership(request.membership):
+        org = getattr(request, "organization", None) or request.membership.organization
+        if PortalAccount.objects.for_organization(org).filter(
+            membership=request.membership, is_enabled=True
+        ).exists():
+            raise PermissionDenied("Client portal accounts cannot access internal staff operations.")
     return render(request, "incidents/dashboard.html", _dashboard_context(request))
 
 
