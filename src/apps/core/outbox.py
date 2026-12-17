@@ -124,25 +124,34 @@ def dispatch_webhooks(event: IntegrationEvent) -> None:
     }
     body_bytes = json.dumps(body_obj, default=str, sort_keys=True).encode("utf-8")
 
+    meta = dict(event.metadata or {})
+    delivered_ids = {str(eid) for eid in (meta.get("delivered_endpoint_ids") or []) if eid}
+    delivered_changed = False
+    failures: list[Exception] = []
+
     for endpoint in endpoints:
         patterns = [p.strip() for p in (endpoint.event_pattern or "*").split(",") if p.strip()] or ["*"]
         if not any(fnmatch.fnmatchcase(event.event_type, pat) for pat in patterns):
             continue
-        target_url = validate_webhook_url(endpoint.target_url)
+        endpoint_id = str(endpoint.pk)
+        if endpoint_id in delivered_ids:
+            continue
 
-        secret = (endpoint.secret_token or "").encode("utf-8")
-        signature = hmac.new(secret, body_bytes, hashlib.sha256).hexdigest()
-        req = urllib.request.Request(
-            target_url,
-            data=body_bytes,
-            headers={
-                "Content-Type": "application/json",
-                "X-FieldOps-Signature": signature,
-                "X-FieldOps-Event": event.event_type,
-            },
-            method="POST",
-        )
         try:
+            target_url = validate_webhook_url(endpoint.target_url)
+
+            secret = (endpoint.secret_token or "").encode("utf-8")
+            signature = hmac.new(secret, body_bytes, hashlib.sha256).hexdigest()
+            req = urllib.request.Request(
+                target_url,
+                data=body_bytes,
+                headers={
+                    "Content-Type": "application/json",
+                    "X-FieldOps-Signature": signature,
+                    "X-FieldOps-Event": event.event_type,
+                },
+                method="POST",
+            )
             with _send_webhook_request(req, timeout=5) as resp:
                 status_code = getattr(resp, "status", 200)
                 if status_code >= 400:
@@ -154,7 +163,19 @@ def dispatch_webhooks(event: IntegrationEvent) -> None:
                 event.pk,
                 exc,
             )
-            raise
+            failures.append(exc)
+        else:
+            delivered_ids.add(endpoint_id)
+            delivered_changed = True
+
+    if delivered_changed:
+        meta["delivered_endpoint_ids"] = sorted(delivered_ids)
+        event.metadata = meta
+        if not event._state.adding and event.pk:
+            event.save(update_fields=["metadata", "updated_at"])
+
+    if failures:
+        raise failures[0]
 
 
 
@@ -199,7 +220,7 @@ def process_single_event(event_id: str) -> IntegrationEvent:
                 event.status = IntegrationEvent.Status.FAILED
             else:
                 event.status = IntegrationEvent.Status.PENDING
-            event.save(update_fields=["status", "retry_count", "error_message", "updated_at"])
+            event.save(update_fields=["status", "retry_count", "error_message", "metadata", "updated_at"])
 
     return event
 

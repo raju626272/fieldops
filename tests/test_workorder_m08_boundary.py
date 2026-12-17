@@ -100,8 +100,19 @@ def test_editing_work_type_recalculates_reference_policy(org_a, site_a1, make_me
     assert order.checklist_status == "PENDING"
 
 
+def _activate_required_template(org, actor, work_type=WorkOrder.WorkType.PREVENTIVE):
+    from apps.checklists import services as cl_services
+
+    tmpl = cl_services.create_template(
+        org, actor=actor, name="Required Boundary Check", work_type=work_type, is_required=True
+    )
+    cl_services.add_item(tmpl, actor=actor, prompt="Verify required check", item_type="BOOLEAN")
+    return cl_services.activate_template(tmpl, actor=actor)
+
+
 def test_provisional_notes_never_allow_completion(org_a, site_a1, make_member):
     order, _, technician = start_preventive_order(org_a, site_a1, make_member)
+    _activate_required_template(org_a, technician.user, work_type=order.work_type)
     order.provisional_checklist = [{"label": "Apparently checked", "completed": True}]
     order.save(update_fields=["provisional_checklist", "updated_at"])
     with pytest.raises(Conflict, match="Checklist completion is required"):
@@ -164,6 +175,7 @@ def test_m06_does_not_define_checklist_template_or_answer_models():
 
 def test_api_reference_and_validation_endpoints_remain_pending(org_a, site_a1, make_member, as_user):
     planner = make_member(org_a, "m08-api@example.test", "maintenance_planner")
+    _activate_required_template(org_a, planner.user, work_type=WorkOrder.WorkType.PREVENTIVE)
     order = make_order(org_a, site_a1, planner, work_type=WorkOrder.WorkType.PREVENTIVE)
     api = as_user(planner.user, org_a)
     status_url = f"/api/v1/work-orders/{order.pk}/checklist-status/"

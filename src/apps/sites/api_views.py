@@ -91,6 +91,19 @@ class SiteWriteSerializer(serializers.Serializer):
         return validate_phone_number(value)
 
 
+class SiteCreateSerializer(SiteWriteSerializer):
+    city = serializers.CharField(max_length=100, required=True, allow_blank=False)
+    state_region = serializers.CharField(max_length=100, required=True, allow_blank=False)
+    postal_code = serializers.CharField(max_length=20, required=True, allow_blank=False)
+    country = serializers.CharField(max_length=2, required=True, allow_blank=False)
+
+    def validate_country(self, value: str) -> str:
+        code = (value or "").strip().upper()
+        if not re.fullmatch(r"^[A-Z]{2}$", code):
+            raise serializers.ValidationError("Country must be a valid 2-letter ISO code.")
+        return code
+
+
 class ReasonSerializer(serializers.Serializer):
     reason = serializers.CharField(max_length=300)
 
@@ -233,9 +246,9 @@ class SiteViewSet(TenantAPIMixin, viewsets.ViewSet):
     def retrieve(self, request, pk=None):
         return Response(SiteSerializer(self._site(request, pk, with_counts=True)).data)
 
-    @extend_schema(request=SiteWriteSerializer, responses={201: SiteSerializer})
+    @extend_schema(request=SiteCreateSerializer, responses={201: SiteSerializer})
     def create(self, request):
-        d = _validated(SiteWriteSerializer, request)
+        d = _validated(SiteCreateSerializer, request)
         site = services.create_site(request.organization, actor=request.user, request=request, **d)
         site.zone_count = 0
         site.asset_count = 0

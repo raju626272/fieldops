@@ -189,8 +189,8 @@ def test_contact_escalation_hierarchy(org_a, site_a1, owner_a):
 
 def test_api_site_crud_persists_and_audits(as_user, owner_a, org_a):
     c = as_user(owner_a, org_a)
-    r = c.post("/api/v1/sites/", {"code": "n1", "name": "North", "city": "Pune", "country": "IN",
-                                  "timezone": "Asia/Kolkata"}, format="json")
+    r = c.post("/api/v1/sites/", {"code": "n1", "name": "North", "city": "Pune", "state_region": "Maharashtra",
+                                  "postal_code": "411001", "country": "IN", "timezone": "Asia/Kolkata"}, format="json")
     assert r.status_code == 201, r.content
     sid = r.json()["id"]
     assert Site.objects.unscoped().get(pk=sid).code == "N1"
@@ -202,9 +202,10 @@ def test_api_site_crud_persists_and_audits(as_user, owner_a, org_a):
 
 def test_api_site_validation_and_duplicates(as_user, owner_a, org_a, site_a1):
     c = as_user(owner_a, org_a)
-    r = c.post("/api/v1/sites/", {"code": "X1"}, format="json")
+    r = c.post("/api/v1/sites/", {"code": "X1", "name": "Minimal"}, format="json")
     assert r.status_code == 400 and r.json()["error"]["code"] == "validation_failed"
-    r = c.post("/api/v1/sites/", {"code": "a1", "name": "dup"}, format="json")
+    r = c.post("/api/v1/sites/", {"code": "a1", "name": "dup", "city": "Pune", "state_region": "Maharashtra",
+                                  "postal_code": "411001", "country": "IN"}, format="json")
     assert r.status_code == 409 and r.json()["error"]["code"] == "duplicate_site_code"
 
 

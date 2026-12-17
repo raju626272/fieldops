@@ -187,6 +187,8 @@ def test_site_list_api_and_zone_hierarchy_queries(
                 "code": "SQ-NEW",
                 "name": "Site New",
                 "city": "Pune",
+                "state_region": "Maharashtra",
+                "postal_code": "411001",
                 "country": "IN",
                 "timezone": "Asia/Kolkata",
             },

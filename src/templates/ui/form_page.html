@@ -84,18 +84,23 @@
       }
     }
 
+    function getPartNameError(rawVal, requireValue) {
+      const val = (rawVal || "").trim();
+      if (!val) {
+        return requireValue ? "Name is required." : "";
+      }
+      if (/<[^>]*>|[<>]|javascript:|onerror=|onload=/i.test(val)) {
+        return "Name cannot contain HTML tags or script injection patterns.";
+      }
+      if (!/[\p{L}]/u.test(val)) {
+        return "Name must contain only alphabetical characters and cannot contain numbers.";
+      }
+      return "";
+    }
+
     if (nameEl && partNumberEl) {
       function validateName() {
-        const val = nameEl.value.trim();
-        if (!val) {
-          setLiveError(nameEl, "");
-          return;
-        }
-        if (/\d/.test(val)) {
-          setLiveError(nameEl, "Name must contain only alphabetical characters and cannot contain numbers.");
-        } else {
-          setLiveError(nameEl, "");
-        }
+        setLiveError(nameEl, getPartNameError(nameEl.value, false));
       }
       nameEl.addEventListener("input", validateName);
       nameEl.addEventListener("change", validateName);
@@ -218,11 +223,14 @@
     const formEl = document.querySelector("form");
     if (formEl && partNumberEl) {
       formEl.addEventListener("submit", function (e) {
-        if (nameEl && /\d/.test(nameEl.value.trim())) {
-          e.preventDefault();
-          setLiveError(nameEl, "Name must contain only alphabetical characters and cannot contain numbers.");
-          nameEl.focus();
-          return;
+        if (nameEl) {
+          const nErr = getPartNameError(nameEl.value, true);
+          if (nErr) {
+            e.preventDefault();
+            setLiveError(nameEl, nErr);
+            nameEl.focus();
+            return;
+          }
         }
         if (partNumberEl) {
           const val = partNumberEl.value.trim();
