@@ -11,6 +11,7 @@
 <div class="card border-0 shadow-sm bg-white" style="max-width: 820px; border-radius: 10px;">
   <div class="card-body p-4">
     <form method="post" novalidate{% if multipart %} enctype="multipart/form-data"{% endif %}>{% csrf_token %}
+      {% if form.geo_payload %}{{ form.geo_payload|json_script:"fx-site-geo-data" }}{% endif %}
       {% if form.non_field_errors %}
         <div class="alert alert-danger py-2 px-3 small mb-3" role="alert">
           {{ form.non_field_errors.0 }}

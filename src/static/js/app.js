@@ -893,7 +893,7 @@ window.fxNormalizePhoneInput = function (raw) {
   }
 
   function validateField(field) {
-    if (field.disabled || field.type === "hidden" || field.type === "submit" || field.type === "button") {
+    if (field.disabled || field.type === "hidden" || field.type === "submit" || field.type === "button" || field.getAttribute("data-fx-adder-open") === "true") {
       return true;
     }
 
@@ -1188,16 +1188,29 @@ window.fxNormalizePhoneInput = function (raw) {
     "Jammu and Kashmir": ["Srinagar", "Jammu", "Anantnag", "Baramulla"],
     "Ladakh": ["Leh", "Kargil"],
     "Puducherry": ["Puducherry", "Karaikal", "Oulgaret"],
-    "California": ["Los Angeles", "San Francisco", "San Diego", "San Jose", "Sacramento", "Fresno"],
-    "Texas": ["Houston", "Dallas", "Austin", "San Antonio", "Fort Worth", "El Paso"],
-    "New York": ["New York City", "Buffalo", "Rochester", "Yonkers", "Syracuse", "Albany"],
-    "Florida": ["Miami", "Orlando", "Tampa", "Jacksonville", "Fort Lauderdale"],
-    "Illinois": ["Chicago", "Aurora", "Naperville", "Joliet", "Rockford"],
-    "Washington": ["Seattle", "Spokane", "Tacoma", "Vancouver", "Bellevue"],
-    "Dubai": ["Dubai", "Jebel Ali", "Deira", "Bur Dubai", "Business Bay"],
-    "Abu Dhabi": ["Abu Dhabi", "Al Ain", "Al Dhafra", "Mussafah"],
-    "England": ["London", "Manchester", "Birmingham", "Leeds", "Liverpool", "Bristol"],
+    "Arunachal Pradesh": ["Itanagar", "Naharlagun", "Pasighat"],
+    "Manipur": ["Imphal", "Churachandpur", "Thoubal"],
+    "Meghalaya": ["Shillong", "Tura", "Jowai"],
+    "Mizoram": ["Aizawl", "Lunglei"],
+    "Nagaland": ["Kohima", "Dimapur", "Mokokchung"],
+    "Tripura": ["Agartala", "Dharmanagar"],
+    "Sikkim": ["Gangtok", "Namchi"],
+    "Andaman and Nicobar Islands": ["Port Blair"],
+    "Dadra and Nagar Haveli and Daman and Diu": ["Daman", "Silvassa", "Diu"],
+    "Lakshadweep": ["Kavaratti"],
+    "California": ["Los Angeles", "San Francisco", "San Diego", "San Jose", "Sacramento", "Fresno", "Oakland", "Long Beach", "Irvine"],
+    "Texas": ["Houston", "Dallas", "Austin", "San Antonio", "Fort Worth", "El Paso", "Arlington", "Plano", "Irving"],
+    "New York": ["New York City", "Buffalo", "Rochester", "Yonkers", "Syracuse", "Albany", "White Plains"],
+    "Florida": ["Miami", "Orlando", "Tampa", "Jacksonville", "Fort Lauderdale", "St. Petersburg", "Tallahassee"],
+    "Illinois": ["Chicago", "Aurora", "Naperville", "Joliet", "Rockford", "Springfield"],
+    "Washington": ["Seattle", "Spokane", "Tacoma", "Vancouver", "Bellevue", "Everett", "Olympia"],
+    "Dubai": ["Dubai", "Jebel Ali", "Deira", "Bur Dubai", "Business Bay", "Dubai South", "Al Quoz"],
+    "Abu Dhabi": ["Abu Dhabi", "Al Ain", "Al Dhafra", "Mussafah", "Khalifa City"],
+    "Sharjah": ["Sharjah", "Khor Fakkan", "Kalba"],
+    "England": ["London", "Manchester", "Birmingham", "Leeds", "Liverpool", "Bristol", "Sheffield", "Newcastle"],
     "Scotland": ["Edinburgh", "Glasgow", "Aberdeen", "Dundee"],
+    "Wales": ["Cardiff", "Swansea", "Newport"],
+    "Northern Ireland": ["Belfast", "Derry", "Lisburn"],
     "Ontario": ["Toronto", "Ottawa", "Mississauga", "Brampton", "Hamilton"],
     "Quebec": ["Montreal", "Quebec City", "Laval", "Gatineau"],
     "New South Wales": ["Sydney", "Newcastle", "Central Coast", "Wollongong"],
@@ -1303,21 +1316,165 @@ window.fxNormalizePhoneInput = function (raw) {
     });
   }
 
+  var ADD_CUSTOM_VALUE = "__add_custom__";
+  var COMMON_COUNTRY_CODES = {
+    "INDIA": "IN", "UNITED STATES": "US", "USA": "US", "UNITED KINGDOM": "GB", "UK": "GB",
+    "UNITED ARAB EMIRATES": "AE", "UAE": "AE", "CANADA": "CA", "AUSTRALIA": "AU",
+    "GERMANY": "DE", "FRANCE": "FR", "SINGAPORE": "SG", "IRELAND": "IE",
+    "NETHERLANDS": "NL", "SPAIN": "ES", "ITALY": "IT", "SWITZERLAND": "CH",
+    "JAPAN": "JP", "SOUTH KOREA": "KR", "BRAZIL": "BR", "MEXICO": "MX",
+    "SAUDI ARABIA": "SA", "QATAR": "QA", "OMAN": "OM", "KUWAIT": "KW",
+    "BAHRAIN": "BH", "MALAYSIA": "MY", "INDONESIA": "ID", "THAILAND": "TH",
+    "VIETNAM": "VN", "PHILIPPINES": "PH", "NEW ZEALAND": "NZ", "SOUTH AFRICA": "ZA",
+    "NIGERIA": "NG", "KENYA": "KE", "EGYPT": "EG", "POLAND": "PL", "SWEDEN": "SE",
+    "NORWAY": "NO", "DENMARK": "DK", "FINLAND": "FI", "BELGIUM": "BE", "AUSTRIA": "AT",
+    "PORTUGAL": "PT", "SRI LANKA": "LK", "BANGLADESH": "BD", "NEPAL": "NP"
+  };
+
+  function validateCustomGeoText(rawVal, fieldLabel) {
+    var val = (rawVal || "").trim().replace(/\s+/g, " ");
+    if (!val) return { ok: false, error: fieldLabel + " is required." };
+    if (val.length < 2) return { ok: false, error: fieldLabel + " must be at least 2 characters." };
+    if (val.length > 100) return { ok: false, error: fieldLabel + " must not exceed 100 characters." };
+    if (/<[^>]*>/.test(val)) return { ok: false, error: fieldLabel + " cannot contain HTML tags." };
+    if (/\d/.test(val)) return { ok: false, error: fieldLabel + " must contain only alphabetical characters and cannot contain numbers." };
+    if (!/[A-Za-z\u00C0-\u024F]/.test(val) || /[^A-Za-z\u00C0-\u024F\s.,'\u2019()\-\u2013\u2014&/]/.test(val)) {
+      return { ok: false, error: fieldLabel + " must contain alphabetical text and standard punctuation only." };
+    }
+    return { ok: true, value: val };
+  }
+
+  function findCaseInsensitiveMatch(list, value) {
+    var target = (value || "").trim().toLowerCase();
+    for (var i = 0; i < (list || []).length; i++) {
+      if (String(list[i]).toLowerCase() === target) return list[i];
+    }
+    return null;
+  }
+
+  function loadSiteGeoData(form, countryEl) {
+    var data = {
+      countries: [],
+      states: {},
+      cities: {},
+      default_timezones: Object.assign({}, geoTimezones),
+      phone_prefixes: Object.assign({}, geoPrefixes),
+      india_pin_prefixes: Object.assign({}, indiaStatePin),
+      city_pincodes: Object.assign({}, cityPincodes)
+    };
+    Object.keys(geoStates).forEach(function (c) {
+      data.states[c] = geoStates[c].slice();
+    });
+    Object.keys(geoCities).forEach(function (s) {
+      data.cities[s] = geoCities[s].slice();
+    });
+
+    if (countryEl) {
+      Array.from(countryEl.options).forEach(function (opt) {
+        var code = (opt.value || "").trim().toUpperCase();
+        if (code && code !== ADD_CUSTOM_VALUE && !data.countries.some(function (item) { return item.code === code; })) {
+          data.countries.push({ code: code, name: (opt.textContent || code).trim() });
+        }
+      });
+    }
+
+    var scriptEl = (form && form.querySelector("#fx-site-geo-data")) || document.getElementById("fx-site-geo-data");
+    if (scriptEl && scriptEl.textContent) {
+      try {
+        var parsed = JSON.parse(scriptEl.textContent);
+        if (Array.isArray(parsed.countries)) {
+          parsed.countries.forEach(function (item) {
+            if (!item || !item.code) return;
+            var code = String(item.code).trim().toUpperCase();
+            var name = String(item.name || code).trim();
+            var existing = null;
+            for (var i = 0; i < data.countries.length; i++) {
+              if (data.countries[i].code === code) {
+                existing = data.countries[i];
+                break;
+              }
+            }
+            if (!existing) {
+              data.countries.push({ code: code, name: name });
+            } else if (existing.name === existing.code && name !== code) {
+              existing.name = name;
+            }
+          });
+        }
+        if (parsed.states && typeof parsed.states === "object") {
+          Object.keys(parsed.states).forEach(function (cKey) {
+            var code = String(cKey).trim().toUpperCase();
+            data.states[code] = data.states[code] || [];
+            (parsed.states[cKey] || []).forEach(function (stName) {
+              var st = String(stName || "").trim();
+              if (st && !findCaseInsensitiveMatch(data.states[code], st)) {
+                data.states[code].push(st);
+              }
+            });
+          });
+        }
+        if (parsed.cities && typeof parsed.cities === "object") {
+          Object.keys(parsed.cities).forEach(function (stKey) {
+            var st = String(stKey).trim();
+            data.cities[st] = data.cities[st] || [];
+            (parsed.cities[stKey] || []).forEach(function (cityName) {
+              var ct = String(cityName || "").trim();
+              if (ct && !findCaseInsensitiveMatch(data.cities[st], ct)) {
+                data.cities[st].push(ct);
+              }
+            });
+          });
+        }
+        if (parsed.default_timezones) Object.assign(data.default_timezones, parsed.default_timezones);
+        if (parsed.phone_prefixes) Object.assign(data.phone_prefixes, parsed.phone_prefixes);
+        if (parsed.india_pin_prefixes) Object.assign(data.india_pin_prefixes, parsed.india_pin_prefixes);
+        if (parsed.city_pincodes) Object.assign(data.city_pincodes, parsed.city_pincodes);
+      } catch (err) {
+        // Ignore malformed inline JSON and fall back to bundled defaults
+      }
+    }
+    return data;
+  }
+
+  function findSiteForms(root) {
+    if (!root) return [];
+    if (root.tagName === "FORM") {
+      if (root.id === "site-modal-form" || (root.querySelector("#id_country") && root.querySelector("#id_state_region") && root.querySelector("#id_city"))) {
+        return [root];
+      }
+      return [];
+    }
+    var matches = [];
+    root.querySelectorAll("form").forEach(function (candidate) {
+      if (candidate.id === "site-modal-form" || (candidate.querySelector("#id_country") && candidate.querySelector("#id_state_region") && candidate.querySelector("#id_city"))) {
+        matches.push(candidate);
+      }
+    });
+    return matches;
+  }
+
   function initSiteForm(root) {
-    var form = (root && root.id === "site-modal-form") ? root : (root ? root.querySelector("#site-modal-form") : null);
-    if (!form || form.dataset.siteValidationInitialized === "true") return;
-    form.dataset.siteValidationInitialized = "true";
+    var siteForms = findSiteForms(root);
+    if (!siteForms.length) return;
+    siteForms.forEach(function (form) {
+      if (!form || form.getAttribute("data-site-validation-initialized") === "true") return;
+      form.setAttribute("data-site-validation-initialized", "true");
 
-    var countryEl = form.querySelector("#id_country");
-    var stateEl = form.querySelector("#id_state_region");
-    var cityEl = form.querySelector("#id_city");
-    var tzEl = form.querySelector("#id_timezone");
-    var phoneEl = form.querySelector("#id_contact_phone");
-    var postalEl = form.querySelector("#id_postal_code");
-    var codeEl = form.querySelector("input[name='code']");
-    var nameEl = form.querySelector("input[name='name']");
+      var countryEl = form.querySelector("#id_country");
+      var stateEl = form.querySelector("#id_state_region");
+      var cityEl = form.querySelector("#id_city");
+      var tzEl = form.querySelector("#id_timezone");
+      var phoneEl = form.querySelector("#id_contact_phone");
+      var postalEl = form.querySelector("#id_postal_code");
+      var codeEl = form.querySelector("input[name='code']");
+      var nameEl = form.querySelector("input[name='name']");
 
-    if (!countryEl || !stateEl || !cityEl) return;
+      if (!countryEl || !stateEl || !cityEl) return;
+
+      var siteGeo = loadSiteGeoData(form, countryEl);
+      var lastValidCountry = (countryEl.value && countryEl.value !== ADD_CUSTOM_VALUE) ? countryEl.value : "";
+      var lastValidState = (stateEl.value && stateEl.value !== ADD_CUSTOM_VALUE) ? stateEl.value : "";
+      var lastValidCity = (cityEl.value && cityEl.value !== ADD_CUSTOM_VALUE) ? cityEl.value : "";
 
     // Code input auto-uppercase
     if (codeEl) {
@@ -1447,67 +1604,445 @@ window.fxNormalizePhoneInput = function (raw) {
       });
     }
 
-    function updateStates(country, selectedState) {
-      var states = geoStates[country] || [];
-      var currentVal = selectedState || stateEl.value;
-      stateEl.innerHTML = "";
+    function appendOption(selectEl, value, label, isSelected) {
+      var opt = document.createElement("option");
+      opt.value = value;
+      opt.textContent = label;
+      if (isSelected) opt.selected = true;
+      selectEl.appendChild(opt);
+      return opt;
+    }
 
-      var defaultOpt = document.createElement("option");
-      defaultOpt.value = "";
-      defaultOpt.textContent = "Select State / Region...";
-      stateEl.appendChild(defaultOpt);
+    function updateCountries(selectedCountry) {
+      var currentVal = (selectedCountry !== undefined ? selectedCountry : countryEl.value || "").trim().toUpperCase();
+      if (currentVal === ADD_CUSTOM_VALUE) currentVal = "";
+      countryEl.innerHTML = "";
+      appendOption(countryEl, "", "Select Country...", false);
 
       var matched = false;
-      states.forEach(function (s) {
-        var opt = document.createElement("option");
-        opt.value = s;
-        opt.textContent = s;
-        if (s === currentVal) {
-          opt.selected = true;
-          matched = true;
-        }
-        stateEl.appendChild(opt);
+      siteGeo.countries.forEach(function (item) {
+        var isMatch = item.code === currentVal;
+        if (isMatch) matched = true;
+        appendOption(countryEl, item.code, item.name, isMatch);
       });
 
       if (currentVal && !matched) {
-        var customOpt = document.createElement("option");
-        customOpt.value = currentVal;
-        customOpt.textContent = currentVal;
-        customOpt.selected = true;
-        stateEl.appendChild(customOpt);
+        appendOption(countryEl, currentVal, currentVal, true);
+      }
+
+      appendOption(countryEl, ADD_CUSTOM_VALUE, "+ Add Country...", false);
+    }
+
+    function updateStates(country, selectedState) {
+      var states = siteGeo.states[country] || [];
+      var currentVal = selectedState !== undefined ? selectedState : stateEl.value;
+      if (currentVal === ADD_CUSTOM_VALUE) currentVal = "";
+      stateEl.innerHTML = "";
+
+      appendOption(stateEl, "", "Select State / Region...", false);
+
+      var matched = false;
+      states.forEach(function (s) {
+        var isMatch = Boolean(currentVal && s.toLowerCase() === String(currentVal).toLowerCase());
+        if (isMatch) {
+          matched = true;
+          currentVal = s;
+        }
+        appendOption(stateEl, s, s, isMatch);
+      });
+
+      if (currentVal && !matched) {
+        appendOption(stateEl, currentVal, currentVal, true);
+      }
+
+      if (country) {
+        appendOption(stateEl, ADD_CUSTOM_VALUE, "+ Add State / Region...", false);
       }
     }
 
     function updateCities(state, selectedCity) {
-      var cities = geoCities[state] || [];
-      var currentVal = selectedCity || cityEl.value;
+      var cities = siteGeo.cities[state] || [];
+      var currentVal = selectedCity !== undefined ? selectedCity : cityEl.value;
+      if (currentVal === ADD_CUSTOM_VALUE) currentVal = "";
       cityEl.innerHTML = "";
 
-      var defaultOpt = document.createElement("option");
-      defaultOpt.value = "";
-      defaultOpt.textContent = "Select City...";
-      cityEl.appendChild(defaultOpt);
+      appendOption(cityEl, "", "Select City...", false);
 
       var matched = false;
       cities.forEach(function (c) {
-        var opt = document.createElement("option");
-        opt.value = c;
-        opt.textContent = c;
-        if (c === currentVal) {
-          opt.selected = true;
+        var isMatch = Boolean(currentVal && c.toLowerCase() === String(currentVal).toLowerCase());
+        if (isMatch) {
           matched = true;
+          currentVal = c;
         }
-        cityEl.appendChild(opt);
+        appendOption(cityEl, c, c, isMatch);
       });
 
       if (currentVal && !matched) {
-        var customOpt = document.createElement("option");
-        customOpt.value = currentVal;
-        customOpt.textContent = currentVal;
-        customOpt.selected = true;
-        cityEl.appendChild(customOpt);
+        appendOption(cityEl, currentVal, currentVal, true);
+      }
+
+      if (state && state !== ADD_CUSTOM_VALUE) {
+        appendOption(cityEl, ADD_CUSTOM_VALUE, "+ Add City...", false);
       }
     }
+
+    function createCustomAdder(selectEl, kind, triggerText, buildBody) {
+      if (!selectEl || !selectEl.parentElement) return null;
+      var controls = document.createElement("div");
+      controls.className = "fx-geo-controls mt-1";
+      controls.setAttribute("data-geo-controls", kind);
+
+      var triggerBtn = document.createElement("button");
+      triggerBtn.type = "button";
+      triggerBtn.className = "btn btn-link btn-sm p-0 text-decoration-none fx-geo-add-btn";
+      triggerBtn.setAttribute("data-geo-add", kind);
+      triggerBtn.textContent = triggerText;
+
+      var panel = document.createElement("div");
+      panel.className = "fx-geo-adder d-none mt-2 p-2 border rounded bg-light-subtle";
+      panel.setAttribute("data-geo-panel", kind);
+
+      var errorEl = document.createElement("div");
+      errorEl.className = "small mt-1 d-none fx-geo-error";
+      errorEl.style.color = "var(--bs-danger, #dc3545)";
+      errorEl.setAttribute("role", "alert");
+
+      var actionsRow = document.createElement("div");
+      actionsRow.className = "d-flex flex-wrap align-items-center gap-2 mt-2";
+
+      var confirmBtn = document.createElement("button");
+      confirmBtn.type = "button";
+      confirmBtn.className = "btn btn-sm btn-primary";
+      confirmBtn.setAttribute("data-geo-confirm", kind);
+      confirmBtn.textContent = "Add";
+
+      var cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.className = "btn btn-sm btn-outline-secondary";
+      cancelBtn.setAttribute("data-geo-cancel", kind);
+      cancelBtn.textContent = "Cancel";
+
+      actionsRow.appendChild(confirmBtn);
+      actionsRow.appendChild(cancelBtn);
+
+      var body = buildBody();
+      panel.appendChild(body.el);
+      panel.appendChild(actionsRow);
+      panel.appendChild(errorEl);
+
+      controls.appendChild(triggerBtn);
+      controls.appendChild(panel);
+      selectEl.insertAdjacentElement("afterend", controls);
+
+      return {
+        controls: controls,
+        triggerBtn: triggerBtn,
+        panel: panel,
+        errorEl: errorEl,
+        confirmBtn: confirmBtn,
+        cancelBtn: cancelBtn,
+        inputs: body.inputs,
+        hasValue: body.hasValue,
+        reset: body.reset,
+        isOpen: function () { return !panel.classList.contains("d-none"); },
+        setError: function (msg) {
+          if (msg) {
+            errorEl.textContent = msg;
+            errorEl.classList.remove("d-none");
+          } else {
+            errorEl.textContent = "";
+            errorEl.classList.add("d-none");
+          }
+        }
+      };
+    }
+
+    var isoCodeManuallyEdited = false;
+    var countryAdder = createCustomAdder(countryEl, "country", "+ Add missing country", function () {
+      var wrap = document.createElement("div");
+      wrap.className = "row g-2";
+
+      var nameCol = document.createElement("div");
+      nameCol.className = "col-sm-7";
+      var nameInput = document.createElement("input");
+      nameInput.type = "text";
+      nameInput.className = "form-control form-control-sm";
+      nameInput.placeholder = "Country name (e.g. Ireland)";
+      nameInput.maxLength = 80;
+      nameInput.setAttribute("aria-label", "Custom country name");
+      nameCol.appendChild(nameInput);
+
+      var codeCol = document.createElement("div");
+      codeCol.className = "col-sm-5";
+      var codeInput = document.createElement("input");
+      codeInput.type = "text";
+      codeInput.className = "form-control form-control-sm text-uppercase";
+      codeInput.placeholder = "ISO (e.g. IE)";
+      codeInput.maxLength = 2;
+      codeInput.setAttribute("aria-label", "2-letter ISO country code");
+      codeCol.appendChild(codeInput);
+
+      nameInput.addEventListener("input", function () {
+        if (!isoCodeManuallyEdited) {
+          var key = (nameInput.value || "").trim().toUpperCase();
+          if (COMMON_COUNTRY_CODES[key]) {
+            codeInput.value = COMMON_COUNTRY_CODES[key];
+          }
+        }
+      });
+      codeInput.addEventListener("input", function () {
+        isoCodeManuallyEdited = Boolean((codeInput.value || "").trim());
+        codeInput.value = (codeInput.value || "").replace(/[^A-Za-z]/g, "").toUpperCase().substring(0, 2);
+      });
+
+      wrap.appendChild(nameCol);
+      wrap.appendChild(codeCol);
+      return {
+        el: wrap,
+        inputs: [nameInput, codeInput],
+        hasValue: function () { return Boolean((nameInput.value || "").trim() || (codeInput.value || "").trim()); },
+        reset: function () {
+          nameInput.value = "";
+          codeInput.value = "";
+          isoCodeManuallyEdited = false;
+        }
+      };
+    });
+
+    var stateAdder = createCustomAdder(stateEl, "state", "+ Add missing state / region", function () {
+      var input = document.createElement("input");
+      input.type = "text";
+      input.className = "form-control form-control-sm";
+      input.placeholder = "Enter state / region";
+      input.maxLength = 100;
+      input.setAttribute("aria-label", "Custom state or region name");
+      return {
+        el: input,
+        inputs: [input],
+        hasValue: function () { return Boolean((input.value || "").trim()); },
+        reset: function () { input.value = ""; }
+      };
+    });
+
+    var cityAdder = createCustomAdder(cityEl, "city", "+ Add missing city", function () {
+      var input = document.createElement("input");
+      input.type = "text";
+      input.className = "form-control form-control-sm";
+      input.placeholder = "Enter city name";
+      input.maxLength = 100;
+      input.setAttribute("aria-label", "Custom city name");
+      return {
+        el: input,
+        inputs: [input],
+        hasValue: function () { return Boolean((input.value || "").trim()); },
+        reset: function () { input.value = ""; }
+      };
+    });
+
+    function syncGeoTriggers() {
+      var countryVal = (countryEl.value || "").trim().toUpperCase();
+      if (countryVal === ADD_CUSTOM_VALUE) countryVal = "";
+      var stateVal = (stateEl.value || "").trim();
+      if (stateVal === ADD_CUSTOM_VALUE) stateVal = "";
+
+      if (countryAdder) {
+        if (countryAdder.isOpen()) {
+          countryAdder.triggerBtn.classList.add("d-none");
+        } else {
+          countryAdder.triggerBtn.classList.remove("d-none");
+        }
+      }
+      if (stateAdder) {
+        if (countryVal && !stateAdder.isOpen()) {
+          stateAdder.triggerBtn.classList.remove("d-none");
+        } else {
+          stateAdder.triggerBtn.classList.add("d-none");
+        }
+      }
+      if (cityAdder) {
+        if (countryVal && stateVal && !cityAdder.isOpen()) {
+          cityAdder.triggerBtn.classList.remove("d-none");
+        } else {
+          cityAdder.triggerBtn.classList.add("d-none");
+        }
+      }
+    }
+
+    function closeAdder(adder, restoreEl, restoreVal) {
+      if (!adder) return;
+      adder.reset();
+      adder.setError("");
+      adder.panel.classList.add("d-none");
+      if (restoreEl) {
+        restoreEl.removeAttribute("data-fx-adder-open");
+        if (restoreVal !== undefined && restoreEl.value === ADD_CUSTOM_VALUE) {
+          restoreEl.value = restoreVal || "";
+        }
+      }
+      syncGeoTriggers();
+    }
+
+    function openAdder(adder, sourceEl) {
+      if (!adder) return;
+      if (sourceEl) {
+        sourceEl.setAttribute("data-fx-adder-open", "true");
+        clearFieldError(sourceEl);
+      }
+      adder.setError("");
+      adder.panel.classList.remove("d-none");
+      syncGeoTriggers();
+      if (adder.inputs && adder.inputs[0]) {
+        adder.inputs[0].focus();
+      }
+    }
+
+    function confirmCountryAdder() {
+      if (!countryAdder || !countryAdder.isOpen()) return true;
+      var rawName = countryAdder.inputs[0].value;
+      var rawCode = (countryAdder.inputs[1].value || "").trim().toUpperCase();
+      if (!rawCode) {
+        var mapped = COMMON_COUNTRY_CODES[(rawName || "").trim().toUpperCase()];
+        if (mapped) rawCode = mapped;
+      }
+      var nameCheck = validateCustomGeoText(rawName, "Country name");
+      if (!nameCheck.ok) {
+        countryAdder.setError(nameCheck.error);
+        countryAdder.inputs[0].focus();
+        return false;
+      }
+      if (!/^[A-Z]{2}$/.test(rawCode)) {
+        countryAdder.setError("Enter a valid 2-letter ISO code (e.g. IE).");
+        countryAdder.inputs[1].focus();
+        return false;
+      }
+      var existing = null;
+      siteGeo.countries.forEach(function (item) {
+        if (item.code === rawCode) existing = item;
+      });
+      if (!existing) {
+        siteGeo.countries.push({ code: rawCode, name: nameCheck.value });
+      }
+      siteGeo.states[rawCode] = siteGeo.states[rawCode] || [];
+      lastValidCountry = rawCode;
+      updateCountries(rawCode);
+      countryEl.value = rawCode;
+      clearFieldError(countryEl);
+      closeAdder(countryAdder, countryEl);
+      onCountryChange(false);
+      return true;
+    }
+
+    function confirmStateAdder() {
+      if (!stateAdder || !stateAdder.isOpen()) return true;
+      var country = (countryEl.value || "").trim().toUpperCase();
+      if (!country || country === ADD_CUSTOM_VALUE) {
+        stateAdder.setError("Select or add a Country first.");
+        return false;
+      }
+      var check = validateCustomGeoText(stateAdder.inputs[0].value, "State / region");
+      if (!check.ok) {
+        stateAdder.setError(check.error);
+        stateAdder.inputs[0].focus();
+        return false;
+      }
+      siteGeo.states[country] = siteGeo.states[country] || [];
+      var existing = findCaseInsensitiveMatch(siteGeo.states[country], check.value);
+      var canonicalState = existing || check.value;
+      if (!existing) {
+        siteGeo.states[country].push(canonicalState);
+      }
+      siteGeo.cities[canonicalState] = siteGeo.cities[canonicalState] || [];
+      lastValidState = canonicalState;
+      lastValidCity = "";
+      updateStates(country, canonicalState);
+      stateEl.value = canonicalState;
+      clearFieldError(stateEl);
+      closeAdder(stateAdder, stateEl);
+      closeAdder(cityAdder, cityEl);
+      updateCities(canonicalState, "");
+      cityEl.value = "";
+      clearFieldError(cityEl);
+      updateHierarchyVisibility();
+      syncGeoTriggers();
+      if (country === "IN" && postalEl) {
+        var info = siteGeo.india_pin_prefixes[canonicalState];
+        if (info) {
+          postalEl.placeholder = "e.g. " + info.sample + " (" + info.prefixes.join(", ") + "xxxx)";
+        }
+        if (postalEl.value.trim().length === 6) {
+          validatePincode(false);
+        }
+      }
+      return true;
+    }
+
+    function confirmCityAdder() {
+      if (!cityAdder || !cityAdder.isOpen()) return true;
+      var state = (stateEl.value || "").trim();
+      if (!state || state === ADD_CUSTOM_VALUE) {
+        cityAdder.setError("Select or add a State / Region first.");
+        return false;
+      }
+      var check = validateCustomGeoText(cityAdder.inputs[0].value, "City name");
+      if (!check.ok) {
+        cityAdder.setError(check.error);
+        cityAdder.inputs[0].focus();
+        return false;
+      }
+      siteGeo.cities[state] = siteGeo.cities[state] || [];
+      var existing = findCaseInsensitiveMatch(siteGeo.cities[state], check.value);
+      var canonicalCity = existing || check.value;
+      if (!existing) {
+        siteGeo.cities[state].push(canonicalCity);
+      }
+      lastValidCity = canonicalCity;
+      updateCities(state, canonicalCity);
+      cityEl.value = canonicalCity;
+      clearFieldError(cityEl);
+      closeAdder(cityAdder, cityEl);
+      if (siteGeo.city_pincodes[canonicalCity] && postalEl && !postalEl.value.trim()) {
+        postalEl.value = siteGeo.city_pincodes[canonicalCity];
+        clearFieldError(postalEl);
+      }
+      syncGeoTriggers();
+      return true;
+    }
+
+    function bindAdderEvents(adder, restoreEl, getRestoreVal, confirmFn) {
+      if (!adder) return;
+      adder.triggerBtn.addEventListener("click", function () {
+        openAdder(adder, restoreEl);
+      });
+      adder.confirmBtn.addEventListener("click", function () {
+        confirmFn();
+      });
+      adder.cancelBtn.addEventListener("click", function () {
+        closeAdder(adder, restoreEl, getRestoreVal());
+        restoreEl.focus();
+      });
+      adder.inputs.forEach(function (inp) {
+        inp.addEventListener("input", function () {
+          adder.setError("");
+        });
+        inp.addEventListener("keydown", function (evt) {
+          if (evt.key === "Enter") {
+            evt.preventDefault();
+            evt.stopPropagation();
+            confirmFn();
+          } else if (evt.key === "Escape") {
+            evt.preventDefault();
+            evt.stopPropagation();
+            closeAdder(adder, restoreEl, getRestoreVal());
+            restoreEl.focus();
+          }
+        });
+      });
+    }
+
+    bindAdderEvents(countryAdder, countryEl, function () { return lastValidCountry; }, confirmCountryAdder);
+    bindAdderEvents(stateAdder, stateEl, function () { return lastValidState; }, confirmStateAdder);
+    bindAdderEvents(cityAdder, cityEl, function () { return lastValidCity; }, confirmCityAdder);
 
     function getFieldWrapper(el) {
       if (!el) return null;
@@ -1525,7 +2060,7 @@ window.fxNormalizePhoneInput = function (raw) {
       var cityWrapper = getFieldWrapper(cityEl);
 
       if (stateWrapper) {
-        if (countryVal) {
+        if (countryVal && countryVal !== ADD_CUSTOM_VALUE) {
           stateWrapper.classList.remove("d-none");
           stateWrapper.style.display = "";
         } else {
@@ -1535,7 +2070,7 @@ window.fxNormalizePhoneInput = function (raw) {
       }
 
       if (cityWrapper) {
-        if (countryVal && stateVal) {
+        if (countryVal && countryVal !== ADD_CUSTOM_VALUE && stateVal && stateVal !== ADD_CUSTOM_VALUE) {
           cityWrapper.classList.remove("d-none");
           cityWrapper.style.display = "";
         } else {
@@ -1543,12 +2078,14 @@ window.fxNormalizePhoneInput = function (raw) {
           cityWrapper.style.display = "none";
         }
       }
+      syncGeoTriggers();
     }
 
     function onCountryChange(isInitial) {
       var country = (countryEl.value || "").trim().toUpperCase();
-      var currentState = isInitial ? stateEl.value : "";
-      var currentCity = isInitial ? cityEl.value : "";
+      if (country === ADD_CUSTOM_VALUE) country = "";
+      var currentState = isInitial ? (stateEl.value === ADD_CUSTOM_VALUE ? "" : stateEl.value) : "";
+      var currentCity = isInitial ? (cityEl.value === ADD_CUSTOM_VALUE ? "" : cityEl.value) : "";
 
       updateStates(country, currentState);
       if (!country) {
@@ -1556,20 +2093,24 @@ window.fxNormalizePhoneInput = function (raw) {
       }
 
       var stateVal = (stateEl.value || currentState || "").trim();
+      if (stateVal === ADD_CUSTOM_VALUE) stateVal = "";
+      lastValidState = stateVal;
+
       updateCities(stateVal, currentCity);
       if (!stateVal) {
         cityEl.value = "";
       }
+      lastValidCity = (cityEl.value && cityEl.value !== ADD_CUSTOM_VALUE) ? cityEl.value : "";
 
       updateHierarchyVisibility();
 
-      if (!isInitial && geoTimezones[country] && tzEl) {
-        tzEl.value = geoTimezones[country];
+      if (!isInitial && siteGeo.default_timezones[country] && tzEl) {
+        tzEl.value = siteGeo.default_timezones[country];
         clearFieldError(tzEl);
       }
 
       if (phoneEl) {
-        var prefix = geoPrefixes[country] || "+1";
+        var prefix = siteGeo.phone_prefixes[country] || "+1";
         phoneEl.placeholder = "e.g. " + prefix + " 98765 43210";
       }
 
@@ -1586,12 +2127,30 @@ window.fxNormalizePhoneInput = function (raw) {
 
     countryEl.addEventListener("change", function () {
       clearFieldError(this);
+      if (this.value === ADD_CUSTOM_VALUE) {
+        this.value = lastValidCountry || "";
+        openAdder(countryAdder, this);
+        return;
+      }
+      lastValidCountry = this.value || "";
+      closeAdder(countryAdder, countryEl);
+      closeAdder(stateAdder, stateEl);
+      closeAdder(cityAdder, cityEl);
       onCountryChange(false);
     });
 
     stateEl.addEventListener("change", function () {
       clearFieldError(this);
+      if (this.value === ADD_CUSTOM_VALUE) {
+        this.value = lastValidState || "";
+        openAdder(stateAdder, this);
+        return;
+      }
       var state = (this.value || "").trim();
+      lastValidState = state;
+      lastValidCity = "";
+      closeAdder(stateAdder, stateEl);
+      closeAdder(cityAdder, cityEl);
       updateCities(state, "");
       cityEl.value = "";
       clearFieldError(cityEl);
@@ -1599,7 +2158,7 @@ window.fxNormalizePhoneInput = function (raw) {
 
       // Update PIN code placeholder based on state's postal circle
       if (countryEl.value === "IN" && postalEl) {
-        var info = indiaStatePin[state];
+        var info = siteGeo.india_pin_prefixes[state];
         if (info) {
           postalEl.placeholder = "e.g. " + info.sample + " (" + info.prefixes.join(", ") + "xxxx)";
         }
@@ -1611,12 +2170,19 @@ window.fxNormalizePhoneInput = function (raw) {
 
     cityEl.addEventListener("change", function () {
       clearFieldError(this);
+      if (this.value === ADD_CUSTOM_VALUE) {
+        this.value = lastValidCity || "";
+        openAdder(cityAdder, this);
+        return;
+      }
       var city = this.value;
+      lastValidCity = city || "";
+      closeAdder(cityAdder, cityEl);
       if (!city) return;
 
       // Auto-suggest or set related PIN code if empty
-      if (cityPincodes[city] && postalEl && !postalEl.value.trim()) {
-        postalEl.value = cityPincodes[city];
+      if (siteGeo.city_pincodes[city] && postalEl && !postalEl.value.trim()) {
+        postalEl.value = siteGeo.city_pincodes[city];
         clearFieldError(postalEl);
       }
     });
@@ -1626,15 +2192,15 @@ window.fxNormalizePhoneInput = function (raw) {
       var matchedCity = "";
       var matchedState = "";
 
-      // Exact city lookup from cityPincodes when unambiguous or matching current state
+      // Exact city lookup from city_pincodes when unambiguous or matching current state
       var candidateCities = [];
-      Object.keys(cityPincodes).forEach(function (cName) {
-        if (cityPincodes[cName] === pin) candidateCities.push(cName);
+      Object.keys(siteGeo.city_pincodes).forEach(function (cName) {
+        if (siteGeo.city_pincodes[cName] === pin) candidateCities.push(cName);
       });
       if (candidateCities.length > 0) {
-        Object.keys(geoCities).forEach(function (stName) {
+        Object.keys(siteGeo.cities).forEach(function (stName) {
           candidateCities.forEach(function (cName) {
-            if (!matchedState && (geoCities[stName] || []).indexOf(cName) !== -1) {
+            if (!matchedState && (siteGeo.cities[stName] || []).indexOf(cName) !== -1) {
               if (!stateEl.value || stateEl.value === stName) {
                 matchedState = stName;
                 matchedCity = cName;
@@ -1648,8 +2214,8 @@ window.fxNormalizePhoneInput = function (raw) {
       if (!matchedState) {
         var prefix = pin.substring(0, 2);
         var stateMatches = [];
-        Object.keys(indiaStatePin).forEach(function (stName) {
-          if (indiaStatePin[stName].prefixes.indexOf(prefix) !== -1) {
+        Object.keys(siteGeo.india_pin_prefixes).forEach(function (stName) {
+          if (siteGeo.india_pin_prefixes[stName].prefixes.indexOf(prefix) !== -1) {
             stateMatches.push(stName);
           }
         });
@@ -1661,16 +2227,19 @@ window.fxNormalizePhoneInput = function (raw) {
       if (matchedState && !stateEl.value) {
         updateStates("IN", matchedState);
         stateEl.value = matchedState;
+        lastValidState = matchedState;
         clearFieldError(stateEl);
         updateCities(matchedState, matchedCity);
         if (matchedCity) {
           cityEl.value = matchedCity;
+          lastValidCity = matchedCity;
           clearFieldError(cityEl);
         }
         updateHierarchyVisibility();
       } else if (matchedCity && stateEl.value === matchedState && !cityEl.value) {
         updateCities(matchedState, matchedCity);
         cityEl.value = matchedCity;
+        lastValidCity = matchedCity;
         clearFieldError(cityEl);
         updateHierarchyVisibility();
       }
@@ -1723,7 +2292,7 @@ window.fxNormalizePhoneInput = function (raw) {
           return false;
         }
         var state = stateEl.value;
-        var info = indiaStatePin[state];
+        var info = siteGeo.india_pin_prefixes[state];
         if (info) {
           var prefix = postal.substring(0, 2);
           if (info.prefixes.indexOf(prefix) === -1) {
@@ -1745,6 +2314,28 @@ window.fxNormalizePhoneInput = function (raw) {
 
     // Strict Form Validation on Submit
     form.addEventListener("submit", function (e) {
+      if (countryAdder && countryAdder.isOpen() && countryAdder.hasValue()) {
+        if (!confirmCountryAdder()) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          return false;
+        }
+      }
+      if (stateAdder && stateAdder.isOpen() && stateAdder.hasValue()) {
+        if (!confirmStateAdder()) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          return false;
+        }
+      }
+      if (cityAdder && cityAdder.isOpen() && cityAdder.hasValue()) {
+        if (!confirmCityAdder()) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          return false;
+        }
+      }
+
       var isValid = true;
       var firstInvalid = null;
 
@@ -1789,7 +2380,7 @@ window.fxNormalizePhoneInput = function (raw) {
       }
 
       // Validate Country
-      if (!countryEl.value) {
+      if (!countryEl.value || countryEl.value === ADD_CUSTOM_VALUE) {
         setFieldError(countryEl, "Please select a Country.");
         isValid = false;
         firstInvalid = firstInvalid || countryEl;
@@ -1807,8 +2398,8 @@ window.fxNormalizePhoneInput = function (raw) {
       }
 
       // Validate State
-      if (!stateEl.value) {
-        setFieldError(stateEl, "Please select a State / Region.");
+      if (!stateEl.value || stateEl.value === ADD_CUSTOM_VALUE) {
+        setFieldError(stateEl, "Please select or add a State / Region.");
         isValid = false;
         firstInvalid = firstInvalid || stateEl;
       } else {
@@ -1816,8 +2407,8 @@ window.fxNormalizePhoneInput = function (raw) {
       }
 
       // Validate City
-      if (!cityEl.value) {
-        setFieldError(cityEl, "Please select a City.");
+      if (!cityEl.value || cityEl.value === ADD_CUSTOM_VALUE) {
+        setFieldError(cityEl, "Please select or add a City.");
         isValid = false;
         firstInvalid = firstInvalid || cityEl;
       } else {
@@ -1842,14 +2433,21 @@ window.fxNormalizePhoneInput = function (raw) {
     });
 
     // Initial setup on render
-    var initialState = stateEl.value;
-    var initialCity = cityEl.value;
+    var initialCountry = countryEl.value === ADD_CUSTOM_VALUE ? "" : countryEl.value;
+    var initialState = stateEl.value === ADD_CUSTOM_VALUE ? "" : stateEl.value;
+    var initialCity = cityEl.value === ADD_CUSTOM_VALUE ? "" : cityEl.value;
+    updateCountries(initialCountry);
+    lastValidCountry = countryEl.value === ADD_CUSTOM_VALUE ? "" : countryEl.value;
     onCountryChange(true);
     if (initialState) {
-      stateEl.value = initialState;
-      updateCities(initialState, initialCity);
+      updateStates(countryEl.value, initialState);
+      lastValidState = stateEl.value === ADD_CUSTOM_VALUE ? "" : stateEl.value;
+      updateCities(stateEl.value, initialCity);
+      lastValidCity = cityEl.value === ADD_CUSTOM_VALUE ? "" : cityEl.value;
     }
     updateHierarchyVisibility();
+    syncGeoTriggers();
+    });
   }
 
   function initAssetForm(root) {
@@ -2612,121 +3210,6 @@ window.fxNormalizePhoneInput = function (raw) {
     }
     if (evt.target && (evt.target.id === "assetModal" || evt.target.querySelector("#asset-modal-form"))) {
       initAssetForm(evt.target);
-    }
-  });
-
-  // Global Delegated Country-to-State & State-to-City Cascading & Visibility Guard
-  document.addEventListener("change", function (e) {
-    if (e.target && e.target.id === "id_country") {
-      var form = e.target.closest("form");
-      if (form) {
-        var stateEl = form.querySelector("#id_state_region");
-        var cityEl = form.querySelector("#id_city");
-        var stateWrapper = form.querySelector("#field-wrapper-state") || (stateEl ? stateEl.closest(".col-md-6") : null);
-        var cityWrapper = form.querySelector("#field-wrapper-city") || (cityEl ? cityEl.closest(".col-md-6") : null);
-        var country = (e.target.value || "").trim().toUpperCase();
-
-        if (stateEl) {
-          var states = geoStates[country] || [];
-          stateEl.innerHTML = "";
-          var defStateOpt = document.createElement("option");
-          defStateOpt.value = "";
-          defStateOpt.textContent = "Select State / Region...";
-          stateEl.appendChild(defStateOpt);
-          states.forEach(function (s) {
-            var opt = document.createElement("option");
-            opt.value = s;
-            opt.textContent = s;
-            stateEl.appendChild(opt);
-          });
-          stateEl.value = "";
-        }
-
-        if (cityEl) {
-          cityEl.innerHTML = '<option value="">Select City...</option>';
-          cityEl.value = "";
-        }
-
-        if (stateWrapper) {
-          if (country) {
-            stateWrapper.classList.remove("d-none");
-            stateWrapper.style.display = "";
-          } else {
-            stateWrapper.classList.add("d-none");
-            stateWrapper.style.display = "none";
-          }
-        }
-
-        if (cityWrapper) {
-          cityWrapper.classList.add("d-none");
-          cityWrapper.style.display = "none";
-        }
-      }
-    } else if (e.target && e.target.id === "id_state_region") {
-      var form = e.target.closest("form");
-      if (form) {
-        var cityEl = form.querySelector("#id_city");
-        var cityWrapper = form.querySelector("#field-wrapper-city") || (cityEl ? cityEl.closest(".col-md-6") : null);
-        var state = (e.target.value || "").trim();
-
-        if (cityEl) {
-          var cities = geoCities[state] || [];
-          cityEl.innerHTML = "";
-          var defaultOpt = document.createElement("option");
-          defaultOpt.value = "";
-          defaultOpt.textContent = "Select City...";
-          cityEl.appendChild(defaultOpt);
-          cities.forEach(function (c) {
-            var opt = document.createElement("option");
-            opt.value = c;
-            opt.textContent = c;
-            cityEl.appendChild(opt);
-          });
-          cityEl.value = "";
-        }
-
-        if (cityWrapper) {
-          if (state) {
-            cityWrapper.classList.remove("d-none");
-            cityWrapper.style.display = "";
-          } else {
-            cityWrapper.classList.add("d-none");
-            cityWrapper.style.display = "none";
-          }
-        }
-      }
-    }
-  });
-
-  document.addEventListener("mousedown", function (e) {
-    if (e.target && e.target.id === "id_city") {
-      var form = e.target.closest("form");
-      if (form) {
-        var stateEl = form.querySelector("#id_state_region");
-        if (stateEl && stateEl.value) {
-          var state = stateEl.value;
-          var cities = geoCities[state] || [];
-          if (cities.length > 0) {
-            var existing = Array.from(e.target.options).map(function (o) { return o.value; });
-            var isMissing = cities.some(function (c) { return existing.indexOf(c) === -1; });
-            if (isMissing) {
-              var cur = e.target.value;
-              e.target.innerHTML = "";
-              var defOpt = document.createElement("option");
-              defOpt.value = "";
-              defOpt.textContent = "Select City...";
-              e.target.appendChild(defOpt);
-              cities.forEach(function (c) {
-                var opt = document.createElement("option");
-                opt.value = c;
-                opt.textContent = c;
-                if (c === cur) opt.selected = true;
-                e.target.appendChild(opt);
-              });
-            }
-          }
-        }
-      }
     }
   });
 

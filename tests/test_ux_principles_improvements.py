@@ -95,7 +95,7 @@ def test_enterprise_ux_polish_and_accessibility_guards(client, owner_a):
     assert ".fx-save-pulse" in app_css
     assert "fxClearSubmitting" in app_js
     assert 'aria-busy", "true"' in app_js
-    assert "?v=4.8" in base_html and "?v=5.4" in base_html
+    assert "?v=4.8" in base_html and "?v=5.5" in base_html
 
     # Rendered shell still links bumped assets cleanly
     client.force_login(owner_a)
@@ -103,7 +103,7 @@ def test_enterprise_ux_polish_and_accessibility_guards(client, owner_a):
     assert resp.status_code == 200
     html = resp.content.decode("utf-8")
     assert "app.css?v=4.8" in html
-    assert "app.js?v=5.4" in html
+    assert "app.js?v=5.5" in html
 
 
 def test_public_mobile_row_gutter_clamp_and_cache_buster(client):
