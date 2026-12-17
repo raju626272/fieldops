@@ -3,7 +3,7 @@ import zoneinfo
 
 from django import forms
 
-from apps.ui.forms import BootstrapFormMixin, validate_alphabetical_name
+from apps.ui.forms import BootstrapFormMixin, validate_alphabetical_name, validate_title
 
 from .geo_data import (
     CITIES_BY_STATE,
@@ -43,8 +43,7 @@ class SiteForm(BootstrapFormMixin, forms.Form):
             "placeholder": "e.g. Main Plant & Headquarters",
             "required": "required",
             "minlength": "2",
-            "pattern": r"^[A-Za-z\s'-]+$",
-            "title": "Site name must contain only alphabetical characters.",
+            "title": "Site name must include letters (numbers and standard punctuation allowed).",
         })
     )
     description = forms.CharField(
@@ -183,7 +182,7 @@ class SiteForm(BootstrapFormMixin, forms.Form):
 
     def clean_name(self):
         name = self.cleaned_data.get("name")
-        return validate_alphabetical_name(name, field_label="Site name", min_len=2)
+        return validate_title(name, field_label="Site name", min_len=2, max_len=150)
 
     def clean_country(self):
         country = (self.cleaned_data.get("country") or "").strip().upper()

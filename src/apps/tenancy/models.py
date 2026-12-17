@@ -1,3 +1,5 @@
+import re
+
 from django.conf import settings
 from django.db import models
 from django.db.models.functions import Lower
@@ -59,7 +61,8 @@ class Organization(BaseModel):
 
     @staticmethod
     def make_slug(name: str) -> str:
-        return slugify(name)[:60]
+        raw = slugify((name or "").replace("_", "-"))
+        return re.sub(r"-{2,}", "-", raw).strip("-")[:60].strip("-")
 
 
 class Membership(TenantOwnedModel):

@@ -156,21 +156,23 @@ def test_andhra_pradesh_valid_site_accepted():
 
 
 def test_site_name_rejects_numbers():
-    """Verify that site names containing numbers (e.g. Head655, Plant-01 Name) are rejected."""
-    for invalid_name in ["Head655", "Plant 1", "Site 99", "12345", "Facility #2"]:
-        data = {
-            "code": "PLANT-KL-99",
-            "name": invalid_name,
-            "country": "IN",
-            "state_region": "Kerala",
-            "city": "Kochi",
-            "postal_code": "682001",
-            "timezone": "Asia/Kolkata",
-        }
-        form = SiteForm(data=data)
-        assert not form.is_valid(), f"Expected {invalid_name} to be invalid"
-        assert "name" in form.errors
-        assert "cannot contain numbers" in form.errors["name"][0]
+    """Verify site names allow alphanumeric equipment labels (e.g. 'Plant 2') while rejecting pure-digit names."""
+    base_data = {
+        "code": "PLANT-KL-99",
+        "country": "IN",
+        "state_region": "Kerala",
+        "city": "Kochi",
+        "postal_code": "682001",
+        "timezone": "Asia/Kolkata",
+    }
+    for valid_name in ["Head655", "Plant 1", "Plant 2", "Site 99", "Facility #2"]:
+        form = SiteForm(data={**base_data, "name": valid_name})
+        assert form.is_valid(), f"Expected {valid_name} to be valid: {form.errors}"
+
+    form_bad = SiteForm(data={**base_data, "name": "12345"})
+    assert not form_bad.is_valid()
+    assert "name" in form_bad.errors
+    assert "cannot contain numbers" in form_bad.errors["name"][0]
 
 
 def test_contact_name_rejects_numbers():
