@@ -10,10 +10,15 @@
     if (ph) ph.style.display = "inline-block";
   }, true);
 
-  // Confirmation dialogs: <button data-confirm="Message" data-confirm-title="Title" [data-confirm-type="Exact Name"] [data-confirm-ok-label="Delete"]>
+  // Confirmation dialogs: <button data-confirm="Message" ...> or <form data-confirm="Message">
   document.addEventListener("click", function (ev) {
     var btn = ev.target.closest("[data-confirm]");
     if (!btn || btn.dataset.confirmed === "1") return;
+    var submitter = null;
+    if (btn.tagName === "FORM") {
+      submitter = ev.target.closest("button[type='submit'], input[type='submit'], button:not([type])");
+      if (!submitter || submitter.form !== btn) return;
+    }
     ev.preventDefault();
     var dlg = document.getElementById("fx-confirm");
     if (!dlg) return;
@@ -58,7 +63,17 @@
       }
       if (dlg.returnValue === "ok") {
         btn.dataset.confirmed = "1";
-        if (btn.form && btn.form.requestSubmit) { btn.form.requestSubmit(btn); } else { btn.click(); }
+        if (btn.tagName === "FORM") {
+          if (typeof btn.requestSubmit === "function") {
+            btn.requestSubmit(submitter && submitter.form === btn ? submitter : undefined);
+          } else {
+            btn.submit();
+          }
+        } else if (btn.form && btn.form.requestSubmit) {
+          btn.form.requestSubmit(btn);
+        } else {
+          btn.click();
+        }
       }
     });
     dlg.showModal();

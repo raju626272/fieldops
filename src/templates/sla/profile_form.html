@@ -58,6 +58,16 @@
           {% icon 'alert-triangle' 18 cls='flex-shrink-0' %}
           <div>{{ form.non_field_errors.0 }}</div>
         </div>
+        {% elif target_formset.non_form_errors %}
+        <div class="alert alert-danger py-2 mb-3 d-flex align-items-center gap-2" role="alert">
+          {% icon 'alert-triangle' 18 cls='flex-shrink-0' %}
+          <div>{{ target_formset.non_form_errors.0 }}</div>
+        </div>
+        {% elif form.errors or target_formset.errors or rule_formset.errors or rule_formset.non_form_errors %}
+        <div class="alert alert-danger py-2 mb-3 d-flex align-items-center gap-2" role="alert">
+          {% icon 'alert-triangle' 18 cls='flex-shrink-0' %}
+          <div>Please correct the highlighted SLA configuration errors below.</div>
+        </div>
         {% endif %}
 
         <!-- Section 1: Profile & Scope -->
@@ -175,30 +185,35 @@
             Define the target response and resolution durations for contractual SLA compliance. Durations can be entered as minutes or hours (e.g. <code>15m</code>, <code>15 minutes</code>, <code>2h</code>, <code>4 hours</code>).
           </div>
 
-          <div class="row g-2 align-items-end">
+          <div class="row g-2 align-items-start">
             <div class="col-md-3">
               <label class="form-label fw-semibold small" for="id_priority">
                 Priority Level<span class="text-danger ms-1">*</span>
               </label>
-              <select name="priority" id="id_priority" class="form-select form-select-sm">
+              <select name="priority" id="id_priority" class="form-select form-select-sm {% if target_formset.0.priority.errors %}is-invalid{% endif %}">
                 <option value="CRITICAL" {% if target_formset.0.priority.value == "CRITICAL" or not target_formset.0.priority.value %}selected{% endif %}>Critical</option>
-                <option value="URGENT" id="opt_priority_urgent" {% if target_formset.0.priority.value == "URGENT" %}selected{% endif %}>Urgent</option>
                 <option value="HIGH" {% if target_formset.0.priority.value == "HIGH" %}selected{% endif %}>High</option>
                 <option value="MEDIUM" {% if target_formset.0.priority.value == "MEDIUM" %}selected{% endif %}>Medium</option>
                 <option value="LOW" {% if target_formset.0.priority.value == "LOW" %}selected{% endif %}>Low</option>
               </select>
+              {% if target_formset.0.priority.errors %}
+              <div class="invalid-feedback d-block">{{ target_formset.0.priority.errors.0 }}</div>
+              {% endif %}
             </div>
 
             <div class="col-md-3">
               <label class="form-label fw-semibold small" for="id_response_target">
                 Response Target<span class="text-danger ms-1">*</span>
               </label>
-              <div class="input-group input-group-sm">
-                <input type="text" name="response_target" id="id_response_target" class="form-control"
+              <div class="input-group input-group-sm {% if target_formset.0.response_minutes.errors %}has-validation{% endif %}">
+                <input type="text" name="response_target" id="id_response_target" class="form-control {% if target_formset.0.response_minutes.errors %}is-invalid{% endif %}"
                        placeholder="e.g. 15m or 15 minutes"
                        value="{{ target_formset.0.response_minutes.value|default:'15 minutes' }}">
                 <span class="input-group-text bg-white text-body-secondary small">Resp</span>
               </div>
+              {% if target_formset.0.response_minutes.errors %}
+              <div class="invalid-feedback d-block">{{ target_formset.0.response_minutes.errors.0 }}</div>
+              {% endif %}
               <div class="form-text text-body-secondary" style="font-size: 0.72rem;">Triage / dispatch limit</div>
             </div>
 
@@ -206,12 +221,15 @@
               <label class="form-label fw-semibold small" for="id_resolution_target">
                 Resolution Target<span class="text-danger ms-1">*</span>
               </label>
-              <div class="input-group input-group-sm">
-                <input type="text" name="resolution_target" id="id_resolution_target" class="form-control"
+              <div class="input-group input-group-sm {% if target_formset.0.resolution_minutes.errors %}has-validation{% endif %}">
+                <input type="text" name="resolution_target" id="id_resolution_target" class="form-control {% if target_formset.0.resolution_minutes.errors %}is-invalid{% endif %}"
                        placeholder="e.g. 2h or 4 hours"
                        value="{{ target_formset.0.resolution_minutes.value|default:'4 hours' }}">
                 <span class="input-group-text bg-white text-body-secondary small">Resol</span>
               </div>
+              {% if target_formset.0.resolution_minutes.errors %}
+              <div class="invalid-feedback d-block">{{ target_formset.0.resolution_minutes.errors.0 }}</div>
+              {% endif %}
               <div class="form-text text-body-secondary" style="font-size: 0.72rem;">Full completion limit</div>
             </div>
 
@@ -219,12 +237,15 @@
               <label class="form-label fw-semibold small" for="id_warning_alert">
                 Warning Alert (%)
               </label>
-              <div class="input-group input-group-sm">
-                <input type="text" name="warning_alert" id="id_warning_alert" class="form-control"
+              <div class="input-group input-group-sm {% if target_formset.0.warning_percent.errors %}has-validation{% endif %}">
+                <input type="text" name="warning_alert" id="id_warning_alert" class="form-control {% if target_formset.0.warning_percent.errors %}is-invalid{% endif %}"
                        placeholder="80"
                        value="{{ target_formset.0.warning_percent.value|default:'80' }}">
                 <span class="input-group-text bg-white text-body-secondary small">%</span>
               </div>
+              {% if target_formset.0.warning_percent.errors %}
+              <div class="invalid-feedback d-block">{{ target_formset.0.warning_percent.errors.0 }}</div>
+              {% endif %}
               <div class="form-text text-body-secondary" style="font-size: 0.72rem;">Early alert threshold</div>
             </div>
           </div>
@@ -235,14 +256,14 @@
             <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 btn-target-preset" style="font-size: 0.72rem;" data-preset-prio="CRITICAL" data-preset-resp="15 minutes" data-preset-resol="2 hours" data-preset-warn="80">
               Standard Critical (15m / 2h)
             </button>
-            <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 btn-target-preset" style="font-size: 0.72rem;" data-preset-prio="URGENT" data-preset-resp="30 minutes" data-preset-resol="4 hours" data-preset-warn="80">
-              Urgent (30m / 4h)
-            </button>
             <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 btn-target-preset" style="font-size: 0.72rem;" data-preset-prio="HIGH" data-preset-resp="1 hour" data-preset-resol="8 hours" data-preset-warn="80">
               High (1h / 8h)
             </button>
             <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 btn-target-preset" style="font-size: 0.72rem;" data-preset-prio="MEDIUM" data-preset-resp="2 hours" data-preset-resol="24 hours" data-preset-warn="80">
               Medium (2h / 24h)
+            </button>
+            <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 btn-target-preset" style="font-size: 0.72rem;" data-preset-prio="LOW" data-preset-resp="4 hours" data-preset-resol="48 hours" data-preset-warn="80">
+              Low (4h / 48h)
             </button>
             <div id="target_live_preview" class="ms-auto small fw-medium text-primary" style="font-size: 0.75rem;"></div>
           </div>
@@ -376,7 +397,6 @@
     ];
 
     var prioSelect = document.getElementById("id_priority");
-    var optUrgent = document.getElementById("opt_priority_urgent");
     var respTargetInput = document.getElementById("id_response_target");
     var resolTargetInput = document.getElementById("id_resolution_target");
     var warnAlertInput = document.getElementById("id_warning_alert");
@@ -443,13 +463,6 @@
       if (!appliesTo) return;
       var val = (appliesTo.value || "").toUpperCase();
       var isWorkOrder = val.indexOf("WORK") !== -1;
-
-      if (optUrgent) {
-        optUrgent.style.display = isWorkOrder ? "" : "none";
-        if (!isWorkOrder && prioSelect && prioSelect.value === "URGENT") {
-          prioSelect.value = "CRITICAL";
-        }
-      }
 
       if (woTypeGroup) {
         woTypeGroup.style.display = isWorkOrder ? "" : "none";

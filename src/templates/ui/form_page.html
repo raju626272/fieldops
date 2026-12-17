@@ -120,29 +120,34 @@
       partNumberEl.addEventListener("change", validatePartNumber);
     }
 
-    // Unit validation: Only numeric values allowed
+    // Unit validation aligned with PartForm.clean_unit (letters, numbers, and - . / _ spaces)
+    let validateUnit = null;
     if (unitEl && partNumberEl) {
-      function validateUnit() {
+      validateUnit = function (requireValue) {
         const val = unitEl.value.trim();
         if (!val) {
+          if (requireValue) {
+            setLiveError(unitEl, "Unit is required.");
+            return false;
+          }
           setLiveError(unitEl, "");
           return true;
         }
-        if (/[a-zA-Z]/.test(val)) {
-          setLiveError(unitEl, "Unit must contain only numbers and cannot contain letters.");
+        if (!/[a-zA-Z0-9]/.test(val)) {
+          setLiveError(unitEl, "Unit must contain letters or numbers.");
           return false;
         }
-        if (!/^\d+$/.test(val)) {
-          setLiveError(unitEl, "Unit must contain only numbers.");
+        if (/[^a-zA-Z0-9\-./_\s]/.test(val)) {
+          setLiveError(unitEl, "Unit can contain only letters, numbers, and standard separators.");
           return false;
         }
         setLiveError(unitEl, "");
         return true;
-      }
-      unitEl.addEventListener("input", validateUnit);
-      unitEl.addEventListener("change", validateUnit);
+      };
+      unitEl.addEventListener("input", function () { validateUnit(false); });
+      unitEl.addEventListener("change", function () { validateUnit(false); });
       if (unitEl.value) {
-        validateUnit();
+        validateUnit(false);
       }
     }
 
@@ -237,26 +242,10 @@
             return;
           }
         }
-        if (unitEl) {
-          const uVal = unitEl.value.trim();
-          if (!uVal) {
-            e.preventDefault();
-            setLiveError(unitEl, "Unit is required.");
-            unitEl.focus();
-            return;
-          }
-          if (/[a-zA-Z]/.test(uVal)) {
-            e.preventDefault();
-            setLiveError(unitEl, "Unit must contain only numbers and cannot contain letters.");
-            unitEl.focus();
-            return;
-          }
-          if (!/^\d+$/.test(uVal)) {
-            e.preventDefault();
-            setLiveError(unitEl, "Unit must contain only numbers.");
-            unitEl.focus();
-            return;
-          }
+        if (unitEl && validateUnit && !validateUnit(true)) {
+          e.preventDefault();
+          unitEl.focus();
+          return;
         }
         if (descEl && /\d/.test(descEl.value.trim())) {
           e.preventDefault();

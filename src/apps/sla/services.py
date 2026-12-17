@@ -865,25 +865,35 @@ def on_request_updated(sr, *, actor=None, request=None) -> None:
                         "resolution_due_at": t.resolution_due_at}, request=request)
 
 
-@transaction.atomic
-def on_work_order_updated(wo, previous_priority: str | None, *, actor=None, request=None) -> None:
-    """Recalculate outstanding Work Order targets after a permitted planning priority change."""
-    if previous_priority == wo.priority or not wo.priority:
-        return
-    t = _locked(work_order=wo)
-    if t is None and wo.source_request_id:
-        t = _locked(request_id=wo.source_request_id)
-    if t is None or t.status in (Status.COMPLETED, Status.UNDER_REVIEW, Status.CLOSED, Status.CANCELLED):
+def _ensure_work_order_tracking(wo, *, started_at=None) -> SLATracking | None:
+    """Create Work Order SLA tracking once priority (and matching profile) are available."""
+    if not wo.priority or SLATracking.objects.filter(work_order=wo).exists():
+        return None
+    return _start(
+        {"work_order": wo},
+        org=wo.organization,
+        site=wo.site,
+        applies_to=WORK_ORDER,
+        priority=wo.priority,
+        work_type=wo.work_type,
+        started_at=started_at or timezone.now(),
+        asset=wo.asset,
+        client=wo.source_request.reported_by if wo.source_request_id else None,
+    )
+
+
+def _retarget_open_tracking(t: SLATracking, new_priority: str, previous_priority: str | None, *, actor=None, request=None) -> None:
+    if t.status in (Status.COMPLETED, Status.UNDER_REVIEW, Status.CLOSED, Status.CANCELLED) or t.priority == new_priority:
         return
     target = SLATarget.objects.for_organization(t.organization).filter(profile=t.profile,
-                                                                       priority=wo.priority).first()
+                                                                       priority=new_priority).first()
     if target is None:
         return
     before = {"priority": t.priority, "response_minutes": t.response_minutes,
               "resolution_minutes": t.resolution_minutes, "response_due_at": t.response_due_at,
               "resolution_due_at": t.resolution_due_at}
     shift = timedelta(seconds=t.paused_seconds)
-    t.priority, t.response_minutes, t.resolution_minutes = wo.priority, target.response_minutes, \
+    t.priority, t.response_minutes, t.resolution_minutes = new_priority, target.response_minutes, \
         target.resolution_minutes
     t.warning_percent = target.warning_percent
     if t.response_met_at is None:
@@ -891,12 +901,29 @@ def on_work_order_updated(wo, previous_priority: str | None, *, actor=None, requ
     if t.resolution_met_at is None:
         t.resolution_due_at = t.started_at + timedelta(minutes=target.resolution_minutes) + shift
     t.save()
-    _event(t, "RETARGETED", at=timezone.now(), detail=f"Priority changed from {previous_priority} to {wo.priority}",
+    _event(t, "RETARGETED", at=timezone.now(), detail=f"Priority changed from {previous_priority} to {new_priority}",
            actor=actor)
     audit.record("sla.priority_retargeted", actor=actor, organization=t.organization, target=t, before=before,
                  after={"priority": t.priority, "response_minutes": t.response_minutes,
                         "resolution_minutes": t.resolution_minutes, "response_due_at": t.response_due_at,
                         "resolution_due_at": t.resolution_due_at}, request=request)
+
+
+@transaction.atomic
+def on_work_order_updated(wo, previous_priority: str | None, *, actor=None, request=None) -> None:
+    """Start or recalculate Work Order SLA targets when priority is set or changed."""
+    if not wo.priority or previous_priority == wo.priority:
+        return
+    t_wo = _locked(work_order=wo)
+    if t_wo is None:
+        if wo.status not in ("CANCELLED", "CLOSED"):
+            _ensure_work_order_tracking(wo, started_at=timezone.now())
+        if wo.source_request_id:
+            t_req = _locked(request_id=wo.source_request_id)
+            if t_req is not None:
+                _retarget_open_tracking(t_req, wo.priority, previous_priority, actor=actor, request=request)
+        return
+    _retarget_open_tracking(t_wo, wo.priority, previous_priority, actor=actor, request=request)
 
 
 @transaction.atomic
@@ -906,6 +933,8 @@ def on_work_order_changed(wo, previous: str, new: str, *, actor=None) -> None:
 
     # 1. Direct Work Order SLA tracking
     t_wo = _locked(work_order=wo)
+    if t_wo is None and wo.priority and new in ("PLANNED", "ASSIGNED", "DISPATCHED", "IN_PROGRESS"):
+        t_wo = _ensure_work_order_tracking(wo, started_at=now)
     if t_wo is not None:
         if actor and f"WORK_ORDER:{new}" in set(t_wo.profile.pause_states or []):
             from apps.workorders.models import WorkOrderEvent
