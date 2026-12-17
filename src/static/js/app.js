@@ -1330,23 +1330,28 @@ window.fxNormalizePhoneInput = function (raw) {
       });
     }
 
-    function validateNameField() {
-      if (!nameEl) return true;
-      var name = (nameEl.value || "").trim();
+    function getSiteNameError(rawName, requireValue) {
+      var name = (rawName || "").trim();
       if (!name) {
-        setFieldError(nameEl, "Site name is required.");
-        return false;
+        return requireValue ? "Site name is required." : "";
       }
       if (name.length < 2) {
-        setFieldError(nameEl, "Site name must be at least 2 characters.");
-        return false;
+        return "Site name must be at least 2 characters.";
       }
-      if (/\d/.test(name)) {
-        setFieldError(nameEl, "Site name must contain only alphabetical characters and cannot contain numbers.");
-        return false;
+      if (/<[^>]*>|[<>]|javascript:|onerror=|onload=/i.test(name)) {
+        return "Site name cannot contain HTML tags or script injection patterns.";
       }
-      if (!/^[a-zA-Z\s'-]+$/.test(name)) {
-        setFieldError(nameEl, "Site name must contain only alphabetical characters.");
+      if (!/[\p{L}]/u.test(name)) {
+        return "Site name must contain only alphabetical characters and cannot contain numbers.";
+      }
+      return "";
+    }
+
+    function validateNameField() {
+      if (!nameEl) return true;
+      var err = getSiteNameError(nameEl.value, true);
+      if (err) {
+        setFieldError(nameEl, err);
         return false;
       }
       clearFieldError(nameEl);
@@ -1355,12 +1360,10 @@ window.fxNormalizePhoneInput = function (raw) {
 
     if (nameEl) {
       nameEl.addEventListener("input", function () {
-        var name = this.value;
-        if (/\d/.test(name)) {
-          setFieldError(this, "Site name must contain only alphabetical characters and cannot contain numbers.");
-        } else if (!/^[a-zA-Z\s'-]*$/.test(name)) {
-          setFieldError(this, "Site name must contain only alphabetical characters.");
-        } else if (name.trim().length >= 2) {
+        var err = getSiteNameError(this.value, false);
+        if (err && (this.value.trim().length >= 2 || /[<>\d]/.test(this.value))) {
+          setFieldError(this, err);
+        } else if (!err && this.value.trim().length >= 2) {
           clearFieldError(this);
         }
       });

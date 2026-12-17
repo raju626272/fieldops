@@ -65,8 +65,15 @@ def _dashboard_context(request, *, platform=False):
     has_sla = rbac.has_permission_anywhere(membership, "sla.view")
     has_audit = rbac.has_permission_anywhere(membership, "audit.view")
     requester_only = ("client_requester" in role_keys and not has_incidents)
-    client_no_assets = ("client_requester" in role_keys and not Asset.objects.for_organization(
-        organization).filter(owner=membership).exclude(status__in=("RETIRED", "DISPOSED")).exists())
+    if "client_requester" in role_keys:
+        from apps.portal.selectors import granted_assets_for
+
+        has_owned = Asset.objects.for_organization(organization).filter(owner=membership).exclude(
+            status__in=("RETIRED", "DISPOSED")
+        ).exists()
+        client_no_assets = not (has_owned or granted_assets_for(membership).exists())
+    else:
+        client_no_assets = False
 
     if has_incidents:
         requests = (selectors.requests_for(membership, organization, "incident.view") |

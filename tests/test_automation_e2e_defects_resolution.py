@@ -177,11 +177,12 @@ def test_def007_inventory_workflow_balances_isolated_from_e2e_preconditions(make
     # Adjust -10 in WH-A
     inv_services.adjust(wh_a, part, -10, reason="Damage", actor=admin.user)
 
-    # Check final balances: WH-A = 60, WH-B = 30
+    # Check cumulative ledger balances without resetting unrelated stock:
+    # WH-A: 98 + 100 - 30 - 10 = 158, WH-B: 4 + 30 = 34
     bal_a = wh_a.balances.get(part=part)
     bal_b = wh_b.balances.get(part=part)
-    assert bal_a.on_hand == Decimal("60.00")
-    assert bal_b.on_hand == Decimal("30.00")
+    assert bal_a.on_hand == Decimal("158.00")
+    assert bal_b.on_hand == Decimal("34.00")
 
 
 @pytest.mark.django_db

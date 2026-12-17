@@ -531,6 +531,15 @@ class WorkspaceExecutionTests(TestCase):
         self.assertTrue(wo.checklist_required)
         self.assertEqual(wo.checklist_status, "PENDING")
 
+        # Seed a required active M08 checklist template so incomplete checklist blocks completion
+        from apps.checklists import services as cl_services
+
+        req_tmpl = cl_services.create_template(
+            self.org, actor=self.owner_m.user, name="Required Execution Check", work_type=wo.work_type, is_required=True
+        )
+        cl_services.add_item(req_tmpl, actor=self.owner_m.user, prompt="Verify safety clearance", item_type="BOOLEAN")
+        cl_services.activate_template(req_tmpl, actor=self.owner_m.user)
+
         # Negative path: Attempting completion with incomplete checklist raises Conflict
         with self.assertRaises(Conflict) as ctx:
             ws_services.complete_job(

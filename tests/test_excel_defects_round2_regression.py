@@ -343,10 +343,16 @@ def test_def004_inspection_requirements_contract(p3, as_user, owner_a, make_memb
 
 
 def test_e2e_023_complete_in_progress_work_order_with_summary(p3, as_user):
+    from apps.checklists import services as cl_services
     from apps.workorders import services as wos
     from apps.workorders.checklist_adapter import record_external_validation
 
     wo = wo_in_progress(p3)
+    tmpl = cl_services.create_template(
+        p3["org"], actor=p3["tech"].user, name="Required E2E Checklist", work_type=wo.work_type, is_required=True
+    )
+    cl_services.add_item(tmpl, actor=p3["tech"].user, prompt="Confirm safety check", item_type="BOOLEAN")
+    cl_services.activate_template(tmpl, actor=p3["tech"].user)
     api = as_user(p3["tech"].user, p3["org"])
 
     # Preconditions not met: documented 409 envelope, never the 500 E2E_023 saw.
