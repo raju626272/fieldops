@@ -333,8 +333,8 @@ class EditWorkOrderForm(BootstrapFormMixin, forms.Form):
                         self.add_error("planned_start", "Planned start cannot be earlier than the incident logged date.")
                     elif start_date < inc_date:
                         self.add_error("planned_start", "Planned start cannot be earlier than the incident logged date.")
-                    elif start_date != inc_date and start_date != today:
-                        self.add_error("planned_start", "Planned start date must be today or the incident logged date.")
+                    elif start_date < today and start_date != inc_date:
+                        self.add_error("planned_start", "Planned start date cannot be in the past.")
             elif self.work_order and start_date < today:
                 self.add_error("planned_start", "Planned start date cannot be in the past.")
 
@@ -454,8 +454,8 @@ class PlanForm(BootstrapFormMixin, forms.Form):
                         self.add_error("planned_start", "Planned start cannot be earlier than the incident logged date.")
                     elif start_date < inc_date:
                         self.add_error("planned_start", "Planned start cannot be earlier than the incident logged date.")
-                    elif start_date != inc_date and start_date != today:
-                        self.add_error("planned_start", "Planned start date must be today or the incident logged date.")
+                    elif start_date < today and start_date != inc_date:
+                        self.add_error("planned_start", "Planned start date cannot be in the past.")
             elif self.work_order and start_date < today:
                 self.add_error("planned_start", "Planned start date cannot be in the past.")
 

@@ -34,31 +34,14 @@
 
      ========================================================================= -->
 
-<section
-
-  class="fx-co-section"
-
-  aria-label="Connected Operations industrial network"
-
->
+<section class="fx-co-section" aria-label="Connected Operations industrial network">
 
   <!-- Industrial Refinery Background -->
 
-  <div
-
-    class="fx-co-background"
-
-    style="
-
-      background-image: url('{% static "images/fieldops-workflow-visual.webp" %}');
-
-    "
-
-    role="img"
-
-    aria-label="Industrial operations network at dusk"
-
-  ></div>
+  {% static 'images/fieldops-workflow-visual.webp' as fx_co_bg_url %}
+  <div class="fx-co-background"
+    style="background-image: url('{{ fx_co_bg_url }}');"
+    role="img" aria-label="Industrial operations network at dusk"></div>
 
   <div class="fx-co-overlay-gradient"></div>
 
@@ -80,13 +63,13 @@
 
     <h1 class="fx-co-heading">
 
-      A complete operational picture.<br />
+      Every operation connected.<br />
 
-      Every vital link in place.
+      Every process under control.
 
     </h1>
 
-   
+
 
   </div>
 
@@ -94,15 +77,7 @@
 
   <div class="fx-co-svg-layer" aria-hidden="true">
 
-    <svg
-
-      viewBox="0 0 1400 700"
-
-      preserveAspectRatio="xMidYMid meet"
-
-      class="fx-co-svg"
-
-    >
+    <svg viewBox="0 0 1400 700" preserveAspectRatio="xMidYMid meet" class="fx-co-svg">
 
       <defs>
 
@@ -125,95 +100,45 @@
       <!-- Glow duplicate (ambient base line glow) -->
 
       <path
-
         d="M 126,217 C 238,217 238,364 350,364 C 469,364 469,252 588,252 C 700,252 700,406 812,406 C 924,406 924,308 1036,308 C 1155,308 1155,224 1274,224"
-
-        fill="none"
-
-        stroke="#F5C451"
-
-        stroke-width="6"
-
-        stroke-linecap="round"
-
-        opacity="0.18"
-
-        style="filter: blur(4px)"
-
-      ></path>
+        fill="none" stroke="#F5C451" stroke-width="6" stroke-linecap="round" opacity="0.18" style="filter: blur(4px)">
+      </path>
 
       <!-- Main Connection Line (Guide path for particle & trails) -->
 
-      <path
-
-        id="fx-co-curve-path"
-
+      <path id="fx-co-curve-path"
         d="M 126,217 C 238,217 238,364 350,364 C 469,364 469,252 588,252 C 700,252 700,406 812,406 C 924,406 924,308 1036,308 C 1155,308 1155,224 1274,224"
-
-        fill="none"
-
-        stroke="#F5C451"
-
-        stroke-width="2"
-
-        stroke-linecap="round"
-
-        opacity="0.65"
-
-      ></path>
+        fill="none" stroke="#F5C451" stroke-width="2" stroke-linecap="round" opacity="0.65"></path>
 
       <!-- Dynamic Travelling Energy Trail (Soft blur aura) -->
 
       <path
         d="M 126,217 C 238,217 238,364 350,364 C 469,364 469,252 588,252 C 700,252 700,406 812,406 C 924,406 924,308 1036,308 C 1155,308 1155,224 1274,224"
-        fill="none"
-        stroke="#F5C451"
-        stroke-width="5.5"
-        stroke-linecap="round"
-        class="fx-energy-trail-blur"
-      ></path>
+        fill="none" stroke="#F5C451" stroke-width="5.5" stroke-linecap="round" class="fx-energy-trail-blur"></path>
 
       <!-- Dynamic Travelling Energy Trail (Crisp core beam) -->
 
       <path
         d="M 126,217 C 238,217 238,364 350,364 C 469,364 469,252 588,252 C 700,252 700,406 812,406 C 924,406 924,308 1036,308 C 1155,308 1155,224 1274,224"
-        fill="none"
-        stroke="#F5C451"
-        stroke-width="2.8"
-        stroke-linecap="round"
-        class="fx-energy-trail"
-      ></path>
+        fill="none" stroke="#F5C451" stroke-width="2.8" stroke-linecap="round" class="fx-energy-trail"></path>
 
 
       <!-- Node 1: ASSETS -->
 
       <g transform="translate(126, 217)" class="fx-co-node fx-co-node-1">
 
-        <circle class="fx-co-node-ripple" r="28" fill="rgba(245,196,81,0.18)" stroke="#F5C451" stroke-width="2.2" opacity="0"></circle>
+        <circle class="fx-co-node-ripple" r="28" fill="rgba(245,196,81,0.18)" stroke="#F5C451" stroke-width="2.2"
+          opacity="0"></circle>
 
-        <circle class="fx-co-node-halo" r="36" fill="rgba(245,196,81,0.08)" stroke="#F5C451" stroke-width="0.5" opacity="0.6"></circle>
+        <circle class="fx-co-node-halo" r="36" fill="rgba(245,196,81,0.08)" stroke="#F5C451" stroke-width="0.5"
+          opacity="0.6"></circle>
 
         <circle class="fx-co-node-bg" r="28" fill="rgba(7,20,38,0.85)" stroke="#F5C451" stroke-width="1.5"></circle>
 
         <circle class="fx-co-node-dot" r="4.5" fill="#F5C451"></circle>
 
-        <text
-
-          y="48"
-
-          text-anchor="middle"
-
-          fill="#FFFFFF"
-
-          font-size="11"
-
-          font-weight="700"
-
-          letter-spacing="0.12em"
-
-          font-family="Inter, sans-serif"
-
-        >
+        <text y="48" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700" letter-spacing="0.12em"
+          font-family="Inter, sans-serif">
 
           ASSETS
 
@@ -225,53 +150,25 @@
 
       <g transform="translate(350, 364)" class="fx-co-node fx-co-node-2">
 
-        <circle class="fx-co-node-ripple" r="28" fill="rgba(245,196,81,0.18)" stroke="#F5C451" stroke-width="2.2" opacity="0"></circle>
+        <circle class="fx-co-node-ripple" r="28" fill="rgba(245,196,81,0.18)" stroke="#F5C451" stroke-width="2.2"
+          opacity="0"></circle>
 
-        <circle class="fx-co-node-halo" r="36" fill="rgba(245,196,81,0.08)" stroke="#F5C451" stroke-width="0.5" opacity="0.6"></circle>
+        <circle class="fx-co-node-halo" r="36" fill="rgba(245,196,81,0.08)" stroke="#F5C451" stroke-width="0.5"
+          opacity="0.6"></circle>
 
         <circle class="fx-co-node-bg" r="28" fill="rgba(7,20,38,0.85)" stroke="#F5C451" stroke-width="1.5"></circle>
 
         <circle class="fx-co-node-dot" r="4.5" fill="#F5C451"></circle>
 
-        <text
-
-          y="46"
-
-          text-anchor="middle"
-
-          fill="#FFFFFF"
-
-          font-size="11"
-
-          font-weight="700"
-
-          letter-spacing="0.12em"
-
-          font-family="Inter, sans-serif"
-
-        >
+        <text y="46" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700" letter-spacing="0.12em"
+          font-family="Inter, sans-serif">
 
           SERVICE
 
         </text>
 
-        <text
-
-          y="60"
-
-          text-anchor="middle"
-
-          fill="#FFFFFF"
-
-          font-size="11"
-
-          font-weight="700"
-
-          letter-spacing="0.12em"
-
-          font-family="Inter, sans-serif"
-
-        >
+        <text y="60" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700" letter-spacing="0.12em"
+          font-family="Inter, sans-serif">
 
           REQUESTS
 
@@ -283,53 +180,25 @@
 
       <g transform="translate(588, 252)" class="fx-co-node fx-co-node-3">
 
-        <circle class="fx-co-node-ripple" r="28" fill="rgba(245,196,81,0.18)" stroke="#F5C451" stroke-width="2.2" opacity="0"></circle>
+        <circle class="fx-co-node-ripple" r="28" fill="rgba(245,196,81,0.18)" stroke="#F5C451" stroke-width="2.2"
+          opacity="0"></circle>
 
-        <circle class="fx-co-node-halo" r="36" fill="rgba(245,196,81,0.08)" stroke="#F5C451" stroke-width="0.5" opacity="0.6"></circle>
+        <circle class="fx-co-node-halo" r="36" fill="rgba(245,196,81,0.08)" stroke="#F5C451" stroke-width="0.5"
+          opacity="0.6"></circle>
 
         <circle class="fx-co-node-bg" r="28" fill="rgba(7,20,38,0.85)" stroke="#F5C451" stroke-width="1.5"></circle>
 
         <circle class="fx-co-node-dot" r="4.5" fill="#F5C451"></circle>
 
-        <text
-
-          y="46"
-
-          text-anchor="middle"
-
-          fill="#FFFFFF"
-
-          font-size="11"
-
-          font-weight="700"
-
-          letter-spacing="0.12em"
-
-          font-family="Inter, sans-serif"
-
-        >
+        <text y="46" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700" letter-spacing="0.12em"
+          font-family="Inter, sans-serif">
 
           WORK
 
         </text>
 
-        <text
-
-          y="60"
-
-          text-anchor="middle"
-
-          fill="#FFFFFF"
-
-          font-size="11"
-
-          font-weight="700"
-
-          letter-spacing="0.12em"
-
-          font-family="Inter, sans-serif"
-
-        >
+        <text y="60" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700" letter-spacing="0.12em"
+          font-family="Inter, sans-serif">
 
           ORDERS
 
@@ -341,53 +210,25 @@
 
       <g transform="translate(812, 406)" class="fx-co-node fx-co-node-4">
 
-        <circle class="fx-co-node-ripple" r="28" fill="rgba(245,196,81,0.18)" stroke="#F5C451" stroke-width="2.2" opacity="0"></circle>
+        <circle class="fx-co-node-ripple" r="28" fill="rgba(245,196,81,0.18)" stroke="#F5C451" stroke-width="2.2"
+          opacity="0"></circle>
 
-        <circle class="fx-co-node-halo" r="36" fill="rgba(245,196,81,0.08)" stroke="#F5C451" stroke-width="0.5" opacity="0.6"></circle>
+        <circle class="fx-co-node-halo" r="36" fill="rgba(245,196,81,0.08)" stroke="#F5C451" stroke-width="0.5"
+          opacity="0.6"></circle>
 
         <circle class="fx-co-node-bg" r="28" fill="rgba(7,20,38,0.85)" stroke="#F5C451" stroke-width="1.5"></circle>
 
         <circle class="fx-co-node-dot" r="4.5" fill="#F5C451"></circle>
 
-        <text
-
-          y="46"
-
-          text-anchor="middle"
-
-          fill="#FFFFFF"
-
-          font-size="11"
-
-          font-weight="700"
-
-          letter-spacing="0.12em"
-
-          font-family="Inter, sans-serif"
-
-        >
+        <text y="46" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700" letter-spacing="0.12em"
+          font-family="Inter, sans-serif">
 
           FIELD
 
         </text>
 
-        <text
-
-          y="60"
-
-          text-anchor="middle"
-
-          fill="#FFFFFF"
-
-          font-size="11"
-
-          font-weight="700"
-
-          letter-spacing="0.12em"
-
-          font-family="Inter, sans-serif"
-
-        >
+        <text y="60" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700" letter-spacing="0.12em"
+          font-family="Inter, sans-serif">
 
           EXECUTION
 
@@ -399,31 +240,18 @@
 
       <g transform="translate(1036, 308)" class="fx-co-node fx-co-node-5">
 
-        <circle class="fx-co-node-ripple" r="28" fill="rgba(245,196,81,0.18)" stroke="#F5C451" stroke-width="2.2" opacity="0"></circle>
+        <circle class="fx-co-node-ripple" r="28" fill="rgba(245,196,81,0.18)" stroke="#F5C451" stroke-width="2.2"
+          opacity="0"></circle>
 
-        <circle class="fx-co-node-halo" r="36" fill="rgba(245,196,81,0.08)" stroke="#F5C451" stroke-width="0.5" opacity="0.6"></circle>
+        <circle class="fx-co-node-halo" r="36" fill="rgba(245,196,81,0.08)" stroke="#F5C451" stroke-width="0.5"
+          opacity="0.6"></circle>
 
         <circle class="fx-co-node-bg" r="28" fill="rgba(7,20,38,0.85)" stroke="#F5C451" stroke-width="1.5"></circle>
 
         <circle class="fx-co-node-dot" r="4.5" fill="#F5C451"></circle>
 
-        <text
-
-          y="48"
-
-          text-anchor="middle"
-
-          fill="#FFFFFF"
-
-          font-size="11"
-
-          font-weight="700"
-
-          letter-spacing="0.12em"
-
-          font-family="Inter, sans-serif"
-
-        >
+        <text y="48" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700" letter-spacing="0.12em"
+          font-family="Inter, sans-serif">
 
           INVENTORY
 
@@ -435,31 +263,18 @@
 
       <g transform="translate(1274, 224)" class="fx-co-node fx-co-node-6">
 
-        <circle class="fx-co-node-ripple" r="28" fill="rgba(245,196,81,0.18)" stroke="#F5C451" stroke-width="2.2" opacity="0"></circle>
+        <circle class="fx-co-node-ripple" r="28" fill="rgba(245,196,81,0.18)" stroke="#F5C451" stroke-width="2.2"
+          opacity="0"></circle>
 
-        <circle class="fx-co-node-halo" r="36" fill="rgba(245,196,81,0.08)" stroke="#F5C451" stroke-width="0.5" opacity="0.6"></circle>
+        <circle class="fx-co-node-halo" r="36" fill="rgba(245,196,81,0.08)" stroke="#F5C451" stroke-width="0.5"
+          opacity="0.6"></circle>
 
         <circle class="fx-co-node-bg" r="28" fill="rgba(7,20,38,0.85)" stroke="#F5C451" stroke-width="1.5"></circle>
 
         <circle class="fx-co-node-dot" r="4.5" fill="#F5C451"></circle>
 
-        <text
-
-          y="48"
-
-          text-anchor="middle"
-
-          fill="#FFFFFF"
-
-          font-size="11"
-
-          font-weight="700"
-
-          letter-spacing="0.12em"
-
-          font-family="Inter, sans-serif"
-
-        >
+        <text y="48" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700" letter-spacing="0.12em"
+          font-family="Inter, sans-serif">
 
           APPROVALS
 
@@ -503,11 +318,11 @@
 
         <p class="fx-section-desc">
 
-          Bring all of your operational procedures to one enterprise platform
+          Bring your assets, people, and workflows together on a single enterprise platform.
 
-          that is connected. Connect everything in your organization away from
+          Simplify daily operations, improve real-time visibility, and enhance team coordination
 
-          the old days of disconnected spreadsheets and paper forms.
+          for more efficient and informed decision-making.
 
         </p>
 
@@ -575,13 +390,7 @@
 
       <div class="mb-4 text-center text-sm-start">
 
-        <span
-
-          class="text-xs fw-bold text-uppercase text-secondary"
-
-          style="letter-spacing: 0.18em"
-
-        >
+        <span class="text-xs fw-bold text-uppercase text-secondary" style="letter-spacing: 0.18em">
 
           CONNECTED ACROSS <span style="color: #c9a227">YOUR OPERATION</span>
 
@@ -589,13 +398,7 @@
 
       </div>
 
-      <div
-
-        class="ops-cards-marquee-wrapper"
-
-        aria-label="Connected operations capability cards"
-
-      >
+      <div class="ops-cards-marquee-wrapper" aria-label="Connected operations capability cards">
 
         <div class="ops-cards-connector-line"></div>
 
@@ -1109,7 +912,7 @@
       <h2 class="fx-section-title">Explore the Platform</h2>
 
       <p class="fx-section-desc">
-        Discover the connected products and modules that power every FieldOps Nexus operation.
+        Discover the connected products and Platform that power every FieldOps Nexus operation.
       </p>
 
     </div>
@@ -1122,14 +925,16 @@
       <!-- Asset Management -->
       <a href="{% url 'ui:public_product' 'asset-management' %}" class="module-card landing-reveal">
         <div class="module-card-img-wrap">
-          <img src="{% static 'images/module-assets.webp' %}" alt="Asset Management" class="module-card-img" loading="lazy" />
+          <img src="{% static 'images/module-assets.webp' %}" alt="Asset Management" class="module-card-img"
+            loading="lazy" />
           <div class="module-card-img-gradient"></div>
           <span class="module-card-icon-badge">{% icon 'boxes' 18 %}</span>
         </div>
         <div class="module-card-body">
           <div>
             <h3 class="module-card-title">Asset Management</h3>
-            <p class="module-card-desc">Know the condition, telemetry readings, and full history of every critical asset.</p>
+            <p class="module-card-desc">Track the condition, status, and maintenance history of every critical asset.
+            </p>
           </div>
           <span class="module-card-action">
             <span>View Product</span>
@@ -1141,14 +946,16 @@
       <!-- Service Management -->
       <a href="{% url 'ui:public_product' 'service-management' %}" class="module-card landing-reveal">
         <div class="module-card-img-wrap">
-          <img src="{% static 'images/module-service.webp' %}" alt="Service Management" class="module-card-img" loading="lazy" />
+          <img src="{% static 'images/module-service.webp' %}" alt="Service Management" class="module-card-img"
+            loading="lazy" />
           <div class="module-card-img-gradient"></div>
           <span class="module-card-icon-badge">{% icon 'wrench' 18 %}</span>
         </div>
         <div class="module-card-body">
           <div>
             <h3 class="module-card-title">Service Management</h3>
-            <p class="module-card-desc">Deliver consistent service from automated intake to triage and fast resolution.</p>
+            <p class="module-card-desc">Deliver consistent service from automated intake to triage and fast resolution.
+            </p>
           </div>
           <span class="module-card-action">
             <span>View Product</span>
@@ -1160,7 +967,8 @@
       <!-- Work Order Management -->
       <a href="{% url 'ui:public_product' 'work-order-management' %}" class="module-card landing-reveal">
         <div class="module-card-img-wrap">
-          <img src="{% static 'images/module-work-orders.webp' %}" alt="Work Order Management" class="module-card-img" loading="lazy" />
+          <img src="{% static 'images/module-work-orders.webp' %}" alt="Work Order Management" class="module-card-img"
+            loading="lazy" />
           <div class="module-card-img-gradient"></div>
           <span class="module-card-icon-badge">{% icon 'clipboard-list' 18 %}</span>
         </div>
@@ -1179,7 +987,8 @@
       <!-- Inventory Management -->
       <a href="{% url 'ui:public_product' 'inventory-management' %}" class="module-card landing-reveal">
         <div class="module-card-img-wrap">
-          <img src="{% static 'images/module-inventory.webp' %}" alt="Inventory Management" class="module-card-img" loading="lazy" />
+          <img src="{% static 'images/module-inventory.webp' %}" alt="Inventory Management" class="module-card-img"
+            loading="lazy" />
           <div class="module-card-img-gradient"></div>
           <span class="module-card-icon-badge">{% icon 'package' 18 %}</span>
         </div>
@@ -1200,14 +1009,16 @@
       <!-- Workforce Management -->
       <a href="{% url 'ui:public_platform' 'workforce-management' %}" class="module-card landing-reveal">
         <div class="module-card-img-wrap">
-          <img src="{% static 'images/module-workforce.webp' %}" alt="Workforce Management" class="module-card-img" loading="lazy" />
+          <img src="{% static 'images/module-workforce.webp' %}" alt="Workforce Management" class="module-card-img"
+            loading="lazy" />
           <div class="module-card-img-gradient"></div>
           <span class="module-card-icon-badge">{% icon 'user' 18 %}</span>
         </div>
         <div class="module-card-body">
           <div>
             <h3 class="module-card-title">Workforce Management</h3>
-            <p class="module-card-desc">Give every field technician the live context and mobile tools to do their best work.</p>
+            <p class="module-card-desc">Give every field technician the live context and mobile tools to do their best
+              work.</p>
           </div>
           <span class="module-card-action">
             <span>View Module</span>
@@ -1219,7 +1030,8 @@
       <!-- Maintenance Management -->
       <a href="{% url 'ui:public_platform' 'maintenance-management' %}" class="module-card landing-reveal">
         <div class="module-card-img-wrap">
-          <img src="{% static 'images/module-maintenance.webp' %}" alt="Maintenance Management" class="module-card-img" loading="lazy" />
+          <img src="{% static 'images/module-maintenance.webp' %}" alt="Maintenance Management" class="module-card-img"
+            loading="lazy" />
           <div class="module-card-img-gradient"></div>
           <span class="module-card-icon-badge">{% icon 'settings' 18 %}</span>
         </div>
@@ -1238,14 +1050,16 @@
       <!-- Analytics & Reporting -->
       <a href="{% url 'ui:public_platform' 'analytics-reporting' %}" class="module-card landing-reveal">
         <div class="module-card-img-wrap">
-          <img src="{% static 'images/module-analytics.webp' %}" alt="Analytics &amp; Reporting" class="module-card-img" loading="lazy" />
+          <img src="{% static 'images/module-analytics.webp' %}" alt="Analytics &amp; Reporting" class="module-card-img"
+            loading="lazy" />
           <div class="module-card-img-gradient"></div>
           <span class="module-card-icon-badge">{% icon 'bar-chart' 18 %}</span>
         </div>
         <div class="module-card-body">
           <div>
             <h3 class="module-card-title">Analytics &amp; Reporting</h3>
-            <p class="module-card-desc">Turn operational telemetry and execution logs into confident executive decisions.</p>
+            <p class="module-card-desc">Turn operational telemetry and execution logs into confident executive
+              decisions.</p>
           </div>
           <span class="module-card-action">
             <span>View Module</span>
@@ -1257,14 +1071,16 @@
       <!-- Audit & Traceability -->
       <a href="{% url 'ui:public_platform' 'audit-traceability' %}" class="module-card landing-reveal">
         <div class="module-card-img-wrap">
-          <img src="{% static 'images/audit-traceability.webp' %}" alt="Audit &amp; Traceability" class="module-card-img" loading="lazy" />
+          <img src="{% static 'images/audit-traceability.webp' %}" alt="Audit &amp; Traceability"
+            class="module-card-img" loading="lazy" />
           <div class="module-card-img-gradient"></div>
           <span class="module-card-icon-badge">{% icon 'shield' 18 %}</span>
         </div>
         <div class="module-card-body">
           <div>
             <h3 class="module-card-title">Audit &amp; Traceability</h3>
-            <p class="module-card-desc">Maintain a complete, timestamped history of every operational activity and sign-off.</p>
+            <p class="module-card-desc">Maintain a complete, timestamped history of every operational activity and
+              sign-off.</p>
           </div>
           <span class="module-card-action">
             <span>View Module</span>
@@ -1303,15 +1119,14 @@
 
       <h2 class="fx-section-title">
 
-        From Service Request to Supervisor Approval
+        From Service Request to Closure
 
       </h2>
 
       <p class="fx-section-desc">
 
-        Streamlined, efficient process that tracks service requests all the way through to the final approval by the
-
-        supervisor.
+        Manage every stage of the service lifecycle, from initial request and technician assignment to supervisor
+        approval and final closure
 
       </p>
 
@@ -1323,15 +1138,7 @@
 
       <div class="fx-timeline-track">
 
-        <div
-
-          class="fx-timeline-fill"
-
-          id="workflow-line-fill"
-
-          style="transform: scaleX(0)"
-
-        ></div>
+        <div class="fx-timeline-fill" id="workflow-line-fill" style="transform: scaleX(0)"></div>
 
       </div>
 
@@ -1346,7 +1153,7 @@
           <span class="fx-timeline-idx">01</span>
 
           <h3 class="fx-timeline-title">Service Request Raised</h3>
-          <p class="fx-timeline-desc">Instant omnichannel incident logging & customer confirmation</p>
+          <p class="fx-timeline-desc">Instant omnichannel incident logging &amp; customer confirmation</p>
         </div>
 
       </div>
@@ -1362,7 +1169,7 @@
           <span class="fx-timeline-idx">02</span>
 
           <h3 class="fx-timeline-title">Triage</h3>
-          <p class="fx-timeline-desc">AI & dispatcher assess urgency, severity, and contract SLA</p>
+          <p class="fx-timeline-desc">AI &amp; dispatcher assess urgency, severity, and contract SLA</p>
         </div>
 
       </div>
@@ -1410,7 +1217,7 @@
           <span class="fx-timeline-idx">05</span>
 
           <h3 class="fx-timeline-title">Execution of Service</h3>
-          <p class="fx-timeline-desc">On-site mobile checklist completion, live telemetry & parts logging</p>
+          <p class="fx-timeline-desc">On-site mobile checklist completion, live telemetry &amp; parts logging</p>
         </div>
 
       </div>
@@ -1426,7 +1233,7 @@
           <span class="fx-timeline-idx">06</span>
 
           <h3 class="fx-timeline-title">Supervisor Approval</h3>
-          <p class="fx-timeline-desc">Digital QA verification, photo evidence & quality audit</p>
+          <p class="fx-timeline-desc">Digital QA verification, photo evidence &amp; quality audit</p>
         </div>
 
       </div>
@@ -1451,15 +1258,10 @@
 
     <div class="text-center pt-2">
 
-      <div
+      <div id="workflow-step-desc" class="fx-workflow-desc-pill badge px-4 py-2 rounded-pill font-weight-semibold">
 
-        id="workflow-step-desc"
-
-        class="fx-workflow-desc-pill badge px-4 py-2 rounded-pill font-weight-semibold"
-
-      >
-
-        <span id="workflow-desc-text">01. Service Request Raised — Instant omnichannel incident logging &amp; customer confirmation</span>
+        <span id="workflow-desc-text">01. Service Request Raised — Instant omnichannel incident logging &amp; customer
+          confirmation</span>
 
       </div>
 
@@ -1493,13 +1295,7 @@
 
         </div>
 
-        <h2
-
-          class="text-white fw-bold mb-4"
-
-          style="font-size: clamp(2rem, 3.5vw, 2.75rem); line-height: 1.2"
-
-        >
+        <h2 class="text-white fw-bold mb-4" style="font-size: clamp(2rem, 3.5vw, 2.75rem); line-height: 1.2">
 
           Complete Operational Visibility
 
@@ -1517,11 +1313,7 @@
 
           <div class="d-flex align-items-center gap-3">
 
-            <span
-
-              class="rounded-circle d-flex align-items-center justify-content-center"
-
-              style="
+            <span class="rounded-circle d-flex align-items-center justify-content-center" style="
 
                 width: 22px;
 
@@ -1531,29 +1323,19 @@
 
                 color: #f5c451;
 
-              "
-
-            >
+              ">
 
               {% icon 'check' 14 %}
 
             </span>
 
-            <span class="text-white small"
-
-              >See what matters, as it happens</span
-
-            >
+            <span class="text-white small">See what matters, as it happens</span>
 
           </div>
 
           <div class="d-flex align-items-center gap-3">
 
-            <span
-
-              class="rounded-circle d-flex align-items-center justify-content-center"
-
-              style="
+            <span class="rounded-circle d-flex align-items-center justify-content-center" style="
 
                 width: 22px;
 
@@ -1563,29 +1345,19 @@
 
                 color: #f5c451;
 
-              "
-
-            >
+              ">
 
               {% icon 'check' 14 %}
 
             </span>
 
-            <span class="text-white small"
-
-              >Keep every team working from the same picture</span
-
-            >
+            <span class="text-white small">Keep every team working from the same picture</span>
 
           </div>
 
           <div class="d-flex align-items-center gap-3">
 
-            <span
-
-              class="rounded-circle d-flex align-items-center justify-content-center"
-
-              style="
+            <span class="rounded-circle d-flex align-items-center justify-content-center" style="
 
                 width: 22px;
 
@@ -1595,19 +1367,13 @@
 
                 color: #f5c451;
 
-              "
-
-            >
+              ">
 
               {% icon 'check' 14 %}
 
             </span>
 
-            <span class="text-white small"
-
-              >Move from insight to action with confidence</span
-
-            >
+            <span class="text-white small">Move from insight to action with confidence</span>
 
           </div>
 
@@ -1639,25 +1405,14 @@
 
                   <div class="fx-gallery-card-img-wrap">
 
-                    <img
-
-                      src="{% static 'images/workflow-service-requests.webp' %}"
-
-                      alt="Service Requests"
-
-                      class="fx-gallery-card-img"
-
-                    />
+                    <img src="{% static 'images/workflow-service-requests.webp' %}" alt="Service Requests"
+                      class="fx-gallery-card-img" />
 
                     <div class="fx-gallery-telemetry-pill">
 
                       <span class="fx-telemetry-title">WO #14872</span>
 
-                      <span class="fx-telemetry-sub"
-
-                        ><span class="fx-telemetry-dot"></span> Completed</span
-
-                      >
+                      <span class="fx-telemetry-sub"><span class="fx-telemetry-dot"></span> Completed</span>
 
                     </div>
 
@@ -1665,13 +1420,7 @@
 
                   <div class="mt-2">
 
-                    <div
-
-                      class="text-warning small text-uppercase fw-bold font-monospace"
-
-                      style="font-size: 9.5px"
-
-                    >
+                    <div class="text-warning small text-uppercase fw-bold font-monospace" style="font-size: 9.5px">
 
                       SERVICE REQUESTS
 
@@ -1683,13 +1432,7 @@
 
                     </h4>
 
-                    <p
-
-                      class="text-white-50 small mb-0"
-
-                      style="font-size: 11.5px"
-
-                    >
+                    <p class="text-white-50 small mb-0" style="font-size: 11.5px">
 
                       Raise, track and resolve service requests seamlessly
 
@@ -1705,29 +1448,14 @@
 
                   <div class="fx-gallery-card-img-wrap">
 
-                    <img
-
-                      src="{% static 'images/workflow-field-operations.webp' %}"
-
-                      alt="Field Operations"
-
-                      class="fx-gallery-card-img"
-
-                    />
+                    <img src="{% static 'images/workflow-field-operations.webp' %}" alt="Field Operations"
+                      class="fx-gallery-card-img" />
 
                     <div class="fx-gallery-telemetry-pill">
 
-                      <span class="fx-telemetry-title"
+                      <span class="fx-telemetry-title">Site Visit &bull; Checklist</span>
 
-                        >Site Visit &bull; Checklist</span
-
-                      >
-
-                      <span class="fx-telemetry-sub"
-
-                        ><span class="fx-telemetry-dot"></span> Evidence</span
-
-                      >
+                      <span class="fx-telemetry-sub"><span class="fx-telemetry-dot"></span> Evidence</span>
 
                     </div>
 
@@ -1735,13 +1463,7 @@
 
                   <div class="mt-2">
 
-                    <div
-
-                      class="text-warning small text-uppercase fw-bold font-monospace"
-
-                      style="font-size: 9.5px"
-
-                    >
+                    <div class="text-warning small text-uppercase fw-bold font-monospace" style="font-size: 9.5px">
 
                       FIELD OPERATIONS
 
@@ -1753,13 +1475,7 @@
 
                     </h4>
 
-                    <p
-
-                      class="text-white-50 small mb-0"
-
-                      style="font-size: 11.5px"
-
-                    >
+                    <p class="text-white-50 small mb-0" style="font-size: 11.5px">
 
                       On-site execution with real-time updates
 
@@ -1775,25 +1491,14 @@
 
                   <div class="fx-gallery-card-img-wrap">
 
-                    <img
-
-                      src="{% static 'images/workflow-approval.webp' %}"
-
-                      alt="Approval Workflow"
-
-                      class="fx-gallery-card-img"
-
-                    />
+                    <img src="{% static 'images/workflow-approval.webp' %}" alt="Approval Workflow"
+                      class="fx-gallery-card-img" />
 
                     <div class="fx-gallery-telemetry-pill">
 
                       <span class="fx-telemetry-title">Supervisor Review</span>
 
-                      <span class="fx-telemetry-sub"
-
-                        ><span class="fx-telemetry-dot"></span> Approved</span
-
-                      >
+                      <span class="fx-telemetry-sub"><span class="fx-telemetry-dot"></span> Approved</span>
 
                     </div>
 
@@ -1801,13 +1506,7 @@
 
                   <div class="mt-2">
 
-                    <div
-
-                      class="text-warning small text-uppercase fw-bold font-monospace"
-
-                      style="font-size: 9.5px"
-
-                    >
+                    <div class="text-warning small text-uppercase fw-bold font-monospace" style="font-size: 9.5px">
 
                       APPROVAL WORKFLOW
 
@@ -1819,13 +1518,7 @@
 
                     </h4>
 
-                    <p
-
-                      class="text-white-50 small mb-0"
-
-                      style="font-size: 11.5px"
-
-                    >
+                    <p class="text-white-50 small mb-0" style="font-size: 11.5px">
 
                       Supervisor verification and compliance sign-off
 
@@ -1841,25 +1534,14 @@
 
                   <div class="fx-gallery-card-img-wrap">
 
-                    <img
-
-                      src="{% static 'images/workflow-service-requests.webp' %}"
-
-                      alt="Service Requests"
-
-                      class="fx-gallery-card-img"
-
-                    />
+                    <img src="{% static 'images/workflow-service-requests.webp' %}" alt="Service Requests"
+                      class="fx-gallery-card-img" />
 
                     <div class="fx-gallery-telemetry-pill">
 
                       <span class="fx-telemetry-title">WO #14872</span>
 
-                      <span class="fx-telemetry-sub"
-
-                        ><span class="fx-telemetry-dot"></span> Completed</span
-
-                      >
+                      <span class="fx-telemetry-sub"><span class="fx-telemetry-dot"></span> Completed</span>
 
                     </div>
 
@@ -1867,13 +1549,7 @@
 
                   <div class="mt-2">
 
-                    <div
-
-                      class="text-warning small text-uppercase fw-bold font-monospace"
-
-                      style="font-size: 9.5px"
-
-                    >
+                    <div class="text-warning small text-uppercase fw-bold font-monospace" style="font-size: 9.5px">
 
                       SERVICE REQUESTS
 
@@ -1885,13 +1561,7 @@
 
                     </h4>
 
-                    <p
-
-                      class="text-white-50 small mb-0"
-
-                      style="font-size: 11.5px"
-
-                    >
+                    <p class="text-white-50 small mb-0" style="font-size: 11.5px">
 
                       Raise, track and resolve service requests seamlessly
 
@@ -1906,7 +1576,6 @@
                   <div class="fx-gallery-card-img-wrap">
 
                     <img src="{% static 'images/workflow-field-operations.webp' %}" alt="Field Operations"
-
                       class="fx-gallery-card-img">
 
                     <div class="fx-gallery-telemetry-pill">
@@ -1940,7 +1609,6 @@
                   <div class="fx-gallery-card-img-wrap">
 
                     <img src="{% static 'images/workflow-approval.webp' %}" alt="Approval Workflow"
-
                       class="fx-gallery-card-img">
 
                     <div class="fx-gallery-telemetry-pill">
@@ -1985,27 +1653,16 @@
 
                   <div class="fx-gallery-card-img-wrap">
 
-                    <img
-
-                      src="{% static 'images/workflow-asset-management.webp' %}"
-
-                      alt="Asset Management"
-
-                      class="fx-gallery-card-img"
-
-                    />
+                    <img src="{% static 'images/workflow-asset-management.webp' %}" alt="Asset Management"
+                      class="fx-gallery-card-img" />
 
                     <div class="fx-gallery-telemetry-pill">
 
                       <span class="fx-telemetry-title">Asset Health 92%</span>
 
-                      <span class="fx-telemetry-sub"
+                      <span class="fx-telemetry-sub"><span class="fx-telemetry-dot"></span>
 
-                        ><span class="fx-telemetry-dot"></span>
-
-                        Operational</span
-
-                      >
+                        Operational</span>
 
                     </div>
 
@@ -2013,13 +1670,7 @@
 
                   <div class="mt-2">
 
-                    <div
-
-                      class="text-warning small text-uppercase fw-bold font-monospace"
-
-                      style="font-size: 9.5px"
-
-                    >
+                    <div class="text-warning small text-uppercase fw-bold font-monospace" style="font-size: 9.5px">
 
                       ASSET MANAGEMENT
 
@@ -2031,13 +1682,7 @@
 
                     </h4>
 
-                    <p
-
-                      class="text-white-50 small mb-0"
-
-                      style="font-size: 11.5px"
-
-                    >
+                    <p class="text-white-50 small mb-0" style="font-size: 11.5px">
 
                       Monitor asset health, uptime and maintenance history
 
@@ -2053,25 +1698,15 @@
 
                   <div class="fx-gallery-card-img-wrap">
 
-                    <img
-
-                      src="{% static 'images/workflow-inventory-management.webp' %}"
-
-                      alt="Inventory Management"
-
-                      class="fx-gallery-card-img"
-
-                    />
+                    <img src="{% static 'images/workflow-inventory-management.webp' %}" alt="Inventory Management"
+                      class="fx-gallery-card-img" />
 
                     <div class="fx-gallery-telemetry-pill">
 
-                      <span class="fx-telemetry-title" data-fx-counter="124" data-fx-prefix="Spare Parts: ">Spare Parts: 124</span>
+                      <span class="fx-telemetry-title" data-fx-counter="124" data-fx-prefix="Spare Parts: ">Spare Parts:
+                        124</span>
 
-                      <span class="fx-telemetry-sub"
-
-                        ><span class="fx-telemetry-dot"></span> In Stock</span
-
-                      >
+                      <span class="fx-telemetry-sub"><span class="fx-telemetry-dot"></span> In Stock</span>
 
                     </div>
 
@@ -2079,13 +1714,7 @@
 
                   <div class="mt-2">
 
-                    <div
-
-                      class="text-warning small text-uppercase fw-bold font-monospace"
-
-                      style="font-size: 9.5px"
-
-                    >
+                    <div class="text-warning small text-uppercase fw-bold font-monospace" style="font-size: 9.5px">
 
                       INVENTORY MANAGEMENT
 
@@ -2097,13 +1726,7 @@
 
                     </h4>
 
-                    <p
-
-                      class="text-white-50 small mb-0"
-
-                      style="font-size: 11.5px"
-
-                    >
+                    <p class="text-white-50 small mb-0" style="font-size: 11.5px">
 
                       Track inventory ledger and material consumption
 
@@ -2119,25 +1742,15 @@
 
                   <div class="fx-gallery-card-img-wrap">
 
-                    <img
-
-                      src="{% static 'images/workflow-insights.webp' %}"
-
-                      alt="Operational Insights"
-
-                      class="fx-gallery-card-img"
-
-                    />
+                    <img src="{% static 'images/workflow-insights.webp' %}" alt="Operational Insights"
+                      class="fx-gallery-card-img" />
 
                     <div class="fx-gallery-telemetry-pill">
 
                       <span class="fx-telemetry-title">System Uptime</span>
 
-                      <span class="fx-telemetry-sub"
-
-                        ><span class="fx-telemetry-dot"></span> <span data-fx-counter="98.2" data-fx-decimals="1" data-fx-suffix="% Live">98.2% Live</span></span
-
-                      >
+                      <span class="fx-telemetry-sub"><span class="fx-telemetry-dot"></span> <span data-fx-counter="98.2"
+                          data-fx-decimals="1" data-fx-suffix="% Live">98.2% Live</span></span>
 
                     </div>
 
@@ -2145,13 +1758,7 @@
 
                   <div class="mt-2">
 
-                    <div
-
-                      class="text-warning small text-uppercase fw-bold font-monospace"
-
-                      style="font-size: 9.5px"
-
-                    >
+                    <div class="text-warning small text-uppercase fw-bold font-monospace" style="font-size: 9.5px">
 
                       OPERATIONAL INSIGHTS
 
@@ -2163,13 +1770,7 @@
 
                     </h4>
 
-                    <p
-
-                      class="text-white-50 small mb-0"
-
-                      style="font-size: 11.5px"
-
-                    >
+                    <p class="text-white-50 small mb-0" style="font-size: 11.5px">
 
                       Data-driven decisions for continuous improvement
 
@@ -2185,27 +1786,16 @@
 
                   <div class="fx-gallery-card-img-wrap">
 
-                    <img
-
-                      src="{% static 'images/workflow-asset-management.webp' %}"
-
-                      alt="Asset Management"
-
-                      class="fx-gallery-card-img"
-
-                    />
+                    <img src="{% static 'images/workflow-asset-management.webp' %}" alt="Asset Management"
+                      class="fx-gallery-card-img" />
 
                     <div class="fx-gallery-telemetry-pill">
 
                       <span class="fx-telemetry-title">Asset Health 92%</span>
 
-                      <span class="fx-telemetry-sub"
+                      <span class="fx-telemetry-sub"><span class="fx-telemetry-dot"></span>
 
-                        ><span class="fx-telemetry-dot"></span>
-
-                        Operational</span
-
-                      >
+                        Operational</span>
 
                     </div>
 
@@ -2213,13 +1803,7 @@
 
                   <div class="mt-2">
 
-                    <div
-
-                      class="text-warning small text-uppercase fw-bold font-monospace"
-
-                      style="font-size: 9.5px"
-
-                    >
+                    <div class="text-warning small text-uppercase fw-bold font-monospace" style="font-size: 9.5px">
 
                       ASSET MANAGEMENT
 
@@ -2231,13 +1815,7 @@
 
                     </h4>
 
-                    <p
-
-                      class="text-white-50 small mb-0"
-
-                      style="font-size: 11.5px"
-
-                    >
+                    <p class="text-white-50 small mb-0" style="font-size: 11.5px">
 
                       Monitor asset health, uptime and maintenance history
 
@@ -2252,12 +1830,12 @@
                   <div class="fx-gallery-card-img-wrap">
 
                     <img src="{% static 'images/workflow-inventory-management.webp' %}" alt="Inventory Management"
-
                       class="fx-gallery-card-img">
 
                     <div class="fx-gallery-telemetry-pill">
 
-                      <span class="fx-telemetry-title" data-fx-counter="124" data-fx-prefix="Spare Parts: ">Spare Parts: 124</span>
+                      <span class="fx-telemetry-title" data-fx-counter="124" data-fx-prefix="Spare Parts: ">Spare Parts:
+                        124</span>
 
                       <span class="fx-telemetry-sub"><span class="fx-telemetry-dot"></span> In Stock</span>
 
@@ -2286,14 +1864,14 @@
                   <div class="fx-gallery-card-img-wrap">
 
                     <img src="{% static 'images/workflow-insights.webp' %}" alt="Operational Insights"
-
                       class="fx-gallery-card-img">
 
                     <div class="fx-gallery-telemetry-pill">
 
                       <span class="fx-telemetry-title">System Uptime</span>
 
-                      <span class="fx-telemetry-sub"><span class="fx-telemetry-dot"></span> <span data-fx-counter="98.2" data-fx-decimals="1" data-fx-suffix="% Live">98.2% Live</span></span>
+                      <span class="fx-telemetry-sub"><span class="fx-telemetry-dot"></span> <span data-fx-counter="98.2"
+                          data-fx-decimals="1" data-fx-suffix="% Live">98.2% Live</span></span>
 
                     </div>
 
@@ -2353,13 +1931,13 @@
 
       <h2 class="fx-section-title">
 
-        Optimized for Contemporary Enterprise-Level Operations
+        Built to Simplify and Enhance Modern Enterprise Operations
 
       </h2>
 
       <p class="fx-section-desc">
 
-        Sophistication made easy through knowledge and organization.
+        Making everyday operations simpler, smarter, and more efficient.
 
       </p>
 
@@ -2375,25 +1953,12 @@
 
           <div class="benefit-card-img-wrap">
 
-            <img
-
-              src="{% static 'images/connected-data.webp' %}"
-
-              alt="Connected Data"
-
-              class="benefit-card-img"
-
-              loading="lazy"
-
-            />
+            <img src="{% static 'images/connected-data.webp' %}" alt="Connected Data" class="benefit-card-img"
+              loading="lazy" />
 
             <div class="module-card-img-gradient"></div>
 
-            <span class="benefit-card-icon-badge"
-
-              >{% icon 'database' 20 %}</span
-
-            >
+            <span class="benefit-card-icon-badge">{% icon 'database' 20 %}</span>
 
           </div>
 
@@ -2409,31 +1974,21 @@
 
               <p class="text-secondary small mb-0" style="line-height: 1.6">
 
-                Connect operational information across teams, asset registries,
+                Bring data from assets, teams, and locations together for better visibility,
 
-                telemetry sensors, and locations.
+                coordination, and informed decision-making.
 
               </p>
 
             </div>
 
             <div
-
               class="d-flex align-items-center justify-content-between pt-3 mt-4 border-top border-secondary border-opacity-25 small text-uppercase fw-bold text-secondary"
-
-              style="font-size: 10px; letter-spacing: 0.1em"
-
-            >
+              style="font-size: 10px; letter-spacing: 0.1em">
 
               <span>Enterprise Capability</span>
 
-              <span
-
-                class="rounded-circle bg-warning d-inline-block"
-
-                style="width: 6px; height: 6px"
-
-              ></span>
+              <span class="rounded-circle bg-warning d-inline-block" style="width: 6px; height: 6px"></span>
 
             </div>
 
@@ -2451,17 +2006,8 @@
 
           <div class="benefit-card-img-wrap">
 
-            <img
-
-              src="{% static 'images/smarter-workflows.webp' %}"
-
-              alt="Smarter Workflows"
-
-              class="benefit-card-img"
-
-              loading="lazy"
-
-            />
+            <img src="{% static 'images/smarter-workflows.webp' %}" alt="Smarter Workflows" class="benefit-card-img"
+              loading="lazy" />
 
             <div class="module-card-img-gradient"></div>
 
@@ -2490,22 +2036,12 @@
             </div>
 
             <div
-
               class="d-flex align-items-center justify-content-between pt-3 mt-4 border-top border-secondary border-opacity-25 small text-uppercase fw-bold text-secondary"
-
-              style="font-size: 10px; letter-spacing: 0.1em"
-
-            >
+              style="font-size: 10px; letter-spacing: 0.1em">
 
               <span>Enterprise Capability</span>
 
-              <span
-
-                class="rounded-circle bg-warning d-inline-block"
-
-                style="width: 6px; height: 6px"
-
-              ></span>
+              <span class="rounded-circle bg-warning d-inline-block" style="width: 6px; height: 6px"></span>
 
             </div>
 
@@ -2523,25 +2059,12 @@
 
           <div class="benefit-card-img-wrap">
 
-            <img
-
-              src="{% static 'images/operational-visibility.webp' %}"
-
-              alt="Operational Visibility"
-
-              class="benefit-card-img"
-
-              loading="lazy"
-
-            />
+            <img src="{% static 'images/operational-visibility.webp' %}" alt="Operational Visibility"
+              class="benefit-card-img" loading="lazy" />
 
             <div class="module-card-img-gradient"></div>
 
-            <span class="benefit-card-icon-badge"
-
-              >{% icon 'speedometer2' 20 %}</span
-
-            >
+            <span class="benefit-card-icon-badge">{% icon 'speedometer2' 20 %}</span>
 
           </div>
 
@@ -2566,22 +2089,12 @@
             </div>
 
             <div
-
               class="d-flex align-items-center justify-content-between pt-3 mt-4 border-top border-secondary border-opacity-25 small text-uppercase fw-bold text-secondary"
-
-              style="font-size: 10px; letter-spacing: 0.1em"
-
-            >
+              style="font-size: 10px; letter-spacing: 0.1em">
 
               <span>Enterprise Capability</span>
 
-              <span
-
-                class="rounded-circle bg-warning d-inline-block"
-
-                style="width: 6px; height: 6px"
-
-              ></span>
+              <span class="rounded-circle bg-warning d-inline-block" style="width: 6px; height: 6px"></span>
 
             </div>
 
@@ -2599,17 +2112,8 @@
 
           <div class="benefit-card-img-wrap">
 
-            <img
-
-              src="{% static 'images/audit-traceability.webp' %}"
-
-              alt="Audit & Traceability"
-
-              class="benefit-card-img"
-
-              loading="lazy"
-
-            />
+            <img src="{% static 'images/audit-traceability.webp' %}" alt="Audit & Traceability" class="benefit-card-img"
+              loading="lazy" />
 
             <div class="module-card-img-gradient"></div>
 
@@ -2638,22 +2142,12 @@
             </div>
 
             <div
-
               class="d-flex align-items-center justify-content-between pt-3 mt-4 border-top border-secondary border-opacity-25 small text-uppercase fw-bold text-secondary"
-
-              style="font-size: 10px; letter-spacing: 0.1em"
-
-            >
+              style="font-size: 10px; letter-spacing: 0.1em">
 
               <span>Enterprise Capability</span>
 
-              <span
-
-                class="rounded-circle bg-warning d-inline-block"
-
-                style="width: 6px; height: 6px"
-
-              ></span>
+              <span class="rounded-circle bg-warning d-inline-block" style="width: 6px; height: 6px"></span>
 
             </div>
 
@@ -2693,9 +2187,7 @@
 
       <p class="fx-section-desc">
 
-        Tailored to the industries where equipment availability and reliability
-
-        are key.
+        Supporting industries where reliable equipment and efficient operations are essential.
 
       </p>
 
@@ -2711,23 +2203,9 @@
 
           <div class="industry-card-img-wrap">
 
-            <img
+            <img src="{% static 'images/left.webp' %}" alt="Manufacturing" class="industry-card-img" loading="lazy" />
 
-              src="{% static 'images/left.webp' %}"
-
-              alt="Manufacturing"
-
-              class="industry-card-img"
-
-              loading="lazy"
-
-            />
-
-            <span class="industry-card-icon-badge"
-
-              >{% icon 'building' 18 %}</span
-
-            >
+            <span class="industry-card-icon-badge">{% icon 'building' 18 %}</span>
 
           </div>
 
@@ -2755,17 +2233,8 @@
 
           <div class="industry-card-img-wrap">
 
-            <img
-
-              src="{% static 'images/center.webp' %}"
-
-              alt="Facilities Management"
-
-              class="industry-card-img"
-
-              loading="lazy"
-
-            />
+            <img src="{% static 'images/center.webp' %}" alt="Facilities Management" class="industry-card-img"
+              loading="lazy" />
 
             <span class="industry-card-icon-badge">{% icon 'grid' 18 %}</span>
 
@@ -2795,17 +2264,8 @@
 
           <div class="industry-card-img-wrap">
 
-            <img
-
-              src="{% static 'images/right.webp' %}"
-
-              alt="Service and Maintenance"
-
-              class="industry-card-img"
-
-              loading="lazy"
-
-            />
+            <img src="{% static 'images/right.webp' %}" alt="Service and Maintenance" class="industry-card-img"
+              loading="lazy" />
 
             <span class="industry-card-icon-badge">{% icon 'wrench' 18 %}</span>
 
@@ -2835,17 +2295,8 @@
 
           <div class="industry-card-img-wrap">
 
-            <img
-
-              src="{% static 'images/fieldops-workflow-visual.webp' %}"
-
-              alt="Infrastructure"
-
-              class="industry-card-img"
-
-              loading="lazy"
-
-            />
+            <img src="{% static 'images/fieldops-workflow-visual.webp' %}" alt="Infrastructure"
+              class="industry-card-img" loading="lazy" />
 
             <span class="industry-card-icon-badge">{% icon 'layers' 18 %}</span>
 
@@ -2875,23 +2326,10 @@
 
           <div class="industry-card-img-wrap">
 
-            <img
+            <img src="{% static 'images/workflow-insights.webp' %}" alt="Enterprise Operations"
+              class="industry-card-img" loading="lazy" />
 
-              src="{% static 'images/workflow-insights.webp' %}"
-
-              alt="Enterprise Operations"
-
-              class="industry-card-img"
-
-              loading="lazy"
-
-            />
-
-            <span class="industry-card-icon-badge"
-
-              >{% icon 'briefcase' 18 %}</span
-
-            >
+            <span class="industry-card-icon-badge">{% icon 'briefcase' 18 %}</span>
 
           </div>
 
@@ -2941,13 +2379,7 @@
 
     </div>
 
-    <h2
-
-      class="text-white fw-bold mb-3"
-
-      style="font-size: clamp(2rem, 4vw, 3rem); line-height: 1.15"
-
-    >
+    <h2 class="text-white fw-bold mb-3" style="font-size: clamp(2rem, 4vw, 3rem); line-height: 1.15">
 
       Combine Your Operations
 
@@ -2963,13 +2395,7 @@
 
     </div>
 
-    <p
-
-      class="text-white-50 max-w-2xl mx-auto mb-5"
-
-      style="line-height: 1.65; font-size: 1.1rem"
-
-    >
+    <p class="text-white-50 max-w-2xl mx-auto mb-5" style="line-height: 1.65; font-size: 1.1rem">
 
       Connect your assets, people, services and operations within one platform.
 
@@ -2998,4 +2424,3 @@
 </section>
 
 {% endblock %}
-

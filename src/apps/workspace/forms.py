@@ -54,6 +54,9 @@ class ShiftForm(BootstrapFormMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.org = org
         if org:
+            # Bind instance organization before ModelForm._post_clean invokes Shift.clean()
+            if not self.instance.organization_id:
+                self.instance.organization = org
             self.fields["site"].queryset = Site.objects.filter(organization=org).order_by("name")
         if self.instance and self.instance.pk:
             self.fields["days"].initial = [str(d) for d in (self.instance.days_of_week or [])]

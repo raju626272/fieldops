@@ -17,6 +17,7 @@ a request or a work order and never duplicates their state machines.
 from __future__ import annotations
 
 import logging
+import math
 from datetime import datetime, timedelta
 
 from django.db import IntegrityError, transaction
@@ -80,17 +81,26 @@ def _extract_duration_units(text: str) -> int | None:
 
     day_match = re.search(r"\b(\d+(?:\.\d+)?)[ \t]*(?:days?|d)\b", text)
     if day_match:
-        total_minutes += int(round(float(day_match.group(1)) * 1440))
+        scaled = float(day_match.group(1)) * 1440
+        if not math.isfinite(scaled):
+            return None
+        total_minutes += int(round(scaled))
         matched = True
 
     hour_match = re.search(r"\b(\d+(?:\.\d+)?)[ \t]*(?:hours?|hrs?|h)\b", text)
     if hour_match:
-        total_minutes += int(round(float(hour_match.group(1)) * 60))
+        scaled = float(hour_match.group(1)) * 60
+        if not math.isfinite(scaled):
+            return None
+        total_minutes += int(round(scaled))
         matched = True
 
     min_match = re.search(r"\b(\d+(?:\.\d+)?)[ \t]*(?:minutes?|mins?|m)\b", text)
     if min_match:
-        total_minutes += int(round(float(min_match.group(1))))
+        scaled = float(min_match.group(1))
+        if not math.isfinite(scaled):
+            return None
+        total_minutes += int(round(scaled))
         matched = True
 
     return total_minutes if matched else None
@@ -101,7 +111,14 @@ def _to_raw_minutes(val, what: str) -> int:
         raise ValidationFailed(f"{what} is required.", code="invalid_minutes")
     if isinstance(val, bool):
         raise ValidationFailed(f"{what} must be a whole number of minutes.", code="invalid_minutes")
-    if isinstance(val, int | float):
+    if isinstance(val, int):
+        return val
+    if isinstance(val, float):
+        if not math.isfinite(val):
+            raise ValidationFailed(
+                f"{what} must be a whole number of minutes or duration format (e.g. '15 minutes', '4 hours').",
+                code="invalid_minutes",
+            )
         return int(val)
     s = str(val).strip().lower()
     if s.isdigit():
@@ -110,12 +127,18 @@ def _to_raw_minutes(val, what: str) -> int:
     if parsed is not None:
         return parsed
     try:
-        return int(round(float(s)))
+        num = float(s)
     except ValueError as exc:
         raise ValidationFailed(
             f"{what} must be a whole number of minutes or duration format (e.g. '15 minutes', '4 hours').",
             code="invalid_minutes",
         ) from exc
+    if not math.isfinite(num):
+        raise ValidationFailed(
+            f"{what} must be a whole number of minutes or duration format (e.g. '15 minutes', '4 hours').",
+            code="invalid_minutes",
+        )
+    return int(round(num))
 
 
 def parse_duration_minutes(val, what="Duration") -> int:
@@ -128,14 +151,23 @@ def parse_duration_minutes(val, what="Duration") -> int:
 def parse_percentage(val, what="Warning Alert") -> int:
     if val is None or str(val).strip() == "":
         raise ValidationFailed(f"{what} is required.", code="invalid_warning")
-    if isinstance(val, int | float):
+    if isinstance(val, bool):
+        raise ValidationFailed(f"{what} must be a whole percentage.", code="invalid_warning")
+    if isinstance(val, int):
+        v = val
+    elif isinstance(val, float):
+        if not math.isfinite(val):
+            raise ValidationFailed(f"{what} must be a whole percentage.", code="invalid_warning")
         v = int(val)
     else:
         s = str(val).strip().rstrip("%").strip()
         try:
-            v = int(round(float(s)))
+            num = float(s)
         except ValueError as exc:
             raise ValidationFailed(f"{what} must be a whole percentage.", code="invalid_warning") from exc
+        if not math.isfinite(num):
+            raise ValidationFailed(f"{what} must be a whole percentage.", code="invalid_warning")
+        v = int(round(num))
     if not 1 <= v <= 99:
         raise ValidationFailed(f"{what} must be between 1 and 99 percent.", code="invalid_warning")
     return v

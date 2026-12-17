@@ -120,32 +120,29 @@
       partNumberEl.addEventListener("change", validatePartNumber);
     }
 
-    // Unit validation aligned with PartForm.clean_unit (letters, numbers, and - . / _ spaces)
-    let validateUnit = null;
+    function getUnitError(rawVal, requiredMsg) {
+      const val = (rawVal || "").trim();
+      if (!val) {
+        return requiredMsg ? "Unit is required." : "";
+      }
+      if (!/[\p{L}\p{N}]/u.test(val)) {
+        return "Unit must contain letters or numbers.";
+      }
+      if (/[^\p{L}\p{N}\-./_\s]/u.test(val)) {
+        return "Unit can contain only letters, numbers, and standard separators (-, ., /, _).";
+      }
+      return "";
+    }
+
+    // Unit validation aligned with PartForm.clean_unit (alphanumeric + standard separators)
     if (unitEl && partNumberEl) {
-      validateUnit = function (requireValue) {
-        const val = unitEl.value.trim();
-        if (!val) {
-          if (requireValue) {
-            setLiveError(unitEl, "Unit is required.");
-            return false;
-          }
-          setLiveError(unitEl, "");
-          return true;
-        }
-        if (!/[a-zA-Z0-9]/.test(val)) {
-          setLiveError(unitEl, "Unit must contain letters or numbers.");
-          return false;
-        }
-        if (/[^a-zA-Z0-9\-./_\s]/.test(val)) {
-          setLiveError(unitEl, "Unit can contain only letters, numbers, and standard separators.");
-          return false;
-        }
-        setLiveError(unitEl, "");
-        return true;
-      };
-      unitEl.addEventListener("input", function () { validateUnit(false); });
-      unitEl.addEventListener("change", function () { validateUnit(false); });
+      function validateUnit() {
+        const err = getUnitError(unitEl.value, false);
+        setLiveError(unitEl, err);
+        return !err;
+      }
+      unitEl.addEventListener("input", validateUnit);
+      unitEl.addEventListener("change", validateUnit);
       if (unitEl.value) {
         validateUnit(false);
       }
@@ -242,10 +239,14 @@
             return;
           }
         }
-        if (unitEl && validateUnit && !validateUnit(true)) {
-          e.preventDefault();
-          unitEl.focus();
-          return;
+        if (unitEl) {
+          const uErr = getUnitError(unitEl.value, true);
+          if (uErr) {
+            e.preventDefault();
+            setLiveError(unitEl, uErr);
+            unitEl.focus();
+            return;
+          }
         }
         if (descEl && /\d/.test(descEl.value.trim())) {
           e.preventDefault();

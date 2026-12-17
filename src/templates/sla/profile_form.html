@@ -53,10 +53,43 @@
 
     <div class="fx-card-body p-3">
       <form method="post" novalidate id="sla_profile_form">{% csrf_token %}
-        {% if form.non_field_errors %}
-        <div class="alert alert-danger py-2 mb-3 d-flex align-items-center gap-2" role="alert">
-          {% icon 'alert-triangle' 18 cls='flex-shrink-0' %}
-          <div>{{ form.non_field_errors.0 }}</div>
+        {% if form.non_field_errors or target_formset.non_form_errors or rule_formset.non_form_errors or form.errors or target_formset.errors or rule_formset.errors %}
+        <div class="alert alert-danger py-2 mb-3 d-flex align-items-start gap-2" role="alert">
+          {% icon 'alert-triangle' 18 cls='flex-shrink-0 mt-1' %}
+          <div class="small">
+            {% if form.non_field_errors %}
+              <div>{{ form.non_field_errors.0 }}</div>
+            {% endif %}
+            {% for err in target_formset.non_form_errors %}
+              <div>{{ err }}</div>
+            {% endfor %}
+            {% for err in rule_formset.non_form_errors %}
+              <div>{{ err }}</div>
+            {% endfor %}
+            {% for tform in target_formset %}
+              {% for err in tform.non_field_errors %}
+                <div>{{ err }}</div>
+              {% endfor %}
+              {% for field_err_list in tform.errors.values %}
+                {% for err in field_err_list %}
+                  <div>{{ err }}</div>
+                {% endfor %}
+              {% endfor %}
+            {% endfor %}
+            {% for rform in rule_formset %}
+              {% for err in rform.non_field_errors %}
+                <div>{{ err }}</div>
+              {% endfor %}
+              {% for field_err_list in rform.errors.values %}
+                {% for err in field_err_list %}
+                  <div>{{ err }}</div>
+                {% endfor %}
+              {% endfor %}
+            {% endfor %}
+            {% if form.errors and not form.non_field_errors and not target_formset.errors and not target_formset.non_form_errors and not rule_formset.errors and not rule_formset.non_form_errors %}
+              <div>Please correct the highlighted errors below before saving.</div>
+            {% endif %}
+          </div>
         </div>
         {% elif target_formset.non_form_errors %}
         <div class="alert alert-danger py-2 mb-3 d-flex align-items-center gap-2" role="alert">
@@ -205,10 +238,10 @@
               <label class="form-label fw-semibold small" for="id_response_target">
                 Response Target<span class="text-danger ms-1">*</span>
               </label>
-              <div class="input-group input-group-sm {% if target_formset.0.response_minutes.errors %}has-validation{% endif %}">
-                <input type="text" name="response_target" id="id_response_target" class="form-control {% if target_formset.0.response_minutes.errors %}is-invalid{% endif %}"
+              <div class="input-group input-group-sm">
+                <input type="text" name="response_target" id="id_response_target" class="form-control{% if target_formset.0.response_minutes.errors %} is-invalid{% endif %}"
                        placeholder="e.g. 15m or 15 minutes"
-                       value="{{ target_formset.0.response_minutes.value|default:'15 minutes' }}">
+                       value="{% if target_formset and target_formset.is_bound %}{{ target_formset.0.response_minutes.value|default_if_none:'' }}{% else %}{{ target_formset.0.response_minutes.value|default:'15 minutes' }}{% endif %}">
                 <span class="input-group-text bg-white text-body-secondary small">Resp</span>
               </div>
               {% if target_formset.0.response_minutes.errors %}
@@ -221,10 +254,10 @@
               <label class="form-label fw-semibold small" for="id_resolution_target">
                 Resolution Target<span class="text-danger ms-1">*</span>
               </label>
-              <div class="input-group input-group-sm {% if target_formset.0.resolution_minutes.errors %}has-validation{% endif %}">
-                <input type="text" name="resolution_target" id="id_resolution_target" class="form-control {% if target_formset.0.resolution_minutes.errors %}is-invalid{% endif %}"
+              <div class="input-group input-group-sm">
+                <input type="text" name="resolution_target" id="id_resolution_target" class="form-control{% if target_formset.0.resolution_minutes.errors %} is-invalid{% endif %}"
                        placeholder="e.g. 2h or 4 hours"
-                       value="{{ target_formset.0.resolution_minutes.value|default:'4 hours' }}">
+                       value="{% if target_formset and target_formset.is_bound %}{{ target_formset.0.resolution_minutes.value|default_if_none:'' }}{% else %}{{ target_formset.0.resolution_minutes.value|default:'4 hours' }}{% endif %}">
                 <span class="input-group-text bg-white text-body-secondary small">Resol</span>
               </div>
               {% if target_formset.0.resolution_minutes.errors %}
@@ -237,10 +270,10 @@
               <label class="form-label fw-semibold small" for="id_warning_alert">
                 Warning Alert (%)
               </label>
-              <div class="input-group input-group-sm {% if target_formset.0.warning_percent.errors %}has-validation{% endif %}">
-                <input type="text" name="warning_alert" id="id_warning_alert" class="form-control {% if target_formset.0.warning_percent.errors %}is-invalid{% endif %}"
+              <div class="input-group input-group-sm">
+                <input type="text" name="warning_alert" id="id_warning_alert" class="form-control{% if target_formset.0.warning_percent.errors %} is-invalid{% endif %}"
                        placeholder="80"
-                       value="{{ target_formset.0.warning_percent.value|default:'80' }}">
+                       value="{% if target_formset and target_formset.is_bound %}{{ target_formset.0.warning_percent.value|default_if_none:'' }}{% else %}{{ target_formset.0.warning_percent.value|default:'80' }}{% endif %}">
                 <span class="input-group-text bg-white text-body-secondary small">%</span>
               </div>
               {% if target_formset.0.warning_percent.errors %}
@@ -407,6 +440,7 @@
     function parseDurationMins(txt) {
       if (!txt) return null;
       var s = String(txt).trim().toLowerCase();
+      if (!s || s.charAt(0) === "-") return null;
       if (/^\d+(\.\d+)?$/.test(s)) return Math.round(parseFloat(s));
       var total = 0, matched = false;
       var h = s.match(/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\b/);

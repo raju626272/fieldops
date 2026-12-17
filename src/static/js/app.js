@@ -275,6 +275,9 @@ window.fxToast = function (message, type) {
   if (!message) return;
   type = type || "success";
   if (type === "error") type = "danger";
+  if (type !== "danger" && type !== "warning" && type !== "info" && type !== "success") {
+    type = "success";
+  }
 
   var container = document.querySelector(".fx-toast-container");
   if (!container) {
@@ -3112,9 +3115,9 @@ window.fxNormalizePhoneInput = function (raw) {
    Replaces all inline onchange, onsubmit, and onclick event handler attributes
    ========================================================================== */
 (function () {
-  // 1. Auto-submit dropdowns: <select data-auto-submit="change">
+  // 1. Auto-submit dropdowns: <select data-auto-submit="change"> and audit filter selects
   document.addEventListener("change", function (e) {
-    var sel = e.target.closest("[data-auto-submit='change']");
+    var sel = e.target.closest("[data-auto-submit='change'], #audit-filters select");
     if (sel && sel.form) {
       if (typeof sel.form.requestSubmit === "function") {
         sel.form.requestSubmit();
