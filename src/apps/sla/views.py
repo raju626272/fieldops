@@ -38,6 +38,7 @@ logger = logging.getLogger(__name__)
 
 # Constants to satisfy duplicate literal checks (SonarQube)
 PERM_SLA_VIEW = "sla.view"
+PERM_SLA_PROFILE_VIEW = "sla.profile.view"
 PERM_SLA_MANAGE = "sla.manage"
 PERM_SLA_ACK = "sla.acknowledge"
 URL_PROFILES_LIST = "/app/sla/profiles/"
@@ -241,7 +242,7 @@ class ProcessNowView(SlaBase):
 
 
 class ProfileListView(SlaBase):
-    required_permission = PERM_SLA_VIEW
+    required_permission = PERM_SLA_PROFILE_VIEW
 
     def get(self, request):
         base_profiles = selectors.profiles_for(request.organization)
@@ -504,7 +505,7 @@ def _profile_choices(request):
 
 
 class ProfileDetailView(ProfileBase):
-    required_permission = PERM_SLA_VIEW
+    required_permission = PERM_SLA_PROFILE_VIEW
 
     def get(self, request, pk):
         p = self.profile(request, pk)

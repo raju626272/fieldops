@@ -21,12 +21,19 @@ import sys
 def grant_statements(schema: str = "fieldops", owner: str = "fieldops_migrator", app: str = "fieldops_app") -> list[str]:
     q = lambda ident: '"' + ident.replace('"', '""') + '"'  # noqa: E731
     s, o, a = q(schema), q(owner), q(app)
+    qualified_audit = f"{schema}.audit_auditlog".replace("'", "''")
     return [
         f"REVOKE CREATE ON SCHEMA {s} FROM {a}",  # no DDL, ever
         f"GRANT USAGE ON SCHEMA {s} TO {a}",
         # existing objects
         f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA {s} TO {a}",
         f"REVOKE TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA {s} FROM {a}",
+        # append-only audit log table stays strictly INSERT + SELECT for runtime role (RT-DB-025)
+        (
+            f"DO $$ BEGIN IF to_regclass('{qualified_audit}') IS NOT NULL THEN "
+            f'REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLE {s}."audit_auditlog" FROM {a}; '
+            f"END IF; END $$;"
+        ),
         f"GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA {s} TO {a}",
         # objects created by later migrations (run as the owner role)
         f"ALTER DEFAULT PRIVILEGES FOR ROLE {o} IN SCHEMA {s} GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {a}",
@@ -68,7 +75,8 @@ def main() -> None:
             conn.execute(sql.SQL("ALTER SCHEMA {} OWNER TO fieldops_migrator").format(sql.Identifier(schema)))
         rows = conn.execute(
             "SELECT c.relname, c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
-            "WHERE n.nspname = %s AND c.relkind IN ('r', 'S', 'p', 'v')",
+            "WHERE n.nspname = %s AND c.relkind IN ('r', 'S', 'p', 'v') "
+            "AND pg_get_userbyid(c.relowner) = current_user",
             [schema],
         ).fetchall()
         for name, kind in rows:
@@ -82,7 +90,10 @@ def main() -> None:
             conn.execute("REVOKE ALL ON SCHEMA public FROM fieldops_app")
         else:
             conn.execute("REVOKE CREATE ON SCHEMA public FROM fieldops_app")
-        print(f"roles split on schema {schema}: fieldops_migrator owns objects, fieldops_app has DML only (no TRUNCATE / DDL / SUPERUSER / BYPASSRLS)")
+        print(
+            f"roles split on schema {schema}: fieldops_migrator owns objects, fieldops_app has DML only "
+            "(audit_auditlog INSERT/SELECT only; no TRUNCATE / DDL / SUPERUSER / BYPASSRLS)"
+        )
 
 
 if __name__ == "__main__":
