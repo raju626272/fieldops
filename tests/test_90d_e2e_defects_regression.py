@@ -7,7 +7,6 @@ import pytest
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
-from playwright.sync_api import sync_playwright
 
 from apps.checklists import services as cl_services
 from apps.incidents import services as incident_services
@@ -60,6 +59,7 @@ def test_public_pages_fit_mobile_viewport_without_horizontal_overflow(path):
             return
         _serve_local_static(route)
 
+    sync_playwright = pytest.importorskip("playwright.sync_api").sync_playwright
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         try:
@@ -111,6 +111,7 @@ def test_form_data_confirm_submits_on_first_confirmation():
   <script>{app_js}</script>
 </body></html>"""
 
+    sync_playwright = pytest.importorskip("playwright.sync_api").sync_playwright
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         try:
@@ -169,6 +170,7 @@ def test_service_request_work_order_can_be_planned_for_future_date(org_a, site_a
     get_resp = ui.get(reverse("workorders:action", args=[wo.pk, "plan"]))
     assert get_resp.status_code == 200
     plan_html = get_resp.content.decode("utf-8")
+    sync_playwright = pytest.importorskip("playwright.sync_api").sync_playwright
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         try:
@@ -246,6 +248,7 @@ def test_add_part_browser_form_accepts_unit_with_letters(inv_):
     r_get = c.get("/app/inventory/parts/new/")
     assert r_get.status_code == 200
 
+    sync_playwright = pytest.importorskip("playwright.sync_api").sync_playwright
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         try:

@@ -927,12 +927,11 @@ def home(request):
         my_completed = WorkOrder.objects.for_organization(org).filter(assigned_to=request.membership, status__in=["COMPLETED", "CLOSED"]).count()
         my_inspections = Inspection.objects.for_organization(org).filter(Q(started_by=request.membership) | Q(completed_by=request.membership)).count()
         can_view_inspections = rbac.has_permission_anywhere(request.membership, "inspection.view")
-        can_exec_inspections = can_view_inspections or rbac.has_permission_anywhere(request.membership, "inspection.execute")
         kpi_cards = [
             {"title": "My Active Jobs", "value": my_assigned, "subtitle": "Current jobs assigned to you", "tone": "accent", "icon": "wrench", "url": reverse("workspace:my_jobs") + "?status=active"},
             {"title": "In Progress", "value": my_active, "subtitle": "Work orders currently clocked in", "tone": "warning", "icon": "activity", "url": reverse("workspace:my_jobs") + "?status=active"},
             {"title": "Completed Jobs", "value": my_completed, "subtitle": "Successfully resolved orders", "tone": "gold", "icon": "clipboard-check", "url": reverse("workspace:my_jobs") + "?status=completed"},
-            {"title": "My Inspections", "value": my_inspections, "subtitle": "Checklist audits conducted", "tone": "accent", "icon": "list-check", "url": reverse("checklists:inspections") if can_exec_inspections else reverse("workorders:mine")},
+            {"title": "My Inspections", "value": my_inspections, "subtitle": "Checklist audits conducted", "tone": "accent", "icon": "list-check", "url": reverse("checklists:inspections") if can_view_inspections else reverse("workorders:mine")},
         ]
         shortcuts = [
             {"label": "Technician Workspace", "url": reverse("workspace:my_jobs"), "icon": "wrench"},
@@ -958,10 +957,7 @@ def home(request):
         breaches = SLABreach.objects.for_organization(org).count()
         inspections = Inspection.objects.for_organization(org).count()
         can_sla_view = rbac.has_permission_anywhere(request.membership, "sla.view")
-        can_insp_view = (
-            rbac.has_permission_anywhere(request.membership, "inspection.view")
-            or rbac.has_permission_anywhere(request.membership, "inspection.execute")
-        )
+        can_insp_view = rbac.has_permission_anywhere(request.membership, "inspection.view")
         kpi_cards = [
             {"title": "Pending Review", "value": pending_rev, "subtitle": "Completed jobs awaiting closure", "tone": "warning", "icon": "clipboard-check", "url": reverse("workorders:list") + "?status=SUPERVISOR_REVIEW" if can_view_work_orders else ""},
             {"title": "Active Field Jobs", "value": active_orders, "subtitle": "Work orders currently in execution", "tone": "accent", "icon": "clipboard", "url": reverse("workorders:list") + "?status=IN_PROGRESS" if can_view_work_orders else ""},
@@ -1000,12 +996,13 @@ def home(request):
         stores_pending_requests = list(pending_requests_qs[:20])
 
         can_inv_view = rbac.has_permission_anywhere(request.membership, "inventory.view")
+        can_wh_view = rbac.has_permission_anywhere(request.membership, "inventory.warehouse.view")
         can_part_view = rbac.has_permission_anywhere(request.membership, "inventory.part.view")
         kpi_cards = [
             {"title": "Pending Requests", "value": pending_requests_count, "subtitle": "Awaiting store issue / fulfillment", "tone": "warning", "icon": "package", "url": reverse("inventory:requests") + "?status=PENDING" if can_inv_view else ""},
             {"title": "Cataloged Parts", "value": total_parts, "subtitle": "Active spare part SKU catalog", "tone": "accent", "icon": "box", "url": reverse("inventory:parts") if can_part_view else ""},
             {"title": "Low Stock Alerts", "value": low_stock, "subtitle": "Items below reorder point", "tone": "danger", "icon": "alert-triangle", "url": reverse("inventory:stock") + "?low=1" if can_inv_view else ""},
-            {"title": "Storage Warehouses", "value": warehouses, "subtitle": "Active storage locations", "tone": "gold", "icon": "building", "url": reverse("inventory:warehouses") if can_inv_view else ""},
+            {"title": "Storage Warehouses", "value": warehouses, "subtitle": "Active storage locations", "tone": "gold", "icon": "building", "url": reverse("inventory:warehouses") if can_wh_view else ""},
             {"title": "Active Reservations", "value": reservations, "subtitle": "Parts allocated to orders", "tone": "accent", "icon": "clipboard", "url": reverse("inventory:reservations") + "?status=ACTIVE" if can_inv_view else ""},
         ]
         shortcuts = [

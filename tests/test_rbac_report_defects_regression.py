@@ -32,11 +32,10 @@ def _make_portal_client(make_member, org, email="client.rbac@acme.test"):
         "stores_manager",
         "service_manager",
         "auditor",
-        "service_dispatcher",
     ],
 )
 def test_asset_categories_ui_denied_without_manage_permission(client, org_a, make_member, role_key):
-    """Roles lacking asset.category.manage must receive 403 on GET /app/assets/categories/."""
+    """Roles lacking asset.category.view/manage must receive 403 on GET /app/assets/categories/."""
     m = make_member(org_a, f"{role_key}.cat@alpha.test", role_key)
     client.force_login(m.user)
     resp = client.get("/app/assets/categories/")
@@ -46,13 +45,18 @@ def test_asset_categories_ui_denied_without_manage_permission(client, org_a, mak
 def test_asset_categories_ui_allowed_for_managers_and_api_dropdown_for_viewers(
     client, as_user, org_a, owner_a, make_member
 ):
-    """asset.category.manage roles access /app/assets/categories/; asset.view roles still read API."""
+    """asset.category.manage manages categories; dispatcher gets read-only view; asset.view reads API."""
     client.force_login(owner_a)
     assert client.get("/app/assets/categories/").status_code == 200
 
     asset_mgr = make_member(org_a, "am.cat@alpha.test", "asset_manager")
     client.force_login(asset_mgr.user)
     assert client.get("/app/assets/categories/").status_code == 200
+
+    dispatcher = make_member(org_a, "disp.cat@alpha.test", "service_dispatcher")
+    client.force_login(dispatcher.user)
+    assert client.get("/app/assets/categories/").status_code == 200
+    assert client.post("/app/assets/categories/", {"name": "Blocked Category"}).status_code == 403
 
     # Dropdown lookup via API remains available to roles with asset.view
     planner = make_member(org_a, "planner.catapi@alpha.test", "maintenance_planner")
@@ -103,7 +107,7 @@ def test_sla_profiles_read_only_access_for_sla_view_roles(client, org_a, make_me
 def test_sla_profiles_manage_controls_visible_for_service_manager_and_denied_without_sla_view(
     client, org_a, make_member
 ):
-    """Service Manager sees SLA management controls; non-SLA roles get 403 on list/detail."""
+    """Service Manager sees SLA management controls; roles without sla.profile.view get 403 on /app/sla/profiles/."""
     profile = SLAProfile.objects.create(
         organization=org_a,
         name="Standard Response SLA",
@@ -117,15 +121,7 @@ def test_sla_profiles_manage_controls_visible_for_service_manager_and_denied_wit
     detail_html = client.get(f"/app/sla/profiles/{profile.pk}/").content.decode()
     assert f"/app/sla/profiles/{profile.pk}/edit/" in detail_html
 
-    for ro_role in ("maintenance_planner", "supervisor"):
-        m = make_member(org_a, f"{ro_role}.rosla@alpha.test", ro_role)
-        client.force_login(m.user)
-        ro_resp = client.get("/app/sla/profiles/")
-        assert ro_resp.status_code == 200
-        assert 'id="btn-create-profile"' not in ro_resp.content.decode()
-        assert client.post("/app/sla/profiles/new/", {"name": "Blocked"}).status_code == 403
-
-    for denied_role in ("asset_manager", "technician", "stores_manager"):
+    for denied_role in ("maintenance_planner", "supervisor", "asset_manager", "technician", "stores_manager"):
         m = make_member(org_a, f"{denied_role}.nosla@alpha.test", denied_role)
         client.force_login(m.user)
         assert client.get("/app/sla/profiles/").status_code == 403
