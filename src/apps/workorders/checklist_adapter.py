@@ -210,22 +210,38 @@ def _get_cached_org_templates(org):
             )
         )
 
-    if not read_cache.is_enabled() or getattr(org, "pk", None) is None:
+    org_pk = getattr(org, "pk", None)
+    if org_pk is None:
         return _query()
 
-    ver = read_cache.get_org_biz_version(org.pk)
-    cache_key = f"rc:wo_tpl:{org.pk}:v{ver}"
+    req_bucket = rbac_cache.get_request_bucket("wo_tpl_cache")
+    if req_bucket is not None and org_pk in req_bucket:
+        return req_bucket[org_pk]
+
+    if not read_cache.is_enabled():
+        templates = _query()
+        if req_bucket is not None:
+            req_bucket[org_pk] = templates
+        return templates
+
+    ver = read_cache.get_org_biz_version(org_pk)
+    cache_key = f"rc:wo_tpl:{org_pk}:v{ver}"
     try:
         rows = cache.get(cache_key)
     except Exception:
         rows = None
     if isinstance(rows, list):
-        return [
+        templates = [
             SimpleNamespace(id=r[0], pk=r[0], key=r[1], name=r[2], status=r[3], is_required=r[4], work_type=r[5])
             for r in rows
         ]
+        if req_bucket is not None:
+            req_bucket[org_pk] = templates
+        return templates
 
     templates = _query()
+    if req_bucket is not None:
+        req_bucket[org_pk] = templates
     if rbac_cache.can_populate_shared_cache():
         try:
             payload = [(t.id, t.key, t.name, t.status, t.is_required, t.work_type) for t in templates]

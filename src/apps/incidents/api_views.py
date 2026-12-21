@@ -128,7 +128,7 @@ class ServiceRequestWriteSerializer(serializers.Serializer):
             return validate_incident_title(value, field_label="Title")
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.message)
-    description = serializers.CharField(required=False, allow_blank=True)
+    description = serializers.CharField(max_length=5000, required=False, allow_blank=True)
     severity = serializers.ChoiceField(choices=ServiceRequest.Severity.choices, required=False)
     service_impact = serializers.ChoiceField(choices=ServiceRequest.Impact.choices, required=False)
     impact_notes = serializers.CharField(max_length=500, required=False, allow_blank=True)
@@ -180,7 +180,7 @@ class ServiceRequestPatchSerializer(serializers.Serializer):
             except DjangoValidationError as exc:
                 raise serializers.ValidationError(exc.message)
         return value
-    description = serializers.CharField(required=False, allow_blank=True)
+    description = serializers.CharField(max_length=5000, required=False, allow_blank=True)
     severity = serializers.ChoiceField(choices=ServiceRequest.Severity.choices, required=False)
     service_impact = serializers.ChoiceField(choices=ServiceRequest.Impact.choices, required=False)
     impact_notes = serializers.CharField(max_length=500, required=False, allow_blank=True)
@@ -203,13 +203,13 @@ class CheckDuplicateSerializer(serializers.Serializer):
     failure_category = serializers.CharField(max_length=100, required=False, allow_blank=True)
     service_impact = serializers.ChoiceField(choices=ServiceRequest.Impact.choices, required=False)
     severity = serializers.ChoiceField(choices=ServiceRequest.Severity.choices, required=False)
-    description = serializers.CharField(required=False, allow_blank=True)
+    description = serializers.CharField(max_length=5000, required=False, allow_blank=True)
     title = serializers.CharField(max_length=200, required=False, allow_blank=True)
 
 
 class LinkDuplicateSerializer(serializers.Serializer):
     title = serializers.CharField(max_length=200, required=False, allow_blank=True)
-    description = serializers.CharField(required=False, allow_blank=True)
+    description = serializers.CharField(max_length=5000, required=False, allow_blank=True)
     notes = serializers.CharField(max_length=500, required=False, allow_blank=True)
 
 

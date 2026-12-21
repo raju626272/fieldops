@@ -184,10 +184,19 @@ def _dashboard_context(request, *, platform=False):
         critical=Count("pk", filter=Q(severity="CRITICAL"), distinct=True),
         high=Count("pk", filter=Q(severity__in=("HIGH", "CRITICAL")), distinct=True),
     )
+    unassigned_count = active_requests.filter(assigned_team="").exclude(
+        work_orders__assigned_to__isnull=False
+    ).count()
     wo_agg = open_work_orders.order_by().aggregate(
         work_orders=Count("pk", distinct=True),
         overdue_work_orders=Count("pk", filter=Q(due_at__lt=now), distinct=True),
     )
+    sla_breaches_count = (
+        len(open_breaches)
+        if can["sla"] and len(open_breaches) < 10
+        else (breaches.filter(status=SLABreach.Status.OPEN).count() if can["sla"] else 0)
+    )
+    sla_risk_count = len(at_risk) if len(at_risk) < 10 else sla_risk.count()
     return {
         "platform": platform, "dashboard_title": title, "role_keys": role_keys,
         "requests": request_rows, "work_orders": work_order_rows, "parts": parts,
@@ -201,10 +210,10 @@ def _dashboard_context(request, *, platform=False):
             "open": req_agg["open"] or 0,
             "critical": req_agg["critical"] or 0,
             "high": req_agg["high"] or 0,
-            "unassigned": active_requests.filter(assigned_team="").exclude(work_orders__assigned_to__isnull=False).count(),
+            "unassigned": unassigned_count,
             "downtime": active_downtime.count(), "planning": waiting_planning.count(),
-            "work_orders": wo_agg["work_orders"] or 0, "sla_risk": sla_risk.count(),
-            "sla_breaches": breaches.filter(status=SLABreach.Status.OPEN).count(),
+            "work_orders": wo_agg["work_orders"] or 0, "sla_risk": sla_risk_count,
+            "sla_breaches": sla_breaches_count,
             "overdue_work_orders": wo_agg["overdue_work_orders"] or 0,
             "organizations": requests.values("organization_id").distinct().count() if platform else 1,
         },

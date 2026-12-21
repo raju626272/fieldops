@@ -63,13 +63,21 @@ def get_status_label(status: str) -> str:
 
 
 def get_portal_account(membership: Membership | None) -> PortalAccount | None:
-    """Returns the portal account for the given membership, if any."""
+    """Returns the portal account for the given membership, if any (request-memoized)."""
     if membership is None:
         return None
-    return PortalAccount.objects.for_organization(membership.organization_id).filter(
+    from apps.rbac import cache as rbac_cache
+
+    bucket = rbac_cache.get_request_bucket("portal_accounts")
+    if bucket is not None and membership.pk in bucket:
+        return bucket[membership.pk]
+    account = PortalAccount.objects.for_organization(membership.organization_id).filter(
         organization_id=membership.organization_id,
         membership=membership,
     ).select_related("membership", "membership__user", "organization").first()
+    if bucket is not None:
+        bucket[membership.pk] = account
+    return account
 
 
 def get_portal_account_by_id(organization: Organization, account_id: str | uuid.UUID) -> PortalAccount | None:
@@ -183,8 +191,14 @@ def granted_assets_for(membership: Membership | None):
         from apps.assets.models import Asset
         return Asset.objects.none()
     if account.auto_grant_assets:
-        from .services import sync_portal_grants_for_account
-        sync_portal_grants_for_account(account)
+        from apps.rbac import cache as rbac_cache
+
+        synced_bucket = rbac_cache.get_request_bucket("portal_grants_synced")
+        if synced_bucket is None or account.pk not in synced_bucket:
+            from .services import sync_portal_grants_for_account
+            sync_portal_grants_for_account(account)
+            if synced_bucket is not None:
+                synced_bucket[account.pk] = True
     from apps.assets.models import Asset
     return (
         Asset.objects.for_organization(membership.organization)
