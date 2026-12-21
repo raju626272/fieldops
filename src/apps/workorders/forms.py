@@ -13,7 +13,7 @@ from apps.sites.models import Site
 from apps.tenancy.models import Membership
 from apps.ui.forms import BootstrapFormMixin, validate_work_text
 
-from .assignment_rules import available_technicians
+from .assignment_rules import available_technicians, eligible_technicians
 from .models import WorkOrder
 
 
@@ -489,8 +489,16 @@ class AssignForm(BootstrapFormMixin, forms.Form):
         if work_order is not None:
             self.initial.setdefault("scheduled_start", work_order.planned_start)
             self.initial.setdefault("scheduled_end", work_order.planned_end)
-        self.fields["assigned_to"].queryset = (available_technicians(work_order)
-            if work_order is not None else Membership.objects.none())
+        # Keep GET dropdown focused on slot-available technicians, while POST/bound validation
+        # permits eligible site technicians so adjusted time slots succeed and concurrent races
+        # reach services.assign_work_order() to report explicit conflict/capacity domain errors.
+        if work_order is None:
+            qs = Membership.objects.none()
+        elif self.is_bound:
+            qs = eligible_technicians(work_order)
+        else:
+            qs = available_technicians(work_order)
+        self.fields["assigned_to"].queryset = qs
         self.fields["assigned_to"].label_from_instance = lambda member: (
             f"{member.user.full_name} · {member.user.email}")
         self.fields["assigned_to"].help_text = ""

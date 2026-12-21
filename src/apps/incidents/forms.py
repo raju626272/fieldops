@@ -31,7 +31,12 @@ class RequestForm(BootstrapFormMixin, forms.Form):
     asset = _AssetChoice(queryset=Asset.objects.none(), label="Asset")
     kind = forms.ChoiceField(choices=ServiceRequest.Kind.choices, label="Type")
     title = forms.CharField(max_length=200, help_text="What failed or what is needed?")
-    description = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 3}))
+    description = forms.CharField(
+        max_length=5000,
+        required=False,
+        error_messages={"max_length": "Description must be 5,000 characters or fewer."},
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
     severity = forms.ChoiceField(choices=ServiceRequest.Severity.choices, initial="MEDIUM")
     service_impact = forms.ChoiceField(choices=ServiceRequest.Impact.choices, label="Service impact")
     impact_notes = forms.CharField(max_length=500, required=False, label="Impact notes")
@@ -67,6 +72,8 @@ class RequestForm(BootstrapFormMixin, forms.Form):
 
     def clean_description(self):
         description = (self.cleaned_data.get("description") or "").strip()
+        if len(description) > 5000:
+            raise forms.ValidationError("Description must be 5,000 characters or fewer.")
         if description:
             validate_alphabetical_description(description, field_label="Description")
         return description
