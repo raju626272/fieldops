@@ -224,11 +224,11 @@ class ScheduleCreateView(PmBase):
 
     def get(self, request, pk):
         plan = self._plan(request, pk)
-        return self._page(request, plan, ScheduleForm(meters=_meters(plan)))
+        return self._page(request, plan, ScheduleForm(meters=_meters(plan), site=plan.site))
 
     def post(self, request, pk):
         plan = self._plan(request, pk)
-        form = ScheduleForm(request.POST, meters=_meters(plan))
+        form = ScheduleForm(request.POST, meters=_meters(plan), site=plan.site)
         if form.is_valid():
             try:
                 sch = services.create_schedule(plan, actor=request.user, request=request, **form.cleaned_data)

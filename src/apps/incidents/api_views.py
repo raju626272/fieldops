@@ -38,6 +38,16 @@ class ServiceRequestCommentWriteSerializer(serializers.Serializer):
     body = serializers.CharField(max_length=5000, trim_whitespace=True)
     is_internal = serializers.BooleanField(required=False, default=False)
 
+    def validate_body(self, value: str) -> str:
+        from apps.ui.forms import _HTML_TAG_RE
+
+        body = (value or "").strip()
+        if not body:
+            raise serializers.ValidationError("Comment message cannot be empty.")
+        if _HTML_TAG_RE.search(body):
+            raise serializers.ValidationError("Comment cannot contain HTML tags or script injection patterns.")
+        return body
+
 
 class ServiceRequestCommentSerializer(serializers.ModelSerializer):
     author_display = serializers.CharField(read_only=True)
@@ -216,6 +226,14 @@ class LinkDuplicateSerializer(serializers.Serializer):
 class RequestTransitionSerializer(serializers.Serializer):
     action = serializers.ChoiceField(choices=sorted(ACTION_PERMISSIONS))
     reason = serializers.CharField(max_length=500, required=False, allow_blank=True)
+
+    def validate_reason(self, value: str) -> str:
+        from apps.ui.forms import _HTML_TAG_RE
+
+        reason = (value or "").strip()
+        if reason and _HTML_TAG_RE.search(reason):
+            raise serializers.ValidationError("Reason cannot contain HTML tags or script injection patterns.")
+        return reason
 
 
 

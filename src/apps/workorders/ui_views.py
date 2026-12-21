@@ -24,7 +24,7 @@ from apps.ui.mixins import TenantPermissionMixin
 from apps.ui.utils import TECHNICIAN_ROLE_KEYS, is_technician_membership
 
 from . import services
-from .assignment_rules import available_technicians, schedule_warnings
+from .assignment_rules import eligible_technicians, schedule_warnings
 from .checklist_adapter import get_checklist_summaries, get_checklist_summary
 from .forms import (
     AssignForm,
@@ -357,7 +357,7 @@ class ScheduleBoardView(TenantPermissionMixin, View):
                                any(item["operation"] == "start" for item in
                                    services.allowed_actions(order, request.membership)))
             order.has_active_assignment = hasattr(order, "assignment")
-            order.assignable_technicians = available_technicians(order) if (order.can_assign or order.can_reschedule) else []
+            order.assignable_technicians = eligible_technicians(order) if (order.can_assign or order.can_reschedule) else []
             order.schedule_warnings = schedule_warnings(order)
             order.due_display = (timezone.localtime(order.due_at, _site_zone(order.site)).strftime("%d %b %Y, %H:%M")
                                  if order.due_at else "—")
@@ -450,7 +450,7 @@ class ScheduleBoardView(TenantPermissionMixin, View):
             order.operating_calendar = operating_calendars.get(order.site_id)
         for order in unassigned_orders:
             order.can_assign = rbac.has_permission(request.membership, "work_order.assign", order.site)
-            order.assignable_technicians = available_technicians(order) if order.can_assign else []
+            order.assignable_technicians = eligible_technicians(order) if order.can_assign else []
             for member in order.assignable_technicians:
                 workload = workload_by_member.get(member.pk, {})
                 member.active_job_count = workload.get("active_jobs", 0)

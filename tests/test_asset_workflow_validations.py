@@ -71,7 +71,7 @@ def test_category_form_name_rejects_numbers():
     assert f2.is_valid(), f"Errors: {f2.errors}"
 
 
-def test_asset_status_view_start_maintenance_rejects_numbers():
+def test_asset_status_view_start_maintenance_rejects_pure_numbers():
     asset_id = str(uuid.uuid4())
     factory = RequestFactory()
     request = factory.post(f"/app/assets/{asset_id}/transition/start_maintenance/", {"reason": "546556"})
@@ -90,9 +90,9 @@ def test_asset_status_view_start_maintenance_rejects_numbers():
         resp = view.post(request, pk=asset_id, action="start_maintenance")
 
         assert resp.status_code == 302
-        mock_messages.error.assert_called_once_with(
-            request, "Reason must contain only alphabetical characters and cannot contain numbers."
-        )
+        mock_messages.error.assert_called_once()
+        err_msg = mock_messages.error.call_args[0][1]
+        assert "cannot" in err_msg.lower()
         mock_change_status.assert_not_called()
 
 
@@ -120,15 +120,10 @@ def test_asset_status_view_start_maintenance_accepts_valid_reason():
         assert mock_change_status.call_args[1]["reason"] == "Scheduled motor overhaul"
 
 
-def test_document_remove_view_rejects_numbers_in_reason():
+def test_document_remove_view_allows_alphanumeric_and_rejects_pure_numbers_in_reason():
     doc_id = str(uuid.uuid4())
     asset_id = str(uuid.uuid4())
     factory = RequestFactory()
-    request = factory.post(f"/app/assets/docs/{doc_id}/remove/", {"reason": "Outdated 2024"})
-    request.user = MagicMock(is_authenticated=True)
-    request.tenant_error = None
-    request.membership = MagicMock()
-    request.organization = MagicMock()
 
     view = DocumentRemoveView()
 
@@ -141,11 +136,25 @@ def test_document_remove_view_rejects_numbers_in_reason():
         mock_doc.asset = MagicMock(pk=asset_id)
         mock_get_doc.return_value = mock_doc
 
-        resp = view.post(request, pk=doc_id)
-        assert resp.status_code == 302
-        mock_messages.error.assert_called_once_with(
-            request, "Reason must contain only alphabetical characters and cannot contain numbers."
-        )
+        req_ok = factory.post(f"/app/assets/docs/{doc_id}/remove/", {"reason": "Outdated 2024"})
+        req_ok.user = MagicMock(is_authenticated=True)
+        req_ok.tenant_error = None
+        req_ok.membership = MagicMock()
+        req_ok.organization = MagicMock()
+        resp_ok = view.post(req_ok, pk=doc_id)
+        assert resp_ok.status_code == 302
+        mock_remove_doc.assert_called_once()
+
+        mock_remove_doc.reset_mock()
+        mock_messages.reset_mock()
+        req_bad = factory.post(f"/app/assets/docs/{doc_id}/remove/", {"reason": "546556"})
+        req_bad.user = MagicMock(is_authenticated=True)
+        req_bad.tenant_error = None
+        req_bad.membership = MagicMock()
+        req_bad.organization = MagicMock()
+        resp_bad = view.post(req_bad, pk=doc_id)
+        assert resp_bad.status_code == 302
+        mock_messages.error.assert_called_once()
         mock_remove_doc.assert_not_called()
 
 
@@ -199,10 +208,12 @@ def test_asset_form_name_validation():
     assert 'name' in form.errors
     assert 'at least 2 characters' in form.errors['name'][0]
 
-    form_num = _make_asset_form(data={'name': 'Chiller 12'}, creating=True)
-    assert not form_num.is_valid()
-    assert 'name' in form_num.errors
-    assert 'cannot contain numbers' in form_num.errors['name'][0]
+    form_alpha_num = _make_asset_form(data={'name': 'Retest Pump 42'}, creating=True)
+    assert 'name' not in form_alpha_num.errors
+
+    form_pure_num = _make_asset_form(data={'name': '546556'}, creating=True)
+    assert not form_pure_num.is_valid()
+    assert 'name' in form_pure_num.errors
 
 
 def test_asset_form_description_rejects_numbers():
@@ -211,7 +222,9 @@ def test_asset_form_description_rejects_numbers():
     assert 'cannot contain numbers' in form.errors['description'][0]
 
 
-def test_asset_form_reason_rejects_numbers():
-    form = _make_asset_form(data={'reason': 'Relocated to building 5'}, creating=False)
-    assert 'reason' in form.errors
-    assert 'cannot contain numbers' in form.errors['reason'][0]
+def test_asset_form_reason_allows_alphanumeric_and_rejects_pure_numbers():
+    form_ok = _make_asset_form(data={'reason': 'Relocated to building 5'}, creating=False)
+    assert 'reason' not in form_ok.errors
+
+    form_bad = _make_asset_form(data={'reason': '546556'}, creating=False)
+    assert 'reason' in form_bad.errors

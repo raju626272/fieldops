@@ -339,8 +339,10 @@
         {% for e in page %}
         <tr>
           <td class="text-nowrap small text-body-secondary">
+            {% load tz %}{% timezone "UTC" %}
             <span class="fw-semibold text-dark">{{ e.occurred_at|date:"d M Y" }}</span>
             <div style="font-size: 0.8rem;">{{ e.occurred_at|date:"H:i:s" }} UTC</div>
+            {% endtimezone %}
           </td>
           <td>
             <code>{{ e.action }}</code>

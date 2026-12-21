@@ -701,12 +701,18 @@ class AssetStatusView(AssetBase):
 
     def post(self, request, pk, action):
         asset = _asset(request, pk, "asset.change_status")
+        from django.core.exceptions import ValidationError as DjangoValidationError
+
+        from apps.ui.forms import validate_work_text
+
         reason = (request.POST.get("reason") or "").strip()
         if not reason:
             messages.error(request, "A reason is required for a status change.")
             return redirect("assets:detail", pk=asset.pk)
-        if any(c.isdigit() for c in reason):
-            messages.error(request, "Reason must contain only alphabetical characters and cannot contain numbers.")
+        try:
+            validate_work_text(reason, field_label="Reason")
+        except DjangoValidationError as exc:
+            messages.error(request, exc.message)
             return redirect("assets:detail", pk=asset.pk)
         try:
             services.change_status(asset, action=action, reason=reason,
@@ -755,10 +761,17 @@ class DocumentRemoveView(AssetBase):
     def post(self, request, pk):
         doc = or404(selectors.get_document, request.membership, request.organization, pk)
         need(request, "asset.document.manage", doc.asset.site_id)
+        from django.core.exceptions import ValidationError as DjangoValidationError
+
+        from apps.ui.forms import validate_work_text
+
         reason = (request.POST.get("reason") or "").strip()
-        if any(c.isdigit() for c in reason):
-            messages.error(request, "Reason must contain only alphabetical characters and cannot contain numbers.")
-            return _back(doc.asset, "documents")
+        if reason:
+            try:
+                validate_work_text(reason, field_label="Reason")
+            except DjangoValidationError as exc:
+                messages.error(request, exc.message)
+                return _back(doc.asset, "documents")
         try:
             services.remove_document(doc, reason=reason, actor=request.user, request=request)
             messages.success(request, "Document removed.")

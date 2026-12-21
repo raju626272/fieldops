@@ -182,21 +182,30 @@ class ScanView(LabelBase):
         })
 
     def post(self, request):
-        token = request.POST.get("token", "").strip()
+        from django.urls import NoReverseMatch, reverse
+
+        raw_token = request.POST.get("token", "").strip()
         work_order_id = request.POST.get("work_order") or request.GET.get("work_order")
         action = request.POST.get("action") or request.GET.get("action")
-        if not token:
+        if not raw_token:
             messages.error(request, "Please enter a code or link.")
             return render(request, "identification/scan.html", {
                 "is_report_mode": action == "report",
             })
-        from django.urls import reverse
-        if action == "report":
-            url = reverse("identification:resolve_report", kwargs={"token": token})
-        else:
-            url = reverse("identification:resolve", kwargs={"token": token})
-            if work_order_id:
-                url += f"?work_order={work_order_id}"
+
+        token = services.extract_token(raw_token)
+        if not token or "/" in token or "\\" in token or ".." in token or any(ch.isspace() for ch in token):
+            return render(request, "identification/not_found.html", {"token": raw_token}, status=404)
+
+        try:
+            if action == "report":
+                url = reverse("identification:resolve_report", kwargs={"token": token})
+            else:
+                url = reverse("identification:resolve", kwargs={"token": token})
+                if work_order_id:
+                    url += f"?work_order={work_order_id}"
+        except NoReverseMatch:
+            return render(request, "identification/not_found.html", {"token": raw_token}, status=404)
         return redirect(url)
 
 

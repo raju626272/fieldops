@@ -69,6 +69,22 @@ class PlanWriteSerializer(serializers.Serializer):
     estimated_hours = serializers.DecimalField(max_digits=6, decimal_places=2, required=False, allow_null=True)
     checklist_key = serializers.CharField(max_length=60, required=False, allow_blank=True)
 
+    def validate_name(self, value: str) -> str:
+        from apps.ui.forms import _HTML_TAG_RE
+
+        name = (value or "").strip()
+        if name and _HTML_TAG_RE.search(name):
+            raise serializers.ValidationError("Plan name cannot contain HTML tags or script injection patterns.")
+        return name
+
+    def validate_description(self, value: str) -> str:
+        from apps.ui.forms import _HTML_TAG_RE
+
+        desc = (value or "").strip()
+        if desc and _HTML_TAG_RE.search(desc):
+            raise serializers.ValidationError("Description cannot contain HTML tags or script injection patterns.")
+        return desc
+
 
 class PlanPatchSerializer(PlanWriteSerializer):
     asset = None

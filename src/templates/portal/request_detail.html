@@ -174,15 +174,23 @@
   <!-- Confirm Completion or Reopen Action Card (if eligible and not yet confirmed) -->
   {% if eligible_for_confirmation or eligible_for_reopen %}
   {% if not confirmation %}
-  <div class="card shadow-sm border border-success mb-4" style="border-radius: var(--fx-radius); background: linear-gradient(to right, #f8fff9, #ffffff);">
+  <div class="card shadow-sm border {% if eligible_for_confirmation %}border-success{% else %}border-info{% endif %} mb-4" style="border-radius: var(--fx-radius); {% if eligible_for_confirmation %}background: linear-gradient(to right, #f8fff9, #ffffff);{% endif %}">
     <div class="card-header bg-transparent py-3 border-bottom d-flex align-items-center justify-content-between">
+      {% if eligible_for_confirmation %}
       <div class="fw-bold text-success d-flex align-items-center gap-2">
         {% icon 'check-circle' 20 %} Action Required: Confirm Service Completion
       </div>
       <span class="badge bg-success text-white">Ready for Client Review</span>
+      {% else %}
+      <div class="fw-bold text-info-emphasis d-flex align-items-center gap-2">
+        {% icon 'clock' 20 %} Work Completed — Pending Supervisor Review
+      </div>
+      <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">Awaiting Supervisor Approval</span>
+      {% endif %}
     </div>
     <div class="card-body p-4">
       <div class="mb-3">
+        {% if eligible_for_confirmation %}
         <p class="mb-2 text-body">
           Our service team has completed the required work for reference 
           <strong class="font-monospace text-primary">{{ sr.number }}</strong> on 
@@ -191,6 +199,16 @@
         <p class="small text-body-secondary mb-0">
           Please confirm that the issue has been resolved to your satisfaction. If the problem persists, you may reopen the request for rework.
         </p>
+        {% else %}
+        <p class="mb-2 text-body">
+          Our service team has marked the work for reference 
+          <strong class="font-monospace text-primary">{{ sr.number }}</strong> on 
+          <strong>{{ sr.asset.name }} ({{ sr.asset.asset_tag }})</strong> as completed. It is currently awaiting supervisor review and approval before final closure.
+        </p>
+        <p class="small text-body-secondary mb-0">
+          If the issue persists, you may reopen the request below.
+        </p>
+        {% endif %}
       </div>
 
       {% if eligible_for_confirmation %}

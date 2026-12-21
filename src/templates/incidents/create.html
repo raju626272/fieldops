@@ -217,8 +217,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function runCheck() {
     var assetId = assetSelect ? assetSelect.value : '';
-    var reportText = (descInput ? descInput.value : '').trim() || (titleInput ? titleInput.value : '').trim();
-    if (!assetId || !reportText) {
+    var title = titleInput ? titleInput.value.trim() : '';
+    if (!assetId || !title) {
       if (!serverHasDuplicates) showDuplicates([]);
       return;
     }
@@ -323,7 +323,9 @@ document.addEventListener('DOMContentLoaded', function() {
       }
     });
   }
-  runCheck();
+  if (!document.querySelector('.invalid-feedback, .errorlist, .alert-danger')) {
+    runCheck();
+  }
 });
 </script>
 {% endblock %}

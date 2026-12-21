@@ -38,10 +38,22 @@ class PlanForm(BootstrapFormMixin, forms.Form):
             self.fields["asset"].queryset = assets.exclude(status__in=["RETIRED", "DISPOSED"]).order_by("asset_tag")
 
     def clean_name(self):
+        from apps.ui.forms import _HTML_TAG_RE
+
         name = self.cleaned_data.get("name", "").strip()
         if len(name) < 2:
             raise forms.ValidationError("Plan name must be at least 2 characters.")
+        if _HTML_TAG_RE.search(name):
+            raise forms.ValidationError("Plan name cannot contain HTML tags or script injection patterns.")
         return name
+
+    def clean_description(self):
+        from apps.ui.forms import _HTML_TAG_RE
+
+        desc = (self.cleaned_data.get("description") or "").strip()
+        if desc and _HTML_TAG_RE.search(desc):
+            raise forms.ValidationError("Description cannot contain HTML tags or script injection patterns.")
+        return desc
 
     def clean_estimated_hours(self):
         hours = self.cleaned_data.get("estimated_hours")
@@ -68,10 +80,11 @@ class ScheduleForm(BootstrapFormMixin, forms.Form):
     window_hours = forms.IntegerField(min_value=1, max_value=24, initial=8, label="Window length (hours)")
     reminder_days = forms.IntegerField(min_value=0, max_value=60, initial=0, label="Remind planners ... days before")
 
-    def __init__(self, *args, meters=None, editing=False, trigger_type=None, **kwargs):
+    def __init__(self, *args, meters=None, editing=False, trigger_type=None, site=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["meter"].queryset = meters if meters is not None else AssetMeter.objects.none()
         self.editing = editing
+        self.site = site
         self.trigger_type = trigger_type or (self.data.get("trigger_type") if hasattr(self, "data") else None) or (self.initial.get("trigger_type") if hasattr(self, "initial") else None) or "TIME"
         if editing:
             if "trigger_type" in self.fields:
@@ -96,6 +109,13 @@ class ScheduleForm(BootstrapFormMixin, forms.Form):
             sdate = cleaned.get("start_date")
             if not sdate:
                 self.add_error("start_date", "A start date is required.")
+            elif not self.editing:
+                from django.utils import timezone as dj_tz
+
+                from .services import site_today
+                today = site_today(self.site) if self.site is not None else dj_tz.localdate()
+                if sdate < today:
+                    self.add_error("start_date", "Start date cannot be in the past.")
 
             cleaned["meter"] = None
             cleaned["interval_value"] = None

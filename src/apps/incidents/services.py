@@ -154,9 +154,16 @@ def find_duplicate_incidents(org, *, asset_id, kind: str = "INCIDENT", failure_c
     matched_srs = []
     for sr in requests:
         text_match = False
-        if description.strip() and sr.description.strip():
-            text_match = _report_text_matches(description, sr.description)
-        elif title.strip() and sr.title.strip():
+        has_title = bool(title.strip() and sr.title.strip())
+        has_desc = bool(description.strip() and sr.description.strip())
+        if has_desc:
+            desc_match = _report_text_matches(description, sr.description)
+            if has_title:
+                title_match = _report_text_matches(title, sr.title)
+                text_match = title_match and desc_match
+            else:
+                text_match = desc_match
+        elif has_title:
             text_match = _report_text_matches(title, sr.title)
         if text_match:
             matched_srs.append(sr)
