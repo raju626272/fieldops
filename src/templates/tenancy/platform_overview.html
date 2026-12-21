@@ -31,17 +31,18 @@
 
 <!-- Primary Platform KPI Metrics -->
 <div class="row g-3 mb-4">
+  {% url 'platform_admin:organizations' as orgs_url %}
   <div class="col-12 col-sm-6 col-lg-3">
-    {% include "components/_kpi_card.html" with title="Total Organizations" value=total_orgs subtitle="Registered tenant organizations" tone="primary" icon="building" %}
+    {% include "components/_kpi_card.html" with title="Total Organizations" value=total_orgs subtitle="Registered tenant organizations" tone="primary" icon="building" url=orgs_url %}
   </div>
   <div class="col-12 col-sm-6 col-lg-3">
-    {% include "components/_kpi_card.html" with title="Active Organizations" value=active_orgs subtitle="Operational tenants" tone="success" icon="check-circle" %}
+    {% include "components/_kpi_card.html" with title="Active Organizations" value=active_orgs subtitle="Operational tenants" tone="success" icon="check-circle" url=orgs_url|add:"?status=ACTIVE" %}
   </div>
   <div class="col-12 col-sm-6 col-lg-3">
-    {% include "components/_kpi_card.html" with title="Inactive / Suspended" value=suspended_orgs subtitle="Suspended or pending deletion" tone="warning" icon="clock" %}
+    {% include "components/_kpi_card.html" with title="Inactive / Suspended" value=suspended_orgs subtitle="Suspended or pending deletion" tone="warning" icon="clock" url=orgs_url|add:"?status=SUSPENDED" %}
   </div>
   <div class="col-12 col-sm-6 col-lg-3">
-    {% include "components/_kpi_card.html" with title="Organization Owners" value=total_owners subtitle="Registered organization owners" tone="gold" icon="shield" %}
+    {% include "components/_kpi_card.html" with title="Organization Owners" value=total_owners subtitle="Registered organization owners" tone="gold" icon="shield" url=orgs_url %}
   </div>
 </div>
 

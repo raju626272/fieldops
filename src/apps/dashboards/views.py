@@ -7,6 +7,7 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views import View
 
 from apps.assets.models import Asset
@@ -259,6 +260,35 @@ class DashboardHubView(TenantPermissionMixin, View):
         css_bars = self._compute_css_bars(section, data.get("details", {}))
 
         is_technician = is_technician_membership(request.membership)
+        m = request.membership
+        can_wo = rbac.has_permission_anywhere(m, "work_order.view") or rbac.has_permission_anywhere(m, "work_order.view_assigned")
+        can_inc = rbac.has_permission_anywhere(m, "incident.view") or rbac.has_permission_anywhere(m, "incident.view_assigned")
+        can_asset = rbac.has_permission_anywhere(m, "asset.view")
+        can_maint = rbac.has_permission_anywhere(m, "maintenance.view")
+        can_sla = rbac.has_permission_anywhere(m, "sla.view")
+        can_inv = rbac.has_permission_anywhere(m, "inventory.view")
+        can_inc_dash = can_inc or rbac.has_permission_anywhere(m, "work_order.view") or can_sla or rbac.has_permission_anywhere(m, "audit.view")
+
+        kpi_urls = {
+            "open_work_orders": reverse("workorders:list") if can_wo else "#traceable-records",
+            "overdue_work_orders": reverse("workorders:list") + "?overdue=1" if can_wo else "#traceable-records",
+            "mttr": reverse("workorders:list") + "?status=CLOSED" if can_wo else "#traceable-records",
+            "downtime": reverse("incidents:dashboard") if can_inc_dash else "#traceable-records",
+            "utilization": reverse("dashboards:my_work") if can_wo else "#traceable-records",
+            "pm_compliance": reverse("maintenance:history") if can_maint else "#traceable-records",
+            "sla_breaches": reverse("sla:breaches") if can_sla else "#traceable-records",
+            "total_assets": reverse("assets:list") if can_asset else "#traceable-records",
+            "active_assets": reverse("assets:list") + "?status=ACTIVE" if can_asset else "#traceable-records",
+            "maintenance_assets": reverse("assets:list") + "?status=UNDER_MAINTENANCE" if can_asset else "#traceable-records",
+            "scheduled_pms": reverse("maintenance:due") if can_maint else "#traceable-records",
+            "missed_pms": reverse("maintenance:due") + "?state=DUE" if can_maint else "#traceable-records",
+            "open_requests": reverse("incidents:list") if can_inc else "#traceable-records",
+            "new_requests": reverse("incidents:list") + "?status=NEW" if can_inc else "#traceable-records",
+            "pending_parts_requests": reverse("inventory:requests") + "?status=PENDING" if can_inv else "#traceable-records",
+            "total_stock_lines": reverse("inventory:stock") if can_inv else "#traceable-records",
+            "low_stock_alerts": reverse("inventory:stock") + "?low=1" if can_inv else "#traceable-records",
+            "net_parts_consumed": reverse("inventory:movements") if can_inv else "#traceable-records",
+        }
 
         context = {
             "is_technician": is_technician,
@@ -266,6 +296,7 @@ class DashboardHubView(TenantPermissionMixin, View):
             "section_display": valid_sections[section],
             "sections": permitted_sections,
             "kpis": data.get("kpis", {}),
+            "kpi_urls": kpi_urls,
             "details": data.get("details", {}),
             "data": data,
             "css_bars": css_bars,
@@ -383,10 +414,12 @@ class MyWorkDashboardView(MemberOnlyMixin, View):
 
         is_technician = is_technician_membership(request.membership)
         can_view_hub = rbac.has_permission_anywhere(request.membership, "report.view")
+        can_workspace = rbac.has_permission_anywhere(request.membership, "work_order.view_assigned")
 
         context = {
             "is_technician": is_technician,
             "can_view_hub": can_view_hub,
+            "can_workspace": can_workspace,
             "data": data,
             "kpis": data.get("kpis", {}),
             "trend_bars": _build_completion_trend_bars(data.get("details", {}).get("completion_trend", [])),

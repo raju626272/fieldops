@@ -13,14 +13,15 @@
 <div id="breaches-content" class="w-100">
   <!-- Standardized KPI Cards Row -->
   <div class="row g-3 mb-4" id="breaches-kpi-row">
+    {% url 'sla:breaches' as breaches_url %}
     <div class="col-12 col-md-4">
-      {% include "components/_kpi_card.html" with title="Total Breaches" value=total_breaches|default:0 tone="primary" icon="clipboard" %}
+      {% include "components/_kpi_card.html" with title="Total Breaches" value=total_breaches|default:0 tone="primary" icon="clipboard" url=breaches_url %}
     </div>
     <div class="col-12 col-md-4">
-      {% include "components/_kpi_card.html" with title="Open Breaches" value=open_breaches|default:0 tone="danger" icon="alert-circle" %}
+      {% include "components/_kpi_card.html" with title="Open Breaches" value=open_breaches|default:0 tone="danger" icon="alert-circle" url=breaches_url|add:"?status=OPEN" %}
     </div>
     <div class="col-12 col-md-4">
-      {% include "components/_kpi_card.html" with title="Acknowledged" value=ack_breaches|default:0 tone="info" icon="check" %}
+      {% include "components/_kpi_card.html" with title="Acknowledged" value=ack_breaches|default:0 tone="info" icon="check" url=breaches_url|add:"?status=ACKNOWLEDGED" %}
     </div>
   </div>
 

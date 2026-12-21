@@ -248,7 +248,13 @@ class ProfileListView(SlaBase):
         total_profiles = base_profiles.count()
         active_profiles = base_profiles.filter(is_active=True).count()
         inactive_profiles = total_profiles - active_profiles
-        page = _paged(request, base_profiles.prefetch_related("targets"))
+        qs = base_profiles
+        active_param = (request.GET.get("active") or "").strip()
+        if active_param in ("1", "true"):
+            qs = qs.filter(is_active=True)
+        elif active_param in ("0", "false"):
+            qs = qs.filter(is_active=False)
+        page = _paged(request, qs.prefetch_related("targets"))
         return render(request, "sla/profiles.html", {
             "page": page,
             "can_manage": rbac.has_permission_anywhere(request.membership, PERM_SLA_MANAGE),

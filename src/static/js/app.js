@@ -112,12 +112,26 @@ document.addEventListener("click", function (e) {
   }
 });
 
-// Close mobile navigation drawer on Escape key
+// Close mobile navigation drawer on Escape key and activate keyboard-accessible drilldown KPI cards
 document.addEventListener("keydown", function (e) {
   if (e.key === "Escape") {
     var l = document.getElementById("fx-layout");
     if (l && l.classList.contains("fx-nav-open")) {
       l.classList.remove("fx-nav-open");
+    }
+    return;
+  }
+  if (e.key === "Enter" || e.key === " ") {
+    var drill = e.target.closest("[data-drilldown-url]");
+    if (drill && drill.getAttribute("data-drilldown-url") && !e.target.closest("a, button, input, select, textarea")) {
+      e.preventDefault();
+      window.location.href = drill.getAttribute("data-drilldown-url");
+      return;
+    }
+    var modalTrigger = e.target.closest("[role='button'][data-bs-toggle='modal']");
+    if (modalTrigger && !e.target.closest("a, button")) {
+      e.preventDefault();
+      modalTrigger.click();
     }
   }
 });

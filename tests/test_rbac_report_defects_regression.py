@@ -206,3 +206,101 @@ def test_client_requester_blocked_from_internal_incidents_ui_but_uses_portal(
     tech = make_member(org_a, "tech.inc@alpha.test", "technician")
     client.force_login(tech.user)
     assert client.get("/app/incidents/").status_code == 200
+
+
+# ---------------------------------------------------------------------------
+# R5: Notifications API client isolation (RBAC-368) & cross-module view grants
+#     (RBAC-129, 130, 135, 146, 157, 322, 333, 371, 372, 377, 448)
+# ---------------------------------------------------------------------------
+
+
+def test_notifications_api_blocked_for_client_requester_list_and_retrieve(
+    as_user, org_a, make_member
+):
+    """RBAC-368: Client / Requester must receive 403 on internal notification list/detail APIs."""
+    cm = _make_portal_client(make_member, org_a, "client.notifapi@acme.test")
+    n = Notification.objects.create(
+        organization=org_a,
+        recipient=cm.user,
+        title="Portal update",
+        body="Technician scheduled.",
+        link="",
+    )
+
+    api = as_user(cm.user, org_a)
+    assert api.get("/api/v1/notifications/").status_code == 403
+    assert api.get(f"/api/v1/notifications/{n.pk}/").status_code == 403
+
+    # Internal staff members still read their notifications normally
+    tech = make_member(org_a, "tech.notifapi@alpha.test", "technician")
+    assert as_user(tech.user, org_a).get("/api/v1/notifications/").status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("role_key", "allowed_ui_urls", "allowed_api_urls", "denied_write_urls"),
+    [
+        (
+            "asset_manager",
+            ["/app/maintenance/plans/"],
+            ["/api/v1/maintenance-plans/"],
+            ["/app/maintenance/plans/new/"],
+        ),
+        (
+            "service_dispatcher",
+            ["/app/maintenance/plans/", "/app/contracts/agreements/"],
+            ["/api/v1/maintenance-plans/", "/api/v1/agreements/"],
+            ["/app/maintenance/plans/new/", "/app/contracts/agreements/new/"],
+        ),
+        (
+            "service_manager",
+            [
+                "/app/maintenance/plans/",
+                "/app/inventory/parts/",
+                "/app/inventory/warehouses/",
+            ],
+            [
+                "/api/v1/maintenance-plans/",
+                "/api/v1/parts/",
+                "/api/v1/warehouses/",
+            ],
+            [
+                "/app/maintenance/plans/new/",
+                "/app/inventory/parts/new/",
+                "/app/inventory/warehouses/new/",
+            ],
+        ),
+    ],
+)
+def test_operational_roles_read_cross_module_views_without_write_escalation(
+    client, as_user, org_a, make_member, role_key, allowed_ui_urls, allowed_api_urls, denied_write_urls
+):
+    """Cross-module read permissions allow list/API viewing while write endpoints remain 403."""
+    m = make_member(org_a, f"{role_key}.retest@alpha.test", role_key)
+    client.force_login(m.user)
+    api = as_user(m.user, org_a)
+
+    for url in allowed_ui_urls:
+        assert client.get(url).status_code == 200, url
+    for url in allowed_api_urls:
+        assert api.get(url).status_code == 200, url
+    for url in denied_write_urls:
+        assert client.get(url).status_code == 403, url
+
+
+def test_seed_system_roles_additively_syncs_existing_organization(org_a):
+    """Additive resync restores missing template permissions (e.g. after deploy) and invalidates cache."""
+    from apps.rbac import services as rbac_services
+    from apps.rbac.models import Role, RolePermission
+
+    svc_role = Role.objects.unscoped().get(organization=org_a, system_key="service_manager")
+    RolePermission.objects.filter(
+        role=svc_role,
+        permission__code__in=("maintenance.view", "inventory.view", "inventory.part.view"),
+    ).delete()
+
+    rbac_services.seed_system_roles(org_a, prune_extra=False)
+
+    synced_codes = set(
+        RolePermission.objects.filter(role=svc_role).values_list("permission__code", flat=True)
+    )
+    assert {"maintenance.view", "inventory.view", "inventory.part.view"} <= synced_codes

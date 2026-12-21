@@ -1,5 +1,5 @@
 <div class="col-12 col-sm-6 col-lg-3">
-  <div class="card fx-kpi-card h-100 p-3 d-flex flex-column justify-content-between shadow-sm border-0"
+  <div class="card fx-kpi-card{% if title == 'Mean Time Between Failures' or modal_target or drilldown_url %} fx-kpi-card--clickable{% endif %} h-100 p-3 d-flex flex-column justify-content-between shadow-sm border-0"
        style="border-left: 4px solid var(--fx-accent) !important; border-radius: 10px; background: #ffffff;{% if title == 'Mean Time Between Failures' or modal_target or drilldown_url %} cursor: pointer;{% endif %}"
        {% if title == 'Mean Time Between Failures' %}
        data-bs-toggle="modal" data-bs-target="#mtbfModal" role="button" tabindex="0"
@@ -7,7 +7,7 @@
        {% elif modal_target %}
        data-bs-toggle="modal" data-bs-target="{{ modal_target }}" role="button" tabindex="0"
        {% elif drilldown_url %}
-       data-drilldown-url="{{ drilldown_url }}" role="button" tabindex="0"
+       data-drilldown-url="{{ drilldown_url }}" role="link" tabindex="0"{% if hint %} title="{{ hint }}"{% endif %}
        {% endif %}>
     <div>
       <div class="d-flex justify-content-between align-items-start mb-2">

@@ -61,12 +61,13 @@
   <section id="wo-status-cards" class="wo-status-grid" aria-label="Work order counts by workflow status"
            hx-get="{{ request.get_full_path }}" hx-trigger="workOrderChanged from:body" hx-select="#wo-status-cards" hx-swap="outerHTML">
     {% for item in status_cards %}
-      <div class="wo-status-card status-{{ item.code|lower }} {% if item.selected %}is-selected{% endif %}"
+      <a href="{% if item.selected %}{% url 'workorders:list' %}{% else %}{% url 'workorders:list' %}?status={{ item.code }}{% endif %}"
+         class="wo-status-card status-{{ item.code|lower }} {% if item.selected %}is-selected{% endif %}"
          aria-label="{{ item.count }} {{ item.label }} work orders">
         <span class="wo-status-count">{{ item.count }}</span>
         <span class="wo-status-label">{{ item.label }}</span>
         <span class="wo-status-rule" aria-hidden="true"></span>
-      </div>
+      </a>
     {% endfor %}
   </section>
 

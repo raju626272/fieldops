@@ -136,47 +136,56 @@
     </div>
     <div class="card-body p-4">
       <div class="row g-3 mb-4">
+        {% url 'workspace:job_detail' work_order.pk as job_detail_url %}
         <!-- KPI 1: Labor -->
         <div class="col-6 col-md-3">
-          <div class="completion-kpi-card text-center">
-            <div class="text-primary mb-1">{% icon 'clock' 22 %}</div>
-            <div class="h4 fw-bold mb-0">{{ total_labor_hours }} hrs</div>
-            <div class="small text-muted">Labor Logged ({{ labor_entries|length }} entry)</div>
-          </div>
+          <a href="{% if labor_entries %}#completion-labor-section{% else %}{{ job_detail_url }}#onSiteLaborForm{% endif %}" class="fx-kpi-link d-block h-100 text-decoration-none text-reset" title="View recorded labor entries">
+            <div class="completion-kpi-card fx-kpi-card fx-kpi-card--clickable h-100 text-center">
+              <div class="text-primary mb-1">{% icon 'clock' 22 %}</div>
+              <div class="h4 fw-bold mb-0">{{ total_labor_hours }} hrs</div>
+              <div class="small text-muted">Labor Logged ({{ labor_entries|length }} entry)</div>
+            </div>
+          </a>
         </div>
         <!-- KPI 2: Parts -->
         <div class="col-6 col-md-3">
-          <div class="completion-kpi-card text-center">
-            <div class="text-info mb-1">{% icon 'package' 22 %}</div>
-            <div class="h4 fw-bold mb-0">{{ consumed_parts|length }}</div>
-            <div class="small text-muted">Parts Consumed</div>
-          </div>
+          <a href="{% if part_lines %}#completion-parts-section{% else %}{{ job_detail_url }}#parts-consumption-section{% endif %}" class="fx-kpi-link d-block h-100 text-decoration-none text-reset" title="View allocated and consumed parts">
+            <div class="completion-kpi-card fx-kpi-card fx-kpi-card--clickable h-100 text-center">
+              <div class="text-info mb-1">{% icon 'package' 22 %}</div>
+              <div class="h4 fw-bold mb-0">{{ consumed_parts|length }}</div>
+              <div class="small text-muted">Parts Consumed</div>
+            </div>
+          </a>
         </div>
         <!-- KPI 3: Checklists -->
         <div class="col-6 col-md-3">
-          <div class="completion-kpi-card text-center">
-            <div class="{% if checklist_is_ready %}text-success{% else %}text-warning{% endif %} mb-1">
-              {% icon 'check-square' 22 %}
+          <a href="{{ job_detail_url }}" class="fx-kpi-link d-block h-100 text-decoration-none text-reset" title="Open job checklist execution details">
+            <div class="completion-kpi-card fx-kpi-card fx-kpi-card--clickable h-100 text-center">
+              <div class="{% if checklist_is_ready %}text-success{% else %}text-warning{% endif %} mb-1">
+                {% icon 'check-square' 22 %}
+              </div>
+              <div class="h5 fw-bold mb-0">{% if not checklist_required %}N/A{% elif checklist_is_ready %}VALIDATED{% else %}PENDING{% endif %}</div>
+              <div class="small text-muted">Checklist Engine</div>
             </div>
-            <div class="h5 fw-bold mb-0">{% if not checklist_required %}N/A{% elif checklist_is_ready %}VALIDATED{% else %}PENDING{% endif %}</div>
-            <div class="small text-muted">Checklist Engine</div>
-          </div>
+          </a>
         </div>
         <!-- KPI 4: Evidence Photos -->
         <div class="col-6 col-md-3">
-          <div class="completion-kpi-card text-center">
-            <div class="{% if evidence_is_ready %}text-success{% else %}text-danger{% endif %} mb-1">
-              {% icon 'image' 22 %}
+          <a href="{% if not is_completed %}#completion-evidence-section{% else %}{{ job_detail_url }}#evidence-section{% endif %}" class="fx-kpi-link d-block h-100 text-decoration-none text-reset" title="View or upload job evidence files">
+            <div class="completion-kpi-card fx-kpi-card fx-kpi-card--clickable h-100 text-center">
+              <div class="{% if evidence_is_ready %}text-success{% else %}text-danger{% endif %} mb-1">
+                {% icon 'image' 22 %}
+              </div>
+              <div class="h4 fw-bold mb-0">{{ evidence|length }}</div>
+              <div class="small text-muted">Evidence Files</div>
             </div>
-            <div class="h4 fw-bold mb-0">{{ evidence|length }}</div>
-            <div class="small text-muted">Evidence Files</div>
-          </div>
+          </a>
         </div>
       </div>
 
       <!-- Parts Ledger Summary (if any) -->
       {% if part_lines %}
-        <div class="mb-3">
+        <div class="mb-3" id="completion-parts-section">
           <h6 class="small fw-bold text-uppercase text-secondary mb-2">Allocated Parts & Materials Consumed</h6>
           <div class="table-responsive border rounded">
             <table class="table table-sm table-hover align-middle mb-0">
@@ -217,7 +226,7 @@
 
       <!-- Labor Breakdown (if any) -->
       {% if labor_entries %}
-        <div>
+        <div id="completion-labor-section">
           <h6 class="small fw-bold text-uppercase text-secondary mb-2">Recorded Technician Labor</h6>
           <div class="list-group list-group-flush border rounded small">
             {% for lb in labor_entries %}
@@ -244,7 +253,7 @@
       <input type="hidden" name="signature_data" id="signatureData">
 
       <!-- 2. Final Photo Evidence Card -->
-      <div class="card shadow-sm border mb-4">
+      <div class="card shadow-sm border mb-4" id="completion-evidence-section">
         <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
           <h5 class="card-title mb-0 fw-bold d-flex align-items-center gap-2">
             {% icon 'camera' 18 %} 2. Final Photo Evidence

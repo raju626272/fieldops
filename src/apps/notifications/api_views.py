@@ -7,6 +7,7 @@ from rest_framework.response import Response
 
 from apps.core.exceptions import NotFound, ValidationFailed
 from apps.tenancy.api import TenantAPIMixin
+from apps.ui.utils import is_client_membership
 
 from .models import Notification
 
@@ -23,6 +24,13 @@ class NotificationViewSet(TenantAPIMixin, viewsets.ReadOnlyModelViewSet):
     serializer_class = NotificationSerializer
     permission_map = {"list": "__member__", "retrieve": "__member__", "read": "__member__", "read_all": "__member__"}
     filterset_fields: list = []
+
+    def check_permissions(self, request):
+        super().check_permissions(request)
+        if getattr(self, "action", None) in ("list", "retrieve") and is_client_membership(
+            getattr(request, "membership", None)
+        ):
+            raise PermissionDenied("Client portal accounts cannot access internal staff notifications.")
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):

@@ -76,33 +76,33 @@
 <!-- KPI Metric Cards Grid -->
 <div class="row g-3 mb-4">
   {% if section == "operations" %}
-    {% include "dashboards/_kpi_card.html" with title="Open Work Orders" value=kpis.open_work_orders unit="active" hint="Non-terminal work orders in pipeline" %}
-    {% include "dashboards/_kpi_card.html" with title="Overdue Orders" value=kpis.overdue_work_orders unit="orders" hint="Active jobs past planned completion end" %}
-    {% include "dashboards/_kpi_card.html" with title="Mean Time To Repair" value=kpis.mttr unit="hours" hint="Average duration of restored outages" %}
-    {% include "dashboards/_kpi_card.html" with title="Total Downtime" value=kpis.downtime_hours unit="hours" hint="Equipment outage overlap in window" %}
-    {% include "dashboards/_kpi_card.html" with title="Technician Utilization" value=kpis.technician_utilization unit="capacity" hint="Logged labor vs 8h capacity" %}
-    {% include "dashboards/_kpi_card.html" with title="PM Compliance" value=kpis.pm_compliance unit="target" hint="On-time completed preventive cycles" %}
-    {% include "dashboards/_kpi_card.html" with title="SLA Breaches" value=kpis.sla_breaches unit="breaches" hint="Missed response/resolution targets" %}
+    {% include "dashboards/_kpi_card.html" with title="Open Work Orders" value=kpis.open_work_orders unit="active" hint="Non-terminal work orders in pipeline" drilldown_url=kpi_urls.open_work_orders %}
+    {% include "dashboards/_kpi_card.html" with title="Overdue Orders" value=kpis.overdue_work_orders unit="orders" hint="Active jobs past planned completion end" drilldown_url=kpi_urls.overdue_work_orders %}
+    {% include "dashboards/_kpi_card.html" with title="Mean Time To Repair" value=kpis.mttr unit="hours" hint="Average duration of restored outages" drilldown_url=kpi_urls.mttr %}
+    {% include "dashboards/_kpi_card.html" with title="Total Downtime" value=kpis.downtime_hours unit="hours" hint="Equipment outage overlap in window" drilldown_url=kpi_urls.downtime %}
+    {% include "dashboards/_kpi_card.html" with title="Technician Utilization" value=kpis.technician_utilization unit="capacity" hint="Logged labor vs 8h capacity" drilldown_url=kpi_urls.utilization %}
+    {% include "dashboards/_kpi_card.html" with title="PM Compliance" value=kpis.pm_compliance unit="target" hint="On-time completed preventive cycles" drilldown_url=kpi_urls.pm_compliance %}
+    {% include "dashboards/_kpi_card.html" with title="SLA Breaches" value=kpis.sla_breaches unit="breaches" hint="Missed response/resolution targets" drilldown_url=kpi_urls.sla_breaches %}
   {% elif section == "assets" %}
-    {% include "dashboards/_kpi_card.html" with title="Total Assets" value=kpis.total_assets unit="registered" hint="Assets registered in scope" %}
-    {% include "dashboards/_kpi_card.html" with title="Active Assets" value=kpis.active_assets unit="operational" hint="Operational assets" %}
-    {% include "dashboards/_kpi_card.html" with title="In Maintenance" value=kpis.maintenance_assets unit="servicing" hint="Assets under repair" %}
-    {% include "dashboards/_kpi_card.html" with title="Downtime Hours" value=kpis.downtime_hours unit="hours" hint="Total equipment downtime in period" %}
+    {% include "dashboards/_kpi_card.html" with title="Total Assets" value=kpis.total_assets unit="registered" hint="Assets registered in scope" drilldown_url=kpi_urls.total_assets %}
+    {% include "dashboards/_kpi_card.html" with title="Active Assets" value=kpis.active_assets unit="operational" hint="Operational assets" drilldown_url=kpi_urls.active_assets %}
+    {% include "dashboards/_kpi_card.html" with title="In Maintenance" value=kpis.maintenance_assets unit="servicing" hint="Assets under repair" drilldown_url=kpi_urls.maintenance_assets %}
+    {% include "dashboards/_kpi_card.html" with title="Downtime Hours" value=kpis.downtime_hours unit="hours" hint="Total equipment downtime in period" drilldown_url=kpi_urls.downtime %}
     {% include "dashboards/_kpi_card.html" with title="Mean Time Between Failures" value=kpis.mtbf unit="hours" hint="Operating time per breakdown" %}
   {% elif section == "maintenance" %}
-    {% include "dashboards/_kpi_card.html" with title="PM Compliance" value=kpis.pm_compliance unit="rate" hint="Preventive maintenance delivery compliance" %}
-    {% include "dashboards/_kpi_card.html" with title="Scheduled PMs" value=kpis.scheduled_pms unit="due" hint="Total PM orders due in window" %}
-    {% include "dashboards/_kpi_card.html" with title="On-Time PMs" value=kpis.on_time_pms unit="orders" hint="Delivered on or before due date" %}
-    {% include "dashboards/_kpi_card.html" with title="Missed / Late PMs" value=kpis.missed_pms unit="orders" hint="Late or uncompleted PM cycles" %}
+    {% include "dashboards/_kpi_card.html" with title="PM Compliance" value=kpis.pm_compliance unit="rate" hint="Preventive maintenance delivery compliance" drilldown_url=kpi_urls.pm_compliance %}
+    {% include "dashboards/_kpi_card.html" with title="Scheduled PMs" value=kpis.scheduled_pms unit="due" hint="Total PM orders due in window" drilldown_url=kpi_urls.scheduled_pms %}
+    {% include "dashboards/_kpi_card.html" with title="On-Time PMs" value=kpis.on_time_pms unit="orders" hint="Delivered on or before due date" drilldown_url=kpi_urls.pm_compliance %}
+    {% include "dashboards/_kpi_card.html" with title="Missed / Late PMs" value=kpis.missed_pms unit="orders" hint="Late or uncompleted PM cycles" drilldown_url=kpi_urls.missed_pms %}
   {% elif section == "service" %}
-    {% include "dashboards/_kpi_card.html" with title="Open Service Requests" value=kpis.open_requests unit="active" hint="Unresolved breakdown incidents" %}
-    {% include "dashboards/_kpi_card.html" with title="New Requests" value=kpis.new_requests_in_window unit="reported" hint="New incident calls in window" %}
-    {% include "dashboards/_kpi_card.html" with title="SLA Breaches" value=kpis.sla_breaches unit="breaches" hint="Target SLA commitment breaches" %}
+    {% include "dashboards/_kpi_card.html" with title="Open Service Requests" value=kpis.open_requests unit="active" hint="Unresolved breakdown incidents" drilldown_url=kpi_urls.open_requests %}
+    {% include "dashboards/_kpi_card.html" with title="New Requests" value=kpis.new_requests_in_window unit="reported" hint="New incident calls in window" drilldown_url=kpi_urls.new_requests %}
+    {% include "dashboards/_kpi_card.html" with title="SLA Breaches" value=kpis.sla_breaches unit="breaches" hint="Target SLA commitment breaches" drilldown_url=kpi_urls.sla_breaches %}
   {% elif section == "inventory" %}
-    {% include "dashboards/_kpi_card.html" with title="Pending Requests" value=kpis.pending_parts_requests unit="requests" hint="Technician part requests awaiting fulfillment" %}
-    {% include "dashboards/_kpi_card.html" with title="Stocked SKU Lines" value=kpis.total_stock_lines unit="lines" hint="Total managed parts inventory items" %}
-    {% include "dashboards/_kpi_card.html" with title="Low Stock Alerts" value=kpis.low_stock_alerts unit="items" hint="Items below reorder point" %}
-    {% include "dashboards/_kpi_card.html" with title="Net Parts Consumed" value=kpis.net_parts_consumed unit="ledger" hint="Issues minus returns to work orders" %}
+    {% include "dashboards/_kpi_card.html" with title="Pending Requests" value=kpis.pending_parts_requests unit="requests" hint="Technician part requests awaiting fulfillment" drilldown_url=kpi_urls.pending_parts_requests %}
+    {% include "dashboards/_kpi_card.html" with title="Stocked SKU Lines" value=kpis.total_stock_lines unit="lines" hint="Total managed parts inventory items" drilldown_url=kpi_urls.total_stock_lines %}
+    {% include "dashboards/_kpi_card.html" with title="Low Stock Alerts" value=kpis.low_stock_alerts unit="items" hint="Items below reorder point" drilldown_url=kpi_urls.low_stock_alerts %}
+    {% include "dashboards/_kpi_card.html" with title="Net Parts Consumed" value=kpis.net_parts_consumed unit="ledger" hint="Issues minus returns to work orders" drilldown_url=kpi_urls.net_parts_consumed %}
   {% endif %}
 </div>
 
@@ -148,7 +148,7 @@
 {% endif %}
 
 <!-- Traceability Drilldown Table -->
-<div class="fx-card p-3 shadow-sm">
+<div class="fx-card p-3 shadow-sm" id="traceable-records">
   <div class="d-flex justify-content-between align-items-center mb-3">
     <h6 class="fw-bold text-uppercase text-body-secondary small mb-0">Traceable Records Drilldown</h6>
     <span class="text-body-secondary small">Real persisted records in current filter window</span>
