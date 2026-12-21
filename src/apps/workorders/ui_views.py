@@ -25,7 +25,7 @@ from apps.ui.utils import TECHNICIAN_ROLE_KEYS, is_technician_membership
 
 from . import services
 from .assignment_rules import available_technicians, schedule_warnings
-from .checklist_adapter import get_checklist_summary
+from .checklist_adapter import get_checklist_summaries, get_checklist_summary
 from .forms import (
     AssignForm,
     ChecklistForm,
@@ -219,16 +219,30 @@ class MyJobsView(TenantPermissionMixin, View):
         state = request.GET.get("status", "")
         if state in dict(WorkOrder.Status.choices):
             qs = qs.filter(status=state)
-        orders = list(qs.select_related("site", "assigned_to__user").order_by("due_at", "planned_start")[:200])
+        qs = qs.select_related("site", "assigned_to__user", "organization").annotate(
+            evidence_count_val=Count("evidence_links", distinct=True)
+        ).order_by("due_at", "planned_start", "-created_at")
+        page = Paginator(qs, 25).get_page(request.GET.get("page"))
+        orders = page.object_list
+        now = timezone.now()
+        summaries = get_checklist_summaries(request.organization, orders)
+        can_record_by_site = {}
         for order in orders:
             order.allowed_actions = services.allowed_actions(order, request.membership)
-            order.overdue = bool(order.due_at and order.due_at < timezone.now())
-            order.checklist_summary = get_checklist_summary(order)
-            order.evidence_count = order.evidence_links.count()
-            order.can_record_work = (order.status in (WorkOrder.Status.IN_PROGRESS, WorkOrder.Status.ON_HOLD)
-                and rbac.has_permission(request.membership, "work_order.record", order.site))
+            order.overdue = bool(order.due_at and order.due_at < now)
+            order.checklist_summary = summaries.get(order.pk) or get_checklist_summary(order)
+            order.evidence_count = getattr(order, "evidence_count_val", 0)
+            if order.status in (WorkOrder.Status.IN_PROGRESS, WorkOrder.Status.ON_HOLD):
+                if order.site_id not in can_record_by_site:
+                    can_record_by_site[order.site_id] = rbac.has_permission(
+                        request.membership, "work_order.record", order.site
+                    )
+                order.can_record_work = can_record_by_site[order.site_id]
+            else:
+                order.can_record_work = False
         return render(request, self.template_name, {
-            "work_orders": orders,
+            "work_orders": page,
+            "page": page,
             "statuses": WorkOrder.Status.choices, "selected_status": state,
         })
 

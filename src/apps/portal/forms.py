@@ -70,11 +70,13 @@ class PortalServiceRequestForm(BootstrapFormMixin, forms.Form):
     description = forms.CharField(
         required=True,
         min_length=3,
+        max_length=5000,
         label="Problem Description",
         help_text="Detailed description of the fault symptoms, observed behavior, or specific service needed.",
         error_messages={
             "required": "Problem Description is required.",
             "min_length": "Problem Description must be at least 3 characters.",
+            "max_length": "Problem Description must be 5,000 characters or fewer.",
         },
         widget=forms.Textarea(attrs={"rows": 4, "placeholder": "Describe what happened, error codes, unusual sounds, leaks, etc."}),
     )
@@ -130,16 +132,15 @@ class PortalServiceRequestForm(BootstrapFormMixin, forms.Form):
     def __init__(self, *args, organization=None, membership=None, **kwargs):
         super().__init__(*args, **kwargs)
         org = organization or (membership.organization if membership else None)
+        asset_list = None
         if membership:
             from . import selectors
-            from .services import _portal_account_site_ids, sync_portal_grants_for_account
+            from .services import _portal_account_site_ids
 
             account = selectors.get_portal_account(membership)
-            if account and account.auto_grant_assets and account.is_enabled:
-                sync_portal_grants_for_account(account)
-
             asset_qs = selectors.granted_assets_for(membership)
-            granted_site_ids = set(asset_qs.values_list("site_id", flat=True).distinct())
+            asset_list = list(asset_qs)
+            granted_site_ids = {a.site_id for a in asset_list}
             allowed_site_ids = _portal_account_site_ids(account) if account else None
 
             if org:
@@ -176,17 +177,22 @@ class PortalServiceRequestForm(BootstrapFormMixin, forms.Form):
                 .select_related("site")
                 .order_by("asset_tag")
             )
+            asset_list = list(asset_qs)
             sites = Site.objects.for_organization(organization).filter(status=Site.Status.ACTIVE).order_by("name", "code")
         else:
             asset_qs = Asset.objects.none()
+            asset_list = []
             sites = Site.objects.none()
 
         self.fields["asset"].queryset = asset_qs
         self.fields["site"].queryset = sites
         self.fields["site"].label_from_instance = lambda s: f"{s.code} · {s.name}" if s.code and s.name else (s.name or s.code)
         self.fields["asset"].widget.option_data = {
-            str(a.pk): {"data-site-id": str(a.site_id)} for a in asset_qs
+            str(a.pk): {"data-site-id": str(a.site_id)} for a in asset_list
         }
+        self.fields["asset"].widget.choices = [
+            ("", self.fields["asset"].empty_label or "---------")
+        ] + [(a.pk, self.fields["asset"].label_from_instance(a)) for a in asset_list]
 
     def clean(self):
         cleaned_data = super().clean()
@@ -290,8 +296,12 @@ class PortalScanRequestForm(BootstrapFormMixin, forms.Form):
     )
     description = forms.CharField(
         required=False,
+        max_length=5000,
         label="Problem Description",
         help_text="Detailed description of the fault symptoms, observed behavior, or specific service needed.",
+        error_messages={
+            "max_length": "Problem Description must be 5,000 characters or fewer.",
+        },
         widget=forms.Textarea(attrs={"rows": 4, "placeholder": "Describe what happened, error codes, unusual sounds, leaks, etc."}),
     )
     severity = forms.ChoiceField(
