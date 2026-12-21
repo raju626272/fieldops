@@ -1289,6 +1289,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const calculateDimensions = () => {
 
+        const vw = window.innerWidth;
+        const containerW = container.clientWidth;
+        if (containerW > 0) {
+          const trackGap = parseFloat(window.getComputedStyle(track).columnGap || window.getComputedStyle(track).gap) || 16;
+          if (vw < 576) {
+            track.style.setProperty('--fx-card-w', `${containerW}px`);
+          } else if (vw < 992) {
+            track.style.setProperty('--fx-card-w', `${Math.floor((containerW - trackGap) / 2)}px`);
+          } else if (vw < 1200) {
+            track.style.setProperty('--fx-card-w', `${Math.floor((containerW - trackGap * 2) / 3)}px`);
+          } else {
+            track.style.removeProperty('--fx-card-w');
+          }
+        }
+
         if (track.children.length > cardCount) {
 
           const firstCard = track.children[0];
@@ -1302,6 +1317,11 @@ document.addEventListener('DOMContentLoaded', () => {
             rowState.singleSetWidth = dist;
 
             rowState.cardStep = dist / cardCount;
+
+            if (rowState.scrollPos >= dist) {
+              rowState.scrollPos = rowState.scrollPos % dist;
+              track.style.transform = `translate3d(${-rowState.scrollPos}px, 0, 0)`;
+            }
 
           }
 
