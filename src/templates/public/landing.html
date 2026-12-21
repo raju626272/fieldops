@@ -2403,17 +2403,17 @@
 
     <div class="d-flex flex-wrap justify-content-center gap-3">
 
-      <a href="{% url 'ui:public_platform_overview' %}" class="fx-cta-btn-gold text-decoration-none">
+      <a href="{% url 'ui:public_features' %}" class="fx-cta-btn-gold text-decoration-none">
 
-        <span>Explore Platform</span>
+        <span>Explore Features</span>
 
         {% icon 'arrow-right' 16 %}
 
       </a>
 
-      <a href="{% url 'ui:public_contact_sales' %}" class="fx-cta-btn-outline text-decoration-none">
+      <a href="{% url 'accounts:login' %}?next=/app/" class="fx-cta-btn-outline text-decoration-none">
 
-        <span>Request a Demo</span>
+        <span>Sign In</span>
 
       </a>
 
