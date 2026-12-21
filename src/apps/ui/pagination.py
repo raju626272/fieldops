@@ -4,14 +4,29 @@ from __future__ import annotations
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 
 
-def paginate_dashboard_queryset(request, queryset, page_param: str = "page", per_page: int = 10):
+class KnownCountPaginator(Paginator):
+    """Paginator subclass that reuses a precomputed total count to avoid a duplicate COUNT(*) query."""
+
+    def __init__(self, object_list, per_page, *, total_count: int | None = None, **kwargs):
+        super().__init__(object_list, per_page, **kwargs)
+        if total_count is not None:
+            self._known_count = int(total_count)
+
+    @property
+    def count(self):
+        if hasattr(self, "_known_count"):
+            return self._known_count
+        return super().count
+
+
+def paginate_dashboard_queryset(request, queryset, page_param: str = "page", per_page: int = 10, total_count: int | None = None):
     """Safely paginate any dashboard queryset or list.
 
     - Clamps invalid or negative page numbers to page 1.
     - Clamps page numbers beyond the max page to paginator.num_pages.
     - Generates a preserved query string omitting ``page_param`` so existing filters are kept in page links.
     """
-    paginator = Paginator(queryset, per_page)
+    paginator = KnownCountPaginator(queryset, per_page, total_count=total_count)
     raw_page = request.GET.get(page_param, "1")
 
     try:

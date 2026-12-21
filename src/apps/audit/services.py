@@ -87,7 +87,7 @@ def record(
             site_id = site_of(target)
     if actor is not None and not getattr(actor, "is_authenticated", True):
         actor = None
-    return AuditLog.objects.create(
+    entry = AuditLog.objects.create(
         organization=organization,
         actor=actor,
         actor_email=getattr(actor, "email", "") or "",
@@ -102,3 +102,12 @@ def record(
         ip_address=client_ip(request),
         request_id=flogging.request_id_var.get() if flogging.request_id_var.get() != "-" else "",
     )
+    if organization is not None:
+        from django.core.cache import cache
+
+        ver_key = f"audit:org_ver:{organization.pk}"
+        try:
+            cache.incr(ver_key)
+        except ValueError:
+            cache.set(ver_key, 1, timeout=300)
+    return entry

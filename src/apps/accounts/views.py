@@ -16,7 +16,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 
 from apps.audit import services as audit
-from apps.core.net import client_ip
+from apps.core.net import axes_username, client_ip
 
 from . import services
 from .forms import EmailAuthenticationForm, ProfileForm, StyledPasswordChangeForm, StyledSetPasswordForm
@@ -50,8 +50,44 @@ def _web_login_ip_cache():
 
 
 def _web_login_ip_key(request) -> str | None:
+    """Throttle bucket for a web-login attempt (DEF-009).
+
+    Failures targeting a *known* account are bucketed per IP+account
+    (mirroring the API login throttle in ``accounts/api.py``), so a noisy
+    neighbour on the same NAT/IP cannot lock out a valid user. Attempts
+    naming an unknown/invalid identifier keep the legacy pure-IP bucket:
+    that spray/stuffing pattern (many invented identifiers from one IP)
+    still trips the IP-level cap exactly as before.
+    """
     ip = client_ip(request) or request.META.get("REMOTE_ADDR")
-    return f"web_login_ip:{ip}" if ip else None
+    if not ip:
+        return None
+    login_id = axes_username(request)
+    if login_id:
+        try:
+            from django.contrib.auth import get_user_model
+
+            user_model = get_user_model()
+            lookup = {f"{user_model.USERNAME_FIELD}__iexact": login_id}
+            if user_model.objects.filter(**lookup).exists():
+                return f"web_login_ip_user:{ip}:{login_id}"
+        except Exception:
+            pass  # fall back to the legacy pure-IP bucket on any lookup error
+    return f"web_login_ip:{ip}"
+
+
+def _clear_web_login_user_failure(request, user) -> None:
+    """Reset the per-IP+account web-login counter after a successful login."""
+    if user is None or not _web_login_throttle_enabled():
+        return
+    ip = client_ip(request) or request.META.get("REMOTE_ADDR")
+    login_id = (getattr(user, "get_username", lambda: "")() or "").strip().lower()
+    if not ip or not login_id:
+        return
+    try:
+        _web_login_ip_cache().delete(f"web_login_ip_user:{ip}:{login_id}")
+    except Exception:
+        pass
 
 
 def _web_login_ip_limits() -> tuple[int, int]:
@@ -147,6 +183,7 @@ class LoginView(auth_views.LoginView):
         user = form.get_user()
         if user:
             services.activate_pending_memberships(user, request=self.request)
+        _clear_web_login_user_failure(self.request, user)
         response = super().form_valid(form)
         self.request.session["_last_activity_ts"] = int(time.time())
         # Remember me cookie persistence: 0 = browser session cookie when unticked

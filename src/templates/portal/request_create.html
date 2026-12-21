@@ -90,7 +90,7 @@
               <label for="{{ form.asset.id_for_label }}" class="form-label fw-semibold">
                 {{ form.asset.label }} <span class="text-danger">*</span>
               </label>
-              {% if form.fields.asset.queryset.count == 0 %}
+              {% if form.asset_count == 0 %}
               <div class="alert alert-warning py-2 px-3 small d-flex align-items-center gap-2 mb-2" role="alert">
                 {% icon 'alert-circle' 16 %}
                 <div>No equipment assets have been linked to your client account yet. Please contact operations support to authorize your facility assets.</div>

@@ -723,6 +723,9 @@ def create_portal_account(
 
     if account.auto_grant_assets and account.is_enabled:
         sync_portal_grants_for_account(account)
+    else:
+        from .selectors import invalidate_portal_grants_cache
+        invalidate_portal_grants_cache(account.organization_id, account.pk)
 
     audit.record(
         "portal.account_created",
@@ -824,6 +827,9 @@ def update_portal_account(
 
     if account.auto_grant_assets and account.is_enabled:
         sync_portal_grants_for_account(account)
+    else:
+        from .selectors import invalidate_portal_grants_cache
+        invalidate_portal_grants_cache(account.organization_id, account.pk)
 
     audit.record(
         "portal.account_updated",
@@ -929,6 +935,8 @@ def sync_portal_grants_for_account(account: PortalAccount) -> int:
     ]
     with transaction.atomic():
         PortalAssetGrant.objects.bulk_create(new_grants, ignore_conflicts=True)
+    from .selectors import invalidate_portal_grants_cache
+    invalidate_portal_grants_cache(account.organization_id, account.pk)
     return len(new_grants)
 
 
@@ -960,6 +968,9 @@ def sync_portal_grants_for_asset(asset: Asset, actor=None) -> int:
         )
         if created:
             granted += 1
+    if granted:
+        from .selectors import invalidate_portal_grants_cache
+        invalidate_portal_grants_cache(asset.organization_id)
     return granted
 
 

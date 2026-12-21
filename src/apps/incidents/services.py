@@ -482,8 +482,12 @@ def update_request(sr: ServiceRequest, *, actor, request=None, **changes) -> Ser
 # --- workflow ------------------------------------------------------------------------------------------------
 
 
-def _apply(sr: ServiceRequest, action: str, *, reason: str, actor, source: str, request=None) -> ServiceRequest:
-    sr = ServiceRequest.objects.select_for_update().get(pk=sr.pk)
+def _apply(sr: ServiceRequest, action: str, *, reason: str, actor, source: str, request=None,
+           _locked: bool = False) -> ServiceRequest:
+    if not _locked:
+        sr = ServiceRequest.objects.select_related("organization", "asset", "site").select_for_update(
+            of=("self",)
+        ).get(pk=sr.pk)
     previous, new = REQUEST_STATUS.apply(sr, action)
     now = timezone.now()
     if action == "triage":
@@ -560,7 +564,9 @@ def create_work_order_for_request(sr: ServiceRequest, *, actor, membership, requ
     from apps.workorders import services as work_orders
     from apps.workorders.models import WorkOrder, WorkOrderEvidence
 
-    sr = ServiceRequest.objects.select_related("asset", "site").select_for_update(of=("self",)).get(pk=sr.pk)
+    sr = ServiceRequest.objects.select_related("organization", "asset", "site").select_for_update(
+        of=("self",)
+    ).get(pk=sr.pk)
     if sr.duplicate_of_id is not None:
         raise Conflict("Cannot create a work order for a linked duplicate incident.", code="duplicate_incident_work_order")
     if sr.status != APPROVED:
@@ -582,13 +588,22 @@ def create_work_order_for_request(sr: ServiceRequest, *, actor, membership, requ
         work_type=plan.pop("work_type", None), title=plan.pop("title", None) or sr.title,
         description=plan.pop("description", None) or sr.description,
         priority=plan.pop("priority", None) or _SEVERITY_TO_PRIORITY.get(sr.severity, "MEDIUM"), **plan)
-    linked_ids = []
-    for attachment in source_attachments:
-        WorkOrderEvidence.objects.get_or_create(
-            organization=sr.organization, work_order=wo, attachment=attachment,
-            defaults={"linked_by": actor},
-        )
-        linked_ids.append(str(attachment.pk))
+    # One bulk INSERT ... ON CONFLICT DO NOTHING instead of a get_or_create
+    # round-trip per attachment (DEF-005). The (work_order, attachment)
+    # unique constraint gives the same dedupe semantics as get_or_create;
+    # pre-existing links keep their original linked_by, as before.
+    now = timezone.now()
+    WorkOrderEvidence.objects.bulk_create(
+        [
+            WorkOrderEvidence(
+                organization=sr.organization, work_order=wo, attachment=attachment,
+                linked_by=actor, created_at=now, updated_at=now,
+            )
+            for attachment in source_attachments
+        ],
+        ignore_conflicts=True,
+    )
+    linked_ids = [str(attachment.pk) for attachment in source_attachments]
     audit.record(
         "work_order.converted_from_service_request", actor=actor, organization=sr.organization, target=wo,
         metadata={
@@ -600,7 +615,7 @@ def create_work_order_for_request(sr: ServiceRequest, *, actor, membership, requ
             "attachment_count": len(linked_ids), "status": WorkOrder.Status.DRAFT,
         }, request=request,
     )
-    _apply(sr, "link_work_order", reason=wo.order_number, actor=actor, source="manual", request=request)
+    _apply(sr, "link_work_order", reason=wo.order_number, actor=actor, source="manual", request=request, _locked=True)
     return wo
 
 
@@ -610,7 +625,7 @@ def create_work_order_for_request(sr: ServiceRequest, *, actor, membership, requ
 @transaction.atomic
 def on_work_order_started(sr: ServiceRequest, *, actor, request=None):
     if sr.status == WORK_ORDER_CREATED:
-        _apply(sr, "start_service", reason="Work started", actor=actor, source="work_order", request=request)
+        _apply(sr, "start_service", reason="Work started", actor=actor, source="work_order", request=request, _locked=True)
 
 
 @transaction.atomic

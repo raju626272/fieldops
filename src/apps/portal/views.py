@@ -64,7 +64,9 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             .select_related("asset", "site")
             .order_by("-created_at")
         )
-        page_obj, preserved_params = paginate_dashboard_queryset(self.request, requests_qs, page_param="portal_page", per_page=10)
+        page_obj, preserved_params = paginate_dashboard_queryset(
+            self.request, requests_qs, page_param="portal_page", per_page=10, total_count=ctx["metrics"]["total"]
+        )
         ctx["recent_requests"] = list(page_obj)
         ctx["recent_requests_page_obj"] = page_obj
         ctx["preserved_params"] = preserved_params

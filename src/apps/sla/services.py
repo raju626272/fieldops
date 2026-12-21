@@ -629,6 +629,8 @@ def _coverage_profile(org, asset, applies_to, work_type, on) -> SLAProfile | Non
 
 def _start(subject_kwargs, *, org, site, applies_to, priority, work_type, started_at,
            asset=None, client=None) -> SLATracking | None:
+    if not SLAProfile.objects.for_organization(org).filter(applies_to=applies_to, is_active=True).exists():
+        return None
     profile, target, reason = None, None, ""
     covered = _coverage_profile(org, asset, applies_to, work_type, started_at.date())
     scoped = _profile_for(org, applies_to, site, client=client, asset=asset, service_type=work_type,
@@ -684,6 +686,10 @@ def on_request_created(sr) -> SLATracking | None:
 
 def on_work_order_created(wo) -> SLATracking | None:
     """M06 hook: creates tracking if an applicable WORK_ORDER SLA profile exists."""
+    if not wo.priority or not SLAProfile.objects.for_organization(wo.organization_id).filter(
+        applies_to=WORK_ORDER, is_active=True
+    ).exists():
+        return None
     return _start({"work_order": wo}, org=wo.organization, site=wo.site, applies_to=WORK_ORDER,
                   priority=wo.priority, work_type=wo.work_type, started_at=wo.created_at, asset=wo.asset,
                   client=wo.source_request.reported_by if wo.source_request_id else None)
@@ -915,9 +921,13 @@ def on_request_updated(sr, *, actor=None, request=None) -> None:
                         "resolution_due_at": t.resolution_due_at}, request=request)
 
 
-def _ensure_work_order_tracking(wo, *, started_at=None) -> SLATracking | None:
+def _ensure_work_order_tracking(wo, *, started_at=None, _skip_exists_check: bool = False) -> SLATracking | None:
     """Create Work Order SLA tracking once priority (and matching profile) are available."""
-    if not wo.priority or SLATracking.objects.filter(work_order=wo).exists():
+    if not wo.priority or (not _skip_exists_check and SLATracking.objects.filter(work_order=wo).exists()):
+        return None
+    if not SLAProfile.objects.for_organization(wo.organization_id).filter(
+        applies_to=WORK_ORDER, is_active=True
+    ).exists():
         return None
     return _start(
         {"work_order": wo},
@@ -984,7 +994,7 @@ def on_work_order_changed(wo, previous: str, new: str, *, actor=None) -> None:
     # 1. Direct Work Order SLA tracking
     t_wo = _locked(work_order=wo)
     if t_wo is None and wo.priority and new in ("PLANNED", "ASSIGNED", "DISPATCHED", "IN_PROGRESS"):
-        t_wo = _ensure_work_order_tracking(wo, started_at=now)
+        t_wo = _ensure_work_order_tracking(wo, started_at=now, _skip_exists_check=True)
     if t_wo is not None:
         if actor and f"WORK_ORDER:{new}" in set(t_wo.profile.pause_states or []):
             from apps.workorders.models import WorkOrderEvent

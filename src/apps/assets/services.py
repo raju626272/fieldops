@@ -226,13 +226,14 @@ def _move(asset: Asset, site, zone, *, actor, reason=""):
 
 
 @transaction.atomic
-def change_status(asset: Asset, *, action: str, reason: str, actor, request=None, source: str = "manual") -> Asset:
+def change_status(asset: Asset, *, action: str, reason: str, actor, request=None, source: str = "manual",
+                  _locked_asset: Asset | None = None) -> Asset:
     reason = (reason or "").strip()
     if not reason:
         raise ValidationFailed("A reason is required for a status change.", code="reason_required")
     if source == "manual" and reason.isdigit():
         raise ValidationFailed("Reason must contain descriptive text and cannot be numbers only.", code="invalid_reason")
-    asset = Asset.objects.select_for_update().get(pk=asset.pk)
+    asset = _locked_asset if _locked_asset is not None else Asset.objects.select_for_update().get(pk=asset.pk)
     previous, new = ASSET_STATUS.apply(asset, action)
     asset.save(update_fields=["status", "updated_at"])
     AssetStatusHistory(organization=asset.organization, asset=asset, from_status=previous, to_status=new,
@@ -276,11 +277,11 @@ def _set_by_work_order(asset: Asset) -> bool:
 def on_work_order_started(wo, *, actor, request=None):
     if wo.work_type not in MAINTENANCE_WORK_TYPES:
         return None
-    asset = Asset.objects.select_for_update().get(pk=wo.asset_id)
+    asset = Asset.objects.select_for_update(of=("self",)).select_related("organization").get(pk=wo.asset_id)
     if asset.status != ACTIVE:
         return None
     return change_status(asset, action="start_maintenance", reason=f"{wo.number} work started", actor=actor,
-                         request=request, source="work_order")
+                         request=request, source="work_order", _locked_asset=asset)
 
 
 @transaction.atomic

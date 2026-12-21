@@ -6,7 +6,7 @@ and technician shift schedules with warnings for out-of-shift assignments.
 """
 from zoneinfo import ZoneInfo
 
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
@@ -186,17 +186,27 @@ def validate_assignment(work_order, technician):
             code="technician_not_dispatchable",
         )
 
-    conflict = WorkOrder.objects.for_organization(work_order.organization).filter(
+    # One aggregate replaces the separate overlap EXISTS + active COUNT
+    # round-trips (DEF-005). Error precedence preserved: overlap conflict
+    # is still raised before the leave/off-duty and max-jobs checks below.
+    assignment_agg = WorkOrder.objects.for_organization(work_order.organization).filter(
         assigned_to=technician,
         status__in=ACTIVE_ASSIGNMENT_STATES,
-    ).annotate(
+    ).exclude(pk=work_order.pk).annotate(
         occupied_start=Coalesce("assignment__scheduled_start", "planned_start"),
         occupied_end=Coalesce("assignment__scheduled_end", "planned_end"),
-    ).filter(
-        occupied_start__lt=work_order.planned_end,
-        occupied_end__gt=work_order.planned_start,
-    ).exclude(pk=work_order.pk).exists()
-    if conflict:
+    ).aggregate(
+        active_jobs=Count("id", distinct=True),
+        conflict_count=Count(
+            "id",
+            distinct=True,
+            filter=Q(
+                occupied_start__lt=work_order.planned_end,
+                occupied_end__gt=work_order.planned_start,
+            ),
+        ),
+    )
+    if assignment_agg["conflict_count"]:
         raise Conflict("Technician already has an overlapping active assignment.",
                        code="technician_conflict")
 
@@ -206,10 +216,7 @@ def validate_assignment(work_order, technician):
             raise ValidationFailed("Technician is currently on leave.", code="technician_on_leave")
         if profile.availability_status == "OFF_DUTY":
             raise ValidationFailed("Technician is currently off duty.", code="technician_off_duty")
-        active_jobs = WorkOrder.objects.for_organization(work_order.organization).filter(
-            assigned_to=technician,
-            status__in=ACTIVE_ASSIGNMENT_STATES,
-        ).exclude(pk=work_order.pk).count()
+        active_jobs = assignment_agg["active_jobs"] or 0
         limit = profile.max_active_jobs
         if limit and active_jobs >= limit:
             raise ValidationFailed(

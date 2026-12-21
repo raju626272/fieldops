@@ -125,8 +125,18 @@ class WorkOrderListView(TenantPermissionMixin, View):
             site_id = ""
         else:
             site_id = request.GET.get("site", "")
-        assignees = Membership.objects.for_organization(request.organization).filter(
-            assigned_work_orders__in=qs).distinct().select_related("user").order_by("user__full_name")
+        assignee_ids = list(
+            base_qs.select_related(None)
+            .exclude(assigned_to_id__isnull=True)
+            .values_list("assigned_to_id", flat=True)
+            .distinct()
+        )
+        assignees = (
+            Membership.objects.for_organization(request.organization)
+            .filter(pk__in=assignee_ids)
+            .select_related("user")
+            .order_by("user__full_name")
+        )
         valid_assignee_ids = {str(member.pk) for member in assignees}
         assignee_id = request.GET.get("assignee", "")
         if assignee_id not in valid_assignee_ids:
@@ -180,7 +190,10 @@ class WorkOrderListView(TenantPermissionMixin, View):
         status_cards = [{"code": code, "label": label, "count": counts.get(code, 0),
                          "selected": state == code}
                         for code, label in card_statuses]
-        page_obj = Paginator(qs.select_related("site", "assigned_to__user"), 25).get_page(request.GET.get("page"))
+        only_status_or_none = not any((site_id, assignee_id, search, priority, work_type, overdue, source))
+        known_wo_count = (counts.get(state, 0) if state else sum(counts.values())) if only_status_or_none else None
+        from apps.ui.pagination import KnownCountPaginator
+        page_obj = KnownCountPaginator(qs.select_related("site", "assigned_to__user"), 25, total_count=known_wo_count).get_page(request.GET.get("page"))
         for order in page_obj.object_list:
             order.can_edit = (order.status in (WorkOrder.Status.DRAFT, WorkOrder.Status.PLANNED,
                                                 WorkOrder.Status.ASSIGNED)

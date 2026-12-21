@@ -132,15 +132,16 @@ class PortalServiceRequestForm(BootstrapFormMixin, forms.Form):
     def __init__(self, *args, organization=None, membership=None, **kwargs):
         super().__init__(*args, **kwargs)
         org = organization or (membership.organization if membership else None)
-        asset_list = None
         if membership:
             from . import selectors
             from .services import _portal_account_site_ids
 
             account = selectors.get_portal_account(membership)
             asset_qs = selectors.granted_assets_for(membership)
-            asset_list = list(asset_qs)
-            granted_site_ids = {a.site_id for a in asset_list}
+            asset_rows = list(
+                asset_qs.values_list("pk", "asset_tag", "name", "site_id", "site__name", "site__code")
+            )
+            granted_site_ids = {row[3] for row in asset_rows}
             allowed_site_ids = _portal_account_site_ids(account) if account else None
 
             if org:
@@ -177,22 +178,28 @@ class PortalServiceRequestForm(BootstrapFormMixin, forms.Form):
                 .select_related("site")
                 .order_by("asset_tag")
             )
-            asset_list = list(asset_qs)
+            asset_rows = list(
+                asset_qs.values_list("pk", "asset_tag", "name", "site_id", "site__name", "site__code")
+            )
             sites = Site.objects.for_organization(organization).filter(status=Site.Status.ACTIVE).order_by("name", "code")
         else:
             asset_qs = Asset.objects.none()
-            asset_list = []
+            asset_rows = []
             sites = Site.objects.none()
 
+        self.asset_count = len(asset_rows)
         self.fields["asset"].queryset = asset_qs
         self.fields["site"].queryset = sites
         self.fields["site"].label_from_instance = lambda s: f"{s.code} · {s.name}" if s.code and s.name else (s.name or s.code)
         self.fields["asset"].widget.option_data = {
-            str(a.pk): {"data-site-id": str(a.site_id)} for a in asset_list
+            str(pk): {"data-site-id": str(site_id)} for pk, _tag, _name, site_id, _sn, _sc in asset_rows
         }
         self.fields["asset"].widget.choices = [
             ("", self.fields["asset"].empty_label or "---------")
-        ] + [(a.pk, self.fields["asset"].label_from_instance(a)) for a in asset_list]
+        ] + [
+            (pk, f"{tag} — {name} ({site_name or site_code})")
+            for pk, tag, name, _sid, site_name, site_code in asset_rows
+        ]
 
     def clean(self):
         cleaned_data = super().clean()
