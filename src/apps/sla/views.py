@@ -38,6 +38,7 @@ logger = logging.getLogger(__name__)
 
 # Constants to satisfy duplicate literal checks (SonarQube)
 PERM_SLA_VIEW = "sla.view"
+PERM_SLA_PROFILE_VIEW = "sla.profile.view"
 PERM_SLA_MANAGE = "sla.manage"
 PERM_SLA_ACK = "sla.acknowledge"
 URL_PROFILES_LIST = "/app/sla/profiles/"
@@ -241,17 +242,23 @@ class ProcessNowView(SlaBase):
 
 
 class ProfileListView(SlaBase):
-    required_permission = PERM_SLA_MANAGE
+    required_permission = PERM_SLA_PROFILE_VIEW
 
     def get(self, request):
         base_profiles = selectors.profiles_for(request.organization)
         total_profiles = base_profiles.count()
         active_profiles = base_profiles.filter(is_active=True).count()
         inactive_profiles = total_profiles - active_profiles
-        page = _paged(request, base_profiles.prefetch_related("targets"))
+        qs = base_profiles
+        active_param = (request.GET.get("active") or "").strip()
+        if active_param in ("1", "true"):
+            qs = qs.filter(is_active=True)
+        elif active_param in ("0", "false"):
+            qs = qs.filter(is_active=False)
+        page = _paged(request, qs.prefetch_related("targets"))
         return render(request, "sla/profiles.html", {
             "page": page,
-            "can_manage": True,
+            "can_manage": rbac.has_permission_anywhere(request.membership, PERM_SLA_MANAGE),
             "can_process": rbac.has_permission_anywhere(request.membership, "sla.process"),
             "total_profiles": total_profiles,
             "active_profiles": active_profiles,
@@ -264,7 +271,7 @@ def _inject_single_target_meta(post_data, applies_to):
     post_data["targets-INITIAL_FORMS"] = "0"
     post_data["targets-MIN_NUM_FORMS"] = "0"
     post_data["targets-MAX_NUM_FORMS"] = "4"
-    default_p = "CRITICAL" if applies_to == "REQUEST" else "URGENT"
+    default_p = "CRITICAL"
     post_data["targets-0-priority"] = str(post_data.get("priority") or default_p).strip().upper()
     post_data["targets-0-response_minutes"] = post_data.get("response_target") or post_data.get("response_minutes", "")
     post_data["targets-0-resolution_minutes"] = post_data.get("resolution_target") or post_data.get("resolution_minutes", "")
@@ -371,7 +378,7 @@ class ProfileCreateView(SlaBase):
         if data is not None and "targets-TOTAL_FORMS" not in data and "form-TOTAL_FORMS" in data:
             prefix = "form"
         if initial is None and (data is None or "targets-TOTAL_FORMS" not in data):
-            default_p = "URGENT" if applies_to == "WORK_ORDER" else "CRITICAL"
+            default_p = "CRITICAL"
             initial = [{"priority": default_p, "response_minutes": DEFAULT_RESPONSE_MINUTES, "resolution_minutes": DEFAULT_RESOLUTION_MINUTES, "warning_percent": "80"}]
         return PriorityTargetFormSetFactory(data, initial=initial, applies_to=applies_to, prefix=prefix,
                                            is_draft=is_draft)
@@ -498,6 +505,8 @@ def _profile_choices(request):
 
 
 class ProfileDetailView(ProfileBase):
+    required_permission = PERM_SLA_PROFILE_VIEW
+
     def get(self, request, pk):
         p = self.profile(request, pk)
         org = request.organization
@@ -505,7 +514,7 @@ class ProfileDetailView(ProfileBase):
             "p": p, "targets": p.targets.order_by("priority"), "rules": p.rules.select_related("notify_role"),
             "target_form": TargetForm(applies_to=p.applies_to),
             "rule_form": RuleForm(roles=Role.objects.for_organization(org).order_by("name"), applies_to=p.applies_to),
-            "can_manage": True,
+            "can_manage": rbac.has_permission_anywhere(request.membership, PERM_SLA_MANAGE),
             "can_process": rbac.has_permission_anywhere(request.membership, "sla.process"),
             "max_rules": services.MAX_RULES_PER_PROFILE})
 
@@ -619,7 +628,7 @@ class ProfileEditView(ProfileBase):
             for t in p.targets.order_by("priority")
         ]
         if not target_initial:
-            default_p = "URGENT" if p.applies_to == "WORK_ORDER" else "CRITICAL"
+            default_p = "CRITICAL"
             target_initial = [{"priority": default_p, "response_minutes": DEFAULT_RESPONSE_MINUTES, "resolution_minutes": DEFAULT_RESOLUTION_MINUTES, "warning_percent": "80"}]
 
         target_formset = PriorityTargetFormSetFactory(
@@ -662,6 +671,10 @@ class ProfileEditView(ProfileBase):
             target_formset = PriorityTargetFormSetFactory(post_data, applies_to=applies_to, prefix="targets")
             rule_formset = EscalationRuleFormSetFactory(post_data, roles=roles, prefix="rules")
             valid = valid and target_formset.is_valid() and rule_formset.is_valid()
+        elif has_single_target:
+            _inject_single_target_meta(post_data, applies_to)
+            target_formset = PriorityTargetFormSetFactory(post_data, applies_to=applies_to, prefix="targets", is_draft=not p.is_active)
+            valid = valid and target_formset.is_valid()
 
         if valid:
             try:

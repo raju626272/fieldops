@@ -68,11 +68,24 @@ def _sla():
     return sla
 
 
+MAX_DESCRIPTION_LENGTH = 5000
+
+
 def _clean_title(title: str) -> str:
     title = (title or "").strip()
     if len(title) < 3:
         raise ValidationFailed("A title of at least 3 characters is required.", code="title_required")
     return title
+
+
+def _clean_description(description: str | None) -> str:
+    cleaned = (description or "").strip()
+    if len(cleaned) > MAX_DESCRIPTION_LENGTH:
+        raise ValidationFailed(
+            f"Description must be {MAX_DESCRIPTION_LENGTH:,} characters or fewer.",
+            code="description_too_long",
+        )
+    return cleaned
 
 
 def _check_time(value, what: str, max_past: timedelta | None = None):
@@ -224,12 +237,27 @@ def create_request(org, *, asset, reporter, title: str, description: str = "", k
         raise ValidationFailed("Unknown severity.", code="invalid_severity")
     if service_impact not in ServiceRequest.Impact.values:
         raise ValidationFailed("Unknown service impact.", code="invalid_impact")
+    description = _clean_description(description)
 
-    # Concurrency control & duplicate check inside serialized transaction
+    occurred_at = occurred_at or downtime_started_at or timezone.now()
+    _check_time(occurred_at, "The time of the failure", max_past=_MAX_PAST_DAYS)
+    _check_time(downtime_started_at, "The downtime start", max_past=_MAX_PAST_DAYS)
+    if downtime_started_at is not None and occurred_at is not None and downtime_started_at < occurred_at:
+        raise ValidationFailed(
+            "The downtime start cannot be before the incident occurred.",
+            code="downtime_start_before_occurred",
+        )
+    cleaned_title = _clean_title(title)
+    if override_duplicate:
+        override_reason = (override_reason or "").strip()
+    prefix = "INC" if kind == "INCIDENT" else "SR"
+
+    # Single serialized transaction holding the Asset row lock across duplicate detection + insert
     duplicates = []
     dup_records = None
+    sr = None
     with transaction.atomic():
-        locked_asset = Asset.objects.select_for_update().get(pk=asset.pk)
+        locked_asset = Asset.objects.select_for_update(of=("self",)).select_related("site").get(pk=asset.pk)
         if not duplicate_of:
             duplicates = find_duplicate_incidents(
                 org, asset_id=locked_asset.pk, kind=kind, failure_category=failure_category,
@@ -238,6 +266,58 @@ def create_request(org, *, asset, reporter, title: str, description: str = "", k
             )
         if duplicates and not override_duplicate:
             dup_records = list(duplicates)
+        elif duplicates and override_duplicate and len(override_reason) < 3:
+            raise ValidationFailed(
+                "A mandatory override reason of at least 3 characters is required to create a duplicate incident.",
+                code="override_reason_required",
+            )
+        else:
+            sr = ServiceRequest(
+                organization=org, number=next_number(org, f"request.{kind.lower()}", prefix), kind=kind,
+                title=cleaned_title, description=description, severity=severity,
+                service_impact=service_impact, impact_notes=(impact_notes or "").strip()[:500],
+                failure_category=(failure_category or "").strip()[:100],
+                assigned_team=(assigned_team or "").strip()[:100],
+                duplicate_of=duplicate_of,
+                override_reason=(override_reason or "").strip()[:500],
+                asset=locked_asset,
+                site=locked_asset.site, status=NEW, reported_by=reporter, occurred_at=occurred_at)
+            sr.save()
+            _history(sr, from_status="", to_status=NEW, action="report", reason="", actor=actor, source="manual")
+
+            audit.record("incident.created", actor=actor, organization=org, target=sr,
+                         after={**audit.snapshot(sr, SNAPSHOT), "asset": locked_asset.asset_tag, "site": locked_asset.site.code,
+                                "number": sr.number}, request=request)
+
+            if duplicates and override_duplicate:
+                audit.record(
+                    "incident.duplicate_overridden",
+                    actor=actor,
+                    organization=org,
+                    target=sr,
+                    metadata={
+                        "override_reason": override_reason,
+                        "duplicate_numbers": [d["number"] for d in duplicates],
+                    },
+                    request=request,
+                )
+
+            if downtime_started_at is not None:
+                _write_downtime(sr, started_at=downtime_started_at, ended_at=None, actor=actor, request=request)
+            _sla().on_request_created(sr)  # M11: the SLA starts from the persisted created_at
+
+            # Automatic warranty / AMC coverage check
+            try:
+                with transaction.atomic():
+                    from apps.contracts import services as contracts
+                    ref_date = occurred_at.date() if occurred_at else None
+                    cov_res = contracts.evaluate(org, locked_asset, on=ref_date, work_type="CORRECTIVE")
+                    audit.record("incident.coverage_evaluated", actor=actor, organization=org, target=sr,
+                                 after={"eligible": cov_res.eligible, "covered": cov_res.covered,
+                                        "agreement": cov_res.best.agreement.reference if cov_res.best else None,
+                                        "reason": cov_res.reason[:500]}, request=request)
+            except Exception:
+                pass
 
     if dup_records:
         for dup in dup_records:
@@ -261,74 +341,7 @@ def create_request(org, *, asset, reporter, title: str, description: str = "", k
             code="duplicate_incident_detected",
         )
 
-    if duplicates and override_duplicate:
-        override_reason = (override_reason or "").strip()
-        if len(override_reason) < 3:
-            raise ValidationFailed(
-                "A mandatory override reason of at least 3 characters is required to create a duplicate incident.",
-                code="override_reason_required",
-            )
-
-    occurred_at = occurred_at or downtime_started_at or timezone.now()
-    _check_time(occurred_at, "The time of the failure", max_past=_MAX_PAST_DAYS)
-    _check_time(downtime_started_at, "The downtime start", max_past=_MAX_PAST_DAYS)
-    if downtime_started_at is not None and occurred_at is not None and downtime_started_at < occurred_at:
-        raise ValidationFailed(
-            "The downtime start cannot be before the incident occurred.",
-            code="downtime_start_before_occurred",
-        )
-    prefix = "INC" if kind == "INCIDENT" else "SR"
-
-    with transaction.atomic():
-        locked_asset = Asset.objects.select_for_update(of=("self",)).select_related("site").get(pk=asset.pk)
-        sr = ServiceRequest(
-            organization=org, number=next_number(org, f"request.{kind.lower()}", prefix), kind=kind,
-            title=_clean_title(title), description=(description or "").strip(), severity=severity,
-            service_impact=service_impact, impact_notes=(impact_notes or "").strip()[:500],
-            failure_category=(failure_category or "").strip()[:100],
-            assigned_team=(assigned_team or "").strip()[:100],
-            duplicate_of=duplicate_of,
-            override_reason=(override_reason or "").strip()[:500],
-            asset=locked_asset,
-            site=locked_asset.site, status=NEW, reported_by=reporter, occurred_at=occurred_at)
-        sr.save()
-        _history(sr, from_status="", to_status=NEW, action="report", reason="", actor=actor, source="manual")
-
-        audit.record("incident.created", actor=actor, organization=org, target=sr,
-                     after={**audit.snapshot(sr, SNAPSHOT), "asset": locked_asset.asset_tag, "site": locked_asset.site.code,
-                            "number": sr.number}, request=request)
-
-        if duplicates and override_duplicate:
-            audit.record(
-                "incident.duplicate_overridden",
-                actor=actor,
-                organization=org,
-                target=sr,
-                metadata={
-                    "override_reason": override_reason,
-                    "duplicate_numbers": [d["number"] for d in duplicates],
-                },
-                request=request,
-            )
-
-        if downtime_started_at is not None:
-            _write_downtime(sr, started_at=downtime_started_at, ended_at=None, actor=actor, request=request)
-        _sla().on_request_created(sr)  # M11: the SLA starts from the persisted created_at
-
-        # Automatic warranty / AMC coverage check
-        try:
-            with transaction.atomic():
-                from apps.contracts import services as contracts
-                ref_date = occurred_at.date() if occurred_at else None
-                cov_res = contracts.evaluate(org, locked_asset, on=ref_date, work_type="CORRECTIVE")
-                audit.record("incident.coverage_evaluated", actor=actor, organization=org, target=sr,
-                             after={"eligible": cov_res.eligible, "covered": cov_res.covered,
-                                    "agreement": cov_res.best.agreement.reference if cov_res.best else None,
-                                    "reason": cov_res.reason[:500]}, request=request)
-        except Exception:
-            pass
-
-        return sr
+    return sr
 
 
 @transaction.atomic
@@ -410,7 +423,7 @@ def update_request(sr: ServiceRequest, *, actor, request=None, **changes) -> Ser
     if "title" in changes:
         sr.title = _clean_title(changes["title"])
     if "description" in changes:
-        sr.description = (changes["description"] or "").strip()
+        sr.description = _clean_description(changes["description"])
     if "severity" in changes:
         if changes["severity"] not in ServiceRequest.Severity.values:
             raise ValidationFailed("Unknown severity.", code="invalid_severity")

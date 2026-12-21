@@ -11,9 +11,24 @@ from rest_framework.views import APIView
 
 def _live_payload() -> dict[str, str]:
     import os
+    from pathlib import Path
 
-    payload = {"status": "ok"}
+    from apps.rbac.role_templates import MATRIX_VERSION
+
+    payload = {"status": "ok", "rbac_matrix_version": MATRIX_VERSION}
     commit = (os.environ.get("RENDER_GIT_COMMIT") or os.environ.get("GIT_COMMIT") or "").strip()
+    if not commit:
+        try:
+            git_dir = Path(__file__).resolve().parents[3] / ".git"
+            head = (git_dir / "HEAD").read_text(encoding="utf-8").strip()
+            if head.startswith("ref: "):
+                ref_path = git_dir / head[5:].strip()
+                if ref_path.exists():
+                    commit = ref_path.read_text(encoding="utf-8").strip()
+            else:
+                commit = head
+        except Exception:
+            commit = ""
     if commit:
         payload["commit"] = commit[:12]
     return payload

@@ -255,7 +255,14 @@ def test_site_api_rejects_script_and_html_in_name(org_a, owner_a, as_user):
 
     good_create = c.post(
         "/api/v1/sites/",
-        {"code": "SITE-OK-1", "name": "Alpha Site 1 & Depot"},
+        {
+            "code": "SITE-OK-1",
+            "name": "Alpha Site 1 & Depot",
+            "country": "IN",
+            "state_region": "Maharashtra",
+            "city": "Pune",
+            "postal_code": "411001",
+        },
         format="json",
     )
     assert good_create.status_code == 201

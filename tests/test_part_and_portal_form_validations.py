@@ -127,7 +127,7 @@ def test_part_form_placeholders():
     assert form.fields["part_number"].widget.attrs.get("placeholder") == "e.g. PN-1001"
     assert form.fields["name"].widget.attrs.get("placeholder") == "e.g. Mechanical Seal"
     assert form.fields["description"].widget.attrs.get("placeholder") == "Brief description of the spare part..."
-    assert form.fields["unit"].widget.attrs.get("placeholder") == "e.g. 1"
+    assert form.fields["unit"].widget.attrs.get("placeholder") == "e.g. pcs"
     assert form.fields["min_stock"].widget.attrs.get("placeholder") == "e.g. 10"
     assert form.fields["max_stock"].widget.attrs.get("placeholder") == "e.g. 100"
     assert form.fields["reorder_quantity"].widget.attrs.get("placeholder") == "e.g. 25"

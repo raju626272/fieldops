@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from apps.core.net import client_ip
+from apps.core.net import axes_username, client_ip
 from apps.tenancy import selectors
 
 from .jwt_revocation import revoke_token_jti
@@ -49,7 +49,14 @@ class ClientIPScopedRateThrottle(ScopedRateThrottle):
         if user and getattr(user, "is_authenticated", False):
             ident = user.pk
         else:
-            ident = self.get_ident(request)
+            ip = self.get_ident(request)
+            if not ip:
+                return None
+            if self.scope == "login":
+                login_id = axes_username(request)
+                ident = f"{ip}:{login_id}" if login_id else ip
+            else:
+                ident = ip
         if not ident:
             return None
         return self.cache_format % {"scope": self.scope, "ident": ident}

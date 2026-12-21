@@ -126,28 +126,34 @@
 <div class="row g-3 mb-4">
   {% for kpi in kpi_cards %}
     <div class="col-12 col-sm-6 col-lg-3">
-      {% include "components/_kpi_card.html" with title=kpi.title value=kpi.value subtitle=kpi.subtitle tone=kpi.tone icon=kpi.icon %}
+      {% include "components/_kpi_card.html" with title=kpi.title value=kpi.value subtitle=kpi.subtitle tone=kpi.tone icon=kpi.icon url=kpi.url %}
     </div>
   {% empty %}
     {% if can_view_users %}
       <div class="col-12 col-sm-6 col-lg-4">
-        {% include "components/_kpi_card.html" with title="Active Users" value=stats.active_members subtitle="Active tenant memberships" tone="accent" icon="people" %}
+        {% url 'tenancy:members' as members_url %}
+        {% include "components/_kpi_card.html" with title="Active Users" value=stats.active_members subtitle="Active tenant memberships" tone="accent" icon="people" url=members_url|add:"?status=ACTIVE" %}
       </div>
       <div class="col-12 col-sm-6 col-lg-4">
-        {% include "components/_kpi_card.html" with title="Pending Invitations" value=stats.pending_invites subtitle="Pending activation links" tone="warning" icon="clock" %}
+        {% url 'tenancy:members' as members_url %}
+        {% include "components/_kpi_card.html" with title="Pending Invitations" value=stats.pending_invites subtitle="Pending activation links" tone="warning" icon="clock" url=members_url|add:"?status=INVITED" %}
       </div>
       <div class="col-12 col-sm-6 col-lg-4">
-        {% include "components/_kpi_card.html" with title="RBAC Roles" value=stats.roles subtitle="Configured system & custom roles" tone="gold" icon="shield" %}
+        {% if can_view_roles %}{% url 'rbac:roles' as roles_url %}{% endif %}
+        {% include "components/_kpi_card.html" with title="RBAC Roles" value=stats.roles subtitle="Configured system & custom roles" tone="gold" icon="shield" url=roles_url %}
       </div>
     {% else %}
       <div class="col-12 col-sm-6 col-lg-4">
-        {% include "components/_kpi_card.html" with title="Master Assets" value=stats.total_assets subtitle="Operating plant & facility assets" tone="accent" icon="box" %}
+        {% if can_view_assets %}{% url 'assets:list' as assets_url %}{% endif %}
+        {% include "components/_kpi_card.html" with title="Master Assets" value=stats.total_assets subtitle="Operating plant & facility assets" tone="accent" icon="box" url=assets_url %}
       </div>
       <div class="col-12 col-sm-6 col-lg-4">
-        {% include "components/_kpi_card.html" with title="Facility Sites" value=stats.total_sites subtitle="Active physical plant sites" tone="gold" icon="building" %}
+        {% if can_view_sites %}{% url 'sites:list' as sites_url %}{% endif %}
+        {% include "components/_kpi_card.html" with title="Facility Sites" value=stats.total_sites subtitle="Active physical plant sites" tone="gold" icon="building" url=sites_url %}
       </div>
       <div class="col-12 col-sm-6 col-lg-4">
-        {% include "components/_kpi_card.html" with title="Active Work Orders" value=stats.open_work_orders subtitle="Scheduled & in-progress jobs" tone="warning" icon="clipboard" %}
+        {% if can_view_work_orders %}{% url 'workorders:list' as wo_url %}{% endif %}
+        {% include "components/_kpi_card.html" with title="Active Work Orders" value=stats.open_work_orders subtitle="Scheduled & in-progress jobs" tone="warning" icon="clipboard" url=wo_url %}
       </div>
     {% endif %}
   {% endfor %}

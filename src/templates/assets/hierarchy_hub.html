@@ -33,56 +33,65 @@
 
 <!-- Hierarchy KPI Summary Cards -->
 <div class="row g-3 mb-4">
+  {% url 'assets:component_list' as components_url %}
   <div class="col-sm-6 col-xl-3">
-    <div class="fx-card p-3 d-flex align-items-center gap-3">
-      <div class="p-3 rounded-3 bg-primary-subtle text-primary">
-        {% icon 'hard-drive' 24 %}
+    <a href="#hierarchy-roots-list" class="fx-kpi-link d-block h-100 text-decoration-none text-reset" title="View root assemblies">
+      <div class="fx-card fx-kpi-card fx-kpi-card--clickable h-100 p-3 d-flex align-items-center gap-3">
+        <div class="p-3 rounded-3 bg-primary-subtle text-primary">
+          {% icon 'hard-drive' 24 %}
+        </div>
+        <div>
+          <div class="fx-stat text-dark">{{ total_assemblies }}</div>
+          <div class="fx-stat-label">Root Assemblies</div>
+        </div>
       </div>
-      <div>
-        <div class="fx-stat text-dark">{{ total_assemblies }}</div>
-        <div class="fx-stat-label">Root Assemblies</div>
-      </div>
-    </div>
+    </a>
   </div>
 
   <div class="col-sm-6 col-xl-3">
-    <div class="fx-card p-3 d-flex align-items-center gap-3">
-      <div class="p-3 rounded-3 bg-info-subtle text-info">
-        {% icon 'package' 24 %}
+    <a href="{{ components_url }}" class="fx-kpi-link d-block h-100 text-decoration-none text-reset" title="View all component sub-items">
+      <div class="fx-card fx-kpi-card fx-kpi-card--clickable h-100 p-3 d-flex align-items-center gap-3">
+        <div class="p-3 rounded-3 bg-info-subtle text-info">
+          {% icon 'package' 24 %}
+        </div>
+        <div>
+          <div class="fx-stat text-dark">{{ total_components }}</div>
+          <div class="fx-stat-label">Total Sub-Items</div>
+        </div>
       </div>
-      <div>
-        <div class="fx-stat text-dark">{{ total_components }}</div>
-        <div class="fx-stat-label">Total Sub-Items</div>
-      </div>
-    </div>
+    </a>
   </div>
 
   <div class="col-sm-6 col-xl-3">
-    <div class="fx-card p-3 d-flex align-items-center gap-3">
-      <div class="p-3 rounded-3 bg-success-subtle text-success">
-        {% icon 'refresh-cw' 24 %}
+    <a href="{{ components_url }}?relationship_type=REPLACEABLE_PART" class="fx-kpi-link d-block h-100 text-decoration-none text-reset" title="Filter replaceable spare parts">
+      <div class="fx-card fx-kpi-card fx-kpi-card--clickable h-100 p-3 d-flex align-items-center gap-3">
+        <div class="p-3 rounded-3 bg-success-subtle text-success">
+          {% icon 'refresh-cw' 24 %}
+        </div>
+        <div>
+          <div class="fx-stat text-dark">{{ replaceable_parts }}</div>
+          <div class="fx-stat-label">Replaceable Parts</div>
+        </div>
       </div>
-      <div>
-        <div class="fx-stat text-dark">{{ replaceable_parts }}</div>
-        <div class="fx-stat-label">Replaceable Parts</div>
-      </div>
-    </div>
+    </a>
   </div>
 
   <div class="col-sm-6 col-xl-3">
-    <div class="fx-card p-3 d-flex align-items-center gap-3">
-      <div class="p-3 rounded-3 bg-warning-subtle text-warning">
-        {% icon 'alert-circle' 24 %}
+    <a href="{{ components_url }}?relationship_type=REPLACEABLE_PART&amp;has_part=no" class="fx-kpi-link d-block h-100 text-decoration-none text-reset" title="Filter replaceable parts missing part number">
+      <div class="fx-card fx-kpi-card fx-kpi-card--clickable h-100 p-3 d-flex align-items-center gap-3">
+        <div class="p-3 rounded-3 bg-warning-subtle text-warning">
+          {% icon 'alert-circle' 24 %}
+        </div>
+        <div>
+          <div class="fx-stat text-dark">{{ parts_without_num }}</div>
+          <div class="fx-stat-label">Parts Missing #</div>
+        </div>
       </div>
-      <div>
-        <div class="fx-stat text-dark">{{ parts_without_num }}</div>
-        <div class="fx-stat-label">Parts Missing #</div>
-      </div>
-    </div>
+    </a>
   </div>
 </div>
 
-<div class="row g-4">
+<div class="row g-4" id="hierarchy-roots-list">
   <!-- Left Side: Root Assembly Selector List -->
   <div class="col-lg-4">
     <div class="fx-card mb-3">

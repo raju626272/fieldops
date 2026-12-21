@@ -85,7 +85,7 @@ class PartForm(BootstrapFormMixin, forms.Form):
     )
     unit = forms.CharField(
         max_length=20,
-        widget=forms.TextInput(attrs={"placeholder": "e.g. 1"}),
+        widget=forms.TextInput(attrs={"placeholder": "e.g. pcs"}),
     )
     min_stock = _level("Minimum stock", placeholder="e.g. 10")
     max_stock = _level("Maximum stock", placeholder="e.g. 100")

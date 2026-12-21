@@ -141,9 +141,10 @@ def test_technician_sidebar_navigation_sections(rf, org_a, make_member):
     if "Field Execution" in sections:
         assert any("Assigned Jobs" in item["label"] or "Technician Workspace" in item["label"] for item in sections["Field Execution"])
         assert any("Work Orders" in item["label"] for item in sections["Field Execution"])
-        assert any("Inspections" in item["label"] for item in sections["Field Execution"])
+        assert all("Inspections" not in item["label"] for item in sections["Field Execution"])
         assert "Field Tools" in sections
         assert any("Scan" in item["label"] for item in sections["Field Tools"])
+        assert all("Checklist" not in item["label"] for item in sections["Field Tools"])
     else:
         assert "Workspace" in sections
         assert any(item["label"] == "Technician Workspace" for item in sections["Workspace"])

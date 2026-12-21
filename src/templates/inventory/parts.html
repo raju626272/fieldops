@@ -21,14 +21,15 @@
 {% include "components/_section_tabs.html" with section="Inventory" %}
 
 <div class="row g-3 mb-4 mt-1">
+  {% url 'inventory:parts' as parts_url %}
   <div class="col-12 col-md-4">
-    {% include "components/_kpi_card.html" with title="Total Catalog Parts" value=total_parts|default:page.paginator.count tone="primary" icon="package" %}
+    {% include "components/_kpi_card.html" with title="Total Catalog Parts" value=total_parts|default:page.paginator.count tone="primary" icon="package" url=parts_url %}
   </div>
   <div class="col-6 col-md-4">
-    {% include "components/_kpi_card.html" with title="Active Parts" value=active_parts|default:"0" tone="success" icon="check-circle" %}
+    {% include "components/_kpi_card.html" with title="Active Parts" value=active_parts|default:"0" tone="success" icon="check-circle" url=parts_url|add:"?active=1" %}
   </div>
   <div class="col-6 col-md-4">
-    {% include "components/_kpi_card.html" with title="Inactive Parts" value=inactive_parts|default:"0" tone="secondary" icon="slash" %}
+    {% include "components/_kpi_card.html" with title="Inactive Parts" value=inactive_parts|default:"0" tone="secondary" icon="slash" url=parts_url|add:"?active=0" %}
   </div>
 </div>
 

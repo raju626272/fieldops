@@ -89,11 +89,22 @@ def make_review_order(org, site, planner, tech):
     return services.submit_for_review(wo, membership=tech, actor=tech.user)
 
 
+def _seed_required_checklist(org, actor, work_type):
+    from apps.checklists import services as cl_services
+
+    tmpl = cl_services.create_template(
+        org, actor=actor, name=f"Required {work_type or 'All'} Check", work_type=work_type, is_required=True
+    )
+    item = cl_services.add_item(tmpl, actor=actor, prompt="Confirm safety check", item_type="BOOLEAN")
+    return cl_services.activate_template(tmpl, actor=actor), item
+
+
 def test_full_work_order_lifecycle_is_audited(org_a, site_a1, make_member, owner_a):
     planner = make_member(org_a, "planner-wo@alpha.test", "maintenance_planner")
     tech = make_member(org_a, "technician-wo@alpha.test", "technician")
     supervisor = make_member(org_a, "supervisor-wo@alpha.test", "supervisor")
     wo = make_order(org_a, site_a1, planner, provisional_checklist=[{"label": "Inspect unit"}])
+    req_tmpl, req_item = _seed_required_checklist(org_a, owner_a, work_type=wo.work_type)
     start = timezone.now() + timedelta(hours=2)
     end = start + timedelta(hours=3)
     plan_order(wo, membership=planner, actor=planner.user, planned_start=start,
@@ -109,6 +120,10 @@ def test_full_work_order_lifecycle_is_audited(org_a, site_a1, make_member, owner
         services.complete_work_order(wo, membership=tech, actor=tech.user,
                                      resolution_notes="Inspection completed and unit is safe.")
     attach_test_evidence(wo, org_a, tech)
+    from apps.checklists import services as cl_services
+    insp = cl_services.start_inspection(org_a, template=req_tmpl, work_order=wo, membership=tech, actor=tech.user)
+    cl_services.save_responses(insp, {str(req_item.pk): "pass"}, membership=tech, actor=tech.user)
+    cl_services.complete_inspection(insp, membership=tech, actor=tech.user, summary="Passed.")
     mark_m08_checklist_valid(wo)
     wo = services.complete_work_order(wo, membership=tech, actor=tech.user,
         resolution_notes="Inspection completed and unit is safe.")
@@ -804,7 +819,7 @@ def test_incident_work_order_plan_validates_dates_against_incident_logged_date(
     assert resp_past.status_code == 400
     assert "planned_start" in resp_past.context["form"].errors
 
-    # 3. Planned start on a future date (not today or incident date) is rejected
+    # 3. Planned start on a future date (tomorrow or later) is accepted for incident work orders
     future_date_str = (now + timedelta(days=2)).strftime("%Y-%m-%dT%H:%M")
     resp_future = ui.post(reverse("workorders:action", args=[wo.pk, "plan"]), {
         "work_type": WorkOrder.WorkType.CORRECTIVE,
@@ -814,8 +829,9 @@ def test_incident_work_order_plan_validates_dates_against_incident_logged_date(
         "due_at": (now + timedelta(days=2, hours=2)).strftime("%Y-%m-%dT%H:%M"),
         "estimated_hours": "2.00",
     })
-    assert resp_future.status_code == 400
-    assert "Planned start date must be today or the incident logged date." in str(resp_future.context["form"].errors["planned_start"])
+    assert resp_future.status_code == 302
+    wo.refresh_from_db()
+    assert wo.status == WorkOrder.Status.PLANNED
 
 def test_ui_workflow_plan_assign_dispatch_execute_and_supervisor_close(
         org_a, site_a1, make_member):
@@ -926,7 +942,8 @@ def test_ui_workflow_plan_assign_dispatch_execute_and_supervisor_close(
     assert wo.closed_by_id == supervisor.user_id
 
 
-def test_ui_complete_uses_adapter_and_omits_inline_checklist_answers(org_a, site_a1, make_member):
+def test_ui_complete_uses_adapter_and_omits_inline_checklist_answers(org_a, site_a1, make_member, owner_a):
+    _seed_required_checklist(org_a, owner_a, work_type="")
     planner = make_member(org_a, "ui-checklist-planner@alpha.test", "maintenance_planner")
     technician = make_member(org_a, "ui-checklist-tech@alpha.test", "technician")
     wo = make_order(org_a, site_a1, planner, title="Checklist completion validation",
@@ -949,7 +966,7 @@ def test_ui_complete_uses_adapter_and_omits_inline_checklist_answers(org_a, site
 
     response = ui.post(url, {"resolution_notes": "Drive inspection completed and readings recorded."})
     assert response.status_code == 400
-    assert b"Checklist completion is required before completing this work order." in response.content
+    assert b"Checklist completion is required before completing this work order" in response.content
     wo.refresh_from_db()
     assert wo.status == WorkOrder.Status.IN_PROGRESS
 
@@ -959,6 +976,7 @@ def test_ui_complete_shows_compact_checklist_and_evidence_states(org_a, site_a1,
     technician = make_member(org_a, "ui-empty-checklist-tech@alpha.test", "technician")
     wo = make_order(org_a, site_a1, planner, title="Missing completion prerequisites",
                     work_type=WorkOrder.WorkType.CORRECTIVE)
+    _seed_required_checklist(org_a, planner.user, work_type=wo.work_type)
     start = timezone.now() + timedelta(days=2)
     wo = plan_order(wo, membership=planner, actor=planner.user, planned_start=start,
         planned_end=start + timedelta(hours=2), due_at=start + timedelta(days=1), estimated_hours=1)
@@ -981,7 +999,7 @@ def test_ui_complete_shows_compact_checklist_and_evidence_states(org_a, site_a1,
         "resolution_notes": notes,
     })
     assert blocked.status_code == 400
-    assert b"Checklist completion is required before completing this work order." in blocked.content
+    assert b"Checklist completion is required before completing this work order" in blocked.content
     assert notes.encode() in blocked.content
     wo.refresh_from_db()
     assert wo.status == WorkOrder.Status.IN_PROGRESS

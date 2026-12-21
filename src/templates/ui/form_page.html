@@ -11,6 +11,7 @@
 <div class="card border-0 shadow-sm bg-white" style="max-width: 820px; border-radius: 10px;">
   <div class="card-body p-4">
     <form method="post" novalidate{% if multipart %} enctype="multipart/form-data"{% endif %}>{% csrf_token %}
+      {% if form.geo_payload %}{{ form.geo_payload|json_script:"fx-site-geo-data" }}{% endif %}
       {% if form.non_field_errors %}
         <div class="alert alert-danger py-2 px-3 small mb-3" role="alert">
           {{ form.non_field_errors.0 }}
@@ -84,18 +85,23 @@
       }
     }
 
+    function getPartNameError(rawVal, requireValue) {
+      const val = (rawVal || "").trim();
+      if (!val) {
+        return requireValue ? "Name is required." : "";
+      }
+      if (/<[^>]*>|[<>]|javascript:|onerror=|onload=/i.test(val)) {
+        return "Name cannot contain HTML tags or script injection patterns.";
+      }
+      if (!/[\p{L}]/u.test(val)) {
+        return "Name must contain only alphabetical characters and cannot contain numbers.";
+      }
+      return "";
+    }
+
     if (nameEl && partNumberEl) {
       function validateName() {
-        const val = nameEl.value.trim();
-        if (!val) {
-          setLiveError(nameEl, "");
-          return;
-        }
-        if (/\d/.test(val)) {
-          setLiveError(nameEl, "Name must contain only alphabetical characters and cannot contain numbers.");
-        } else {
-          setLiveError(nameEl, "");
-        }
+        setLiveError(nameEl, getPartNameError(nameEl.value, false));
       }
       nameEl.addEventListener("input", validateName);
       nameEl.addEventListener("change", validateName);
@@ -120,29 +126,31 @@
       partNumberEl.addEventListener("change", validatePartNumber);
     }
 
-    // Unit validation: Only numeric values allowed
+    function getUnitError(rawVal, requiredMsg) {
+      const val = (rawVal || "").trim();
+      if (!val) {
+        return requiredMsg ? "Unit is required." : "";
+      }
+      if (!/[\p{L}\p{N}]/u.test(val)) {
+        return "Unit must contain letters or numbers.";
+      }
+      if (/[^\p{L}\p{N}\-./_\s]/u.test(val)) {
+        return "Unit can contain only letters, numbers, and standard separators (-, ., /, _).";
+      }
+      return "";
+    }
+
+    // Unit validation aligned with PartForm.clean_unit (alphanumeric + standard separators)
     if (unitEl && partNumberEl) {
       function validateUnit() {
-        const val = unitEl.value.trim();
-        if (!val) {
-          setLiveError(unitEl, "");
-          return true;
-        }
-        if (/[a-zA-Z]/.test(val)) {
-          setLiveError(unitEl, "Unit must contain only numbers and cannot contain letters.");
-          return false;
-        }
-        if (!/^\d+$/.test(val)) {
-          setLiveError(unitEl, "Unit must contain only numbers.");
-          return false;
-        }
-        setLiveError(unitEl, "");
-        return true;
+        const err = getUnitError(unitEl.value, false);
+        setLiveError(unitEl, err);
+        return !err;
       }
       unitEl.addEventListener("input", validateUnit);
       unitEl.addEventListener("change", validateUnit);
       if (unitEl.value) {
-        validateUnit();
+        validateUnit(false);
       }
     }
 
@@ -216,11 +224,14 @@
     const formEl = document.querySelector("form");
     if (formEl && partNumberEl) {
       formEl.addEventListener("submit", function (e) {
-        if (nameEl && /\d/.test(nameEl.value.trim())) {
-          e.preventDefault();
-          setLiveError(nameEl, "Name must contain only alphabetical characters and cannot contain numbers.");
-          nameEl.focus();
-          return;
+        if (nameEl) {
+          const nErr = getPartNameError(nameEl.value, true);
+          if (nErr) {
+            e.preventDefault();
+            setLiveError(nameEl, nErr);
+            nameEl.focus();
+            return;
+          }
         }
         if (partNumberEl) {
           const val = partNumberEl.value.trim();
@@ -238,22 +249,10 @@
           }
         }
         if (unitEl) {
-          const uVal = unitEl.value.trim();
-          if (!uVal) {
+          const uErr = getUnitError(unitEl.value, true);
+          if (uErr) {
             e.preventDefault();
-            setLiveError(unitEl, "Unit is required.");
-            unitEl.focus();
-            return;
-          }
-          if (/[a-zA-Z]/.test(uVal)) {
-            e.preventDefault();
-            setLiveError(unitEl, "Unit must contain only numbers and cannot contain letters.");
-            unitEl.focus();
-            return;
-          }
-          if (!/^\d+$/.test(uVal)) {
-            e.preventDefault();
-            setLiveError(unitEl, "Unit must contain only numbers.");
+            setLiveError(unitEl, uErr);
             unitEl.focus();
             return;
           }

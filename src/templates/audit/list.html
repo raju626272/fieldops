@@ -45,81 +45,96 @@
 
 <!-- KPI Metric Cards Grid -->
 <div class="row g-3 mb-4" id="audit-kpis">
+  {% url 'audit:list' as audit_url %}
   <div class="col-12 col-sm-6 col-lg-3 col-xl-auto flex-fill">
-    <div class="fx-card h-100 p-3 shadow-sm border-start border-primary border-3">
-      <div class="d-flex justify-content-between align-items-start mb-1">
-        <span class="text-uppercase fw-semibold small text-body-secondary">Total Events</span>
-        <span class="badge bg-light text-dark border">Scope</span>
+    <a href="{{ audit_url }}" class="fx-kpi-link d-block h-100 text-decoration-none text-reset" title="Show all authorized audit events">
+      <div class="fx-card fx-kpi-card fx-kpi-card--clickable h-100 p-3 shadow-sm border-start border-primary border-3">
+        <div class="d-flex justify-content-between align-items-start mb-1">
+          <span class="text-uppercase fw-semibold small text-body-secondary">Total Events</span>
+          <span class="badge bg-light text-dark border">Scope</span>
+        </div>
+        <div class="display-6 fw-bold text-dark my-1">{{ metrics.total_events }}</div>
+        <div class="text-body-secondary small">Authorized audit rows</div>
       </div>
-      <div class="display-6 fw-bold text-dark my-1">{{ metrics.total_events }}</div>
-      <div class="text-body-secondary small">Authorized audit rows</div>
-    </div>
+    </a>
   </div>
 
   <div class="col-12 col-sm-6 col-lg-3 col-xl-auto flex-fill">
-    <div class="fx-card h-100 p-3 shadow-sm border-start border-info border-3">
-      <div class="d-flex justify-content-between align-items-start mb-1">
-        <span class="text-uppercase fw-semibold small text-body-secondary">Today's Events</span>
-        <span class="badge bg-info-subtle text-info border">24h</span>
+    <a href="{{ audit_url }}?from={{ today_utc }}" class="fx-kpi-link d-block h-100 text-decoration-none text-reset" title="Filter events logged today (UTC)">
+      <div class="fx-card fx-kpi-card fx-kpi-card--clickable h-100 p-3 shadow-sm border-start border-info border-3">
+        <div class="d-flex justify-content-between align-items-start mb-1">
+          <span class="text-uppercase fw-semibold small text-body-secondary">Today's Events</span>
+          <span class="badge bg-info-subtle text-info border">24h</span>
+        </div>
+        <div class="display-6 fw-bold text-dark my-1">{{ metrics.today_events }}</div>
+        <div class="text-body-secondary small">Logged since 00:00 UTC</div>
       </div>
-      <div class="display-6 fw-bold text-dark my-1">{{ metrics.today_events }}</div>
-      <div class="text-body-secondary small">Logged since 00:00 UTC</div>
-    </div>
+    </a>
   </div>
 
   <div class="col-12 col-sm-6 col-lg-3 col-xl-auto flex-fill">
-    <div class="fx-card h-100 p-3 shadow-sm border-start border-danger border-3">
-      <div class="d-flex justify-content-between align-items-start mb-1">
-        <span class="text-uppercase fw-semibold small text-body-secondary">Security &amp; RBAC</span>
-        <span class="badge bg-danger-subtle text-danger border">Auth</span>
+    <a href="{{ audit_url }}?category=security" class="fx-kpi-link d-block h-100 text-decoration-none text-reset" title="Filter security &amp; RBAC events">
+      <div class="fx-card fx-kpi-card fx-kpi-card--clickable h-100 p-3 shadow-sm border-start border-danger border-3">
+        <div class="d-flex justify-content-between align-items-start mb-1">
+          <span class="text-uppercase fw-semibold small text-body-secondary">Security &amp; RBAC</span>
+          <span class="badge bg-danger-subtle text-danger border">Auth</span>
+        </div>
+        <div class="display-6 fw-bold text-dark my-1">{{ metrics.security_events }}</div>
+        <div class="text-body-secondary small">Logins, roles &amp; permissions</div>
       </div>
-      <div class="display-6 fw-bold text-dark my-1">{{ metrics.security_events }}</div>
-      <div class="text-body-secondary small">Logins, roles &amp; permissions</div>
-    </div>
+    </a>
   </div>
 
   <div class="col-12 col-sm-6 col-lg-3 col-xl-auto flex-fill">
-    <div class="fx-card h-100 p-3 shadow-sm border-start border-success border-3">
-      <div class="d-flex justify-content-between align-items-start mb-1">
-        <span class="text-uppercase fw-semibold small text-body-secondary">Workflow Changes</span>
-        <span class="badge bg-success-subtle text-success border">States</span>
+    <a href="{{ audit_url }}?category=state" class="fx-kpi-link d-block h-100 text-decoration-none text-reset" title="Filter workflow lifecycle transitions">
+      <div class="fx-card fx-kpi-card fx-kpi-card--clickable h-100 p-3 shadow-sm border-start border-success border-3">
+        <div class="d-flex justify-content-between align-items-start mb-1">
+          <span class="text-uppercase fw-semibold small text-body-secondary">Workflow Changes</span>
+          <span class="badge bg-success-subtle text-success border">States</span>
+        </div>
+        <div class="display-6 fw-bold text-dark my-1">{{ metrics.workflow_events }}</div>
+        <div class="text-body-secondary small">Lifecycle transitions</div>
       </div>
-      <div class="display-6 fw-bold text-dark my-1">{{ metrics.workflow_events }}</div>
-      <div class="text-body-secondary small">Lifecycle transitions</div>
-    </div>
+    </a>
   </div>
 
   <div class="col-12 col-sm-6 col-lg-3 col-xl-auto flex-fill">
-    <div class="fx-card h-100 p-3 shadow-sm border-start border-warning border-3">
-      <div class="d-flex justify-content-between align-items-start mb-1">
-        <span class="text-uppercase fw-semibold small text-body-secondary">Record Mutations</span>
-        <span class="badge bg-warning-subtle text-warning border">Data</span>
+    <a href="{{ audit_url }}?mutations=1" class="fx-kpi-link d-block h-100 text-decoration-none text-reset" title="Filter entity creations and updates">
+      <div class="fx-card fx-kpi-card fx-kpi-card--clickable h-100 p-3 shadow-sm border-start border-warning border-3">
+        <div class="d-flex justify-content-between align-items-start mb-1">
+          <span class="text-uppercase fw-semibold small text-body-secondary">Record Mutations</span>
+          <span class="badge bg-warning-subtle text-warning border">Data</span>
+        </div>
+        <div class="display-6 fw-bold text-dark my-1">{{ metrics.record_modification_events }}</div>
+        <div class="text-body-secondary small">Entity creations &amp; updates</div>
       </div>
-      <div class="display-6 fw-bold text-dark my-1">{{ metrics.record_modification_events }}</div>
-      <div class="text-body-secondary small">Entity creations &amp; updates</div>
-    </div>
+    </a>
   </div>
 
   <div class="col-12 col-sm-6 col-lg-3 col-xl-auto flex-fill">
-    <div class="fx-card h-100 p-3 shadow-sm border-start border-danger border-3">
-      <div class="d-flex justify-content-between align-items-start mb-1">
-        <span class="text-uppercase fw-semibold small text-body-secondary">Failed / Denied</span>
-        <span class="badge bg-danger-subtle text-danger border">Alarms</span>
+    <a href="{{ audit_url }}?outcome=failed" class="fx-kpi-link d-block h-100 text-decoration-none text-reset" title="Filter failed, denied, and blocked actions">
+      <div class="fx-card fx-kpi-card fx-kpi-card--clickable h-100 p-3 shadow-sm border-start border-danger border-3">
+        <div class="d-flex justify-content-between align-items-start mb-1">
+          <span class="text-uppercase fw-semibold small text-body-secondary">Failed / Denied</span>
+          <span class="badge bg-danger-subtle text-danger border">Alarms</span>
+        </div>
+        <div class="display-6 fw-bold text-dark my-1">{{ metrics.failed_denied_events }}</div>
+        <div class="text-body-secondary small">Unauthorized &amp; blocked actions</div>
       </div>
-      <div class="display-6 fw-bold text-dark my-1">{{ metrics.failed_denied_events }}</div>
-      <div class="text-body-secondary small">Unauthorized &amp; blocked actions</div>
-    </div>
+    </a>
   </div>
 
   <div class="col-12 col-sm-6 col-lg-3 col-xl-auto flex-fill">
-    <div class="fx-card h-100 p-3 shadow-sm border-start border-secondary border-3">
-      <div class="d-flex justify-content-between align-items-start mb-1">
-        <span class="text-uppercase fw-semibold small text-body-secondary">Evidence &amp; Exports</span>
-        <span class="badge bg-light text-dark border">Files</span>
+    <a href="{{ audit_url }}?category=evidence" class="fx-kpi-link d-block h-100 text-decoration-none text-reset" title="Filter evidence uploads and exports">
+      <div class="fx-card fx-kpi-card fx-kpi-card--clickable h-100 p-3 shadow-sm border-start border-secondary border-3">
+        <div class="d-flex justify-content-between align-items-start mb-1">
+          <span class="text-uppercase fw-semibold small text-body-secondary">Evidence &amp; Exports</span>
+          <span class="badge bg-light text-dark border">Files</span>
+        </div>
+        <div class="display-6 fw-bold text-dark my-1">{{ metrics.evidence_events }}</div>
+        <div class="text-body-secondary small">Packages &amp; file evidence</div>
       </div>
-      <div class="display-6 fw-bold text-dark my-1">{{ metrics.evidence_events }}</div>
-      <div class="text-body-secondary small">Packages &amp; file evidence</div>
-    </div>
+    </a>
   </div>
 </div>
 
@@ -299,7 +314,8 @@
       {% if filters.asset %}<input type="hidden" name="asset" value="{{ filters.asset }}">{% endif %}
       {% if filters.work_order %}<input type="hidden" name="work_order" value="{{ filters.work_order }}">{% endif %}
 
-      <div class="col-12 col-md-2 d-flex align-items-end gap-2">
+      <div class="col-12 col-md-3 col-lg-2 d-flex align-items-end gap-2">
+        <button type="submit" class="btn btn-sm btn-primary flex-fill">Apply</button>
         <a class="btn btn-sm btn-outline-secondary flex-fill" href="?">Reset</a>
       </div>
     </form>

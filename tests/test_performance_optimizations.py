@@ -544,7 +544,7 @@ def test_site_viewset_create_sets_zero_counts_and_action_lookup_uses_with_counts
     vs = SiteViewSet()
     with (
         patch("apps.sites.api_views.services.create_site", return_value=site),
-        patch("apps.sites.api_views.SiteWriteSerializer") as mock_write,
+        patch("apps.sites.api_views.SiteCreateSerializer") as mock_write,
     ):
         mock_write.return_value.is_valid.return_value = True
         mock_write.return_value.validated_data = {"code": "S-01", "name": "Plant One"}

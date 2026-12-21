@@ -166,7 +166,7 @@ class SlaProfileFormTests(TestCase):
         payload = {
             "name": "Emergency Work Order SLA",
             "applies_to": "Work Order",
-            "priority": "Urgent",
+            "priority": "Critical",
             "response_target": "30 minutes",
             "resolution_target": "2 hours",
             "warning_alert": "80%",
@@ -179,7 +179,7 @@ class SlaProfileFormTests(TestCase):
         self.assertIsNotNone(profile)
         self.assertEqual(profile.applies_to, "WORK_ORDER")
         target = profile.targets.first()
-        self.assertEqual(target.priority, "URGENT")
+        self.assertEqual(target.priority, "CRITICAL")
         self.assertEqual(target.response_minutes, 30)
         self.assertEqual(target.resolution_minutes, 120)
         self.assertEqual(target.warning_percent, 80)
@@ -364,7 +364,7 @@ class SlaProfileFormTests(TestCase):
         payload = {
             "name": "Alpha Unique SLA",
             "applies_to": "WORK_ORDER",
-            "priority": "Urgent",
+            "priority": "Critical",
             "response_target": "15 minutes",
             "resolution_target": "4 hours",
             "warning_alert": "80%",

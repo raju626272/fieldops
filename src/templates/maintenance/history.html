@@ -7,21 +7,22 @@
 
 <!-- Standardized KPI Cards Row -->
 <div class="row g-3 mb-4">
+  {% url 'maintenance:history' as history_url %}
   <div class="col-12 col-md-3">
-    {% include "components/_kpi_card.html" with title="Compliance Ratio" value=compliance.value|default:"100.0%" tone="success" icon="check-circle" %}
+    {% include "components/_kpi_card.html" with title="Compliance Ratio" value=compliance.value|default:"100.0%" tone="success" icon="check-circle" url=history_url %}
   </div>
   <div class="col-12 col-md-3">
-    {% include "components/_kpi_card.html" with title="On-Time" value=compliance.on_time|default:0 tone="primary" icon="clock" subtitle="Completed on schedule" %}
+    {% include "components/_kpi_card.html" with title="On-Time" value=compliance.on_time|default:0 tone="primary" icon="clock" subtitle="Completed on schedule" url="#pm-cycle-history" %}
   </div>
   <div class="col-12 col-md-3">
-    {% include "components/_kpi_card.html" with title="Overdue" value=compliance.overdue|default:0 tone="danger" icon="alert-triangle" subtitle="Late or missed due date" %}
+    {% include "components/_kpi_card.html" with title="Overdue" value=compliance.overdue|default:0 tone="danger" icon="alert-triangle" subtitle="Late or missed due date" url="#pm-cycle-history" %}
   </div>
   <div class="col-12 col-md-3">
-    {% include "components/_kpi_card.html" with title="Skipped" value=compliance.skipped|default:0 tone="warning" icon="skip-forward" subtitle="Collapsed / caught-up cycles" %}
+    {% include "components/_kpi_card.html" with title="Skipped" value=compliance.skipped|default:0 tone="warning" icon="skip-forward" subtitle="Collapsed / caught-up cycles" url="#pm-cycle-history" %}
   </div>
 </div>
 
-<div class="fx-card">
+<div class="fx-card" id="pm-cycle-history">
   <form method="get" class="d-flex flex-wrap gap-2 p-3 border-bottom">
     <select class="form-select form-select-sm" style="max-width:260px" name="plan" aria-label="Plan"><option value="">All plans</option>
       {% for p in plans %}<option value="{{ p.pk }}" {% if filters.plan == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.name }}{% if p.asset and p.asset.asset_tag %} ({{ p.asset.asset_tag }}){% endif %}</option>{% endfor %}</select>

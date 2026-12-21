@@ -201,6 +201,9 @@ def get_job_detail(membership: Membership, pk: str, *, include_ui_context: bool 
 
     assert_can_execute_job(wo, membership)
 
+    from apps.workorders.checklist_adapter import get_checklist_status
+    get_checklist_status(wo)
+
     route = route_context(wo)
     notes = list(work_notes_for(wo))
     travel_logs = list(travel_logs_for(wo))

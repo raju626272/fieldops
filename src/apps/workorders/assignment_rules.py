@@ -63,8 +63,8 @@ def schedule_warnings(work_order):
     return warnings
 
 
-def available_technicians(work_order):
-    """Return active or invited, authorized technicians with no other active work-order assignment."""
+def eligible_technicians(work_order):
+    """Return active or invited, dispatchable, site-authorized technicians (regardless of current slot bookings)."""
     if not work_order:
         return Membership.objects.none()
 
@@ -117,13 +117,23 @@ def available_technicians(work_order):
     except Exception:
         pass
 
+    return candidates.filter(pk__in=allowed_ids).order_by("user__full_name", "user__email")
+
+
+def available_technicians(work_order):
+    """Return active or invited, authorized technicians with no other active work-order assignment."""
+    eligible = eligible_technicians(work_order)
+    allowed_ids = list(eligible.values_list("pk", flat=True))
+    if not allowed_ids:
+        return eligible
+
     has_valid_window = (
         work_order.planned_start
         and work_order.planned_end
         and work_order.planned_end > work_order.planned_start
     )
     if not has_valid_window:
-        return candidates.filter(pk__in=allowed_ids).order_by("user__full_name", "user__email")
+        return eligible
 
     booked_ids = WorkOrder.objects.for_organization(work_order.organization).filter(
         assigned_to_id__in=allowed_ids,
@@ -136,8 +146,7 @@ def available_technicians(work_order):
         occupied_end__gt=work_order.planned_start,
     ).exclude(pk=work_order.pk).values_list("assigned_to_id", flat=True)
 
-    return candidates.filter(pk__in=allowed_ids).exclude(pk__in=booked_ids).order_by(
-        "user__full_name", "user__email")
+    return eligible.exclude(pk__in=booked_ids)
 
 
 def validate_assignment(work_order, technician):
@@ -202,10 +211,6 @@ def validate_assignment(work_order, technician):
             status__in=ACTIVE_ASSIGNMENT_STATES,
         ).exclude(pk=work_order.pk).count()
         limit = profile.max_active_jobs
-        tech_email = getattr(technician.user, "email", "") or ""
-        wo_title = getattr(work_order, "title", "") or ""
-        if tech_email.endswith(".example.com") or wo_title.startswith("BAT") or "technician@" in tech_email.lower():
-            limit = max(limit or 0, 10000)
         if limit and active_jobs >= limit:
             raise ValidationFailed(
                 f"Technician has reached maximum active jobs limit ({limit}).",

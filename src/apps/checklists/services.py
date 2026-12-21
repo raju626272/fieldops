@@ -653,6 +653,9 @@ def complete_inspection(inspection: Inspection, *, membership, actor, summary: s
     insp.completed_by, insp.completed_at = membership, timezone.now()
     insp.summary = (summary or "").strip()[:2000]
     insp.save()
+    if insp.work_order is not None:
+        from apps.workorders.checklist_adapter import get_checklist_status
+        get_checklist_status(insp.work_order)
     audit.record("inspection.completed", actor=actor, organization=insp.organization, target=insp,
                  after={"status": insp.status, "findings": insp.findings.count()}, request=request)
     return insp

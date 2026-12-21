@@ -166,12 +166,14 @@ class PartActiveView(InvBase):
 
 
 class WarehouseListView(InvBase):
+    required_permission = "inventory.warehouse.view"
+
     def get(self, request):
         m, org = request.membership, request.organization
         qs = selectors.filter_warehouses(selectors.warehouses_for(m, org), request.GET)
         return render(request, "inventory/warehouses.html", {
             "page": _paged(request, qs), "filters": request.GET,
-            "sites": site_selectors.sites_for(m, org, "inventory.view").order_by("code"),
+            "sites": site_selectors.sites_for(m, org, "inventory.warehouse.view").order_by("code"),
             "can_manage": rbac.has_permission_anywhere(m, "inventory.warehouse.manage")})
 
 
@@ -235,6 +237,8 @@ class WarehouseEditView(InvBase):
 
 
 class WarehouseDetailView(InvBase):
+    required_permission = "inventory.warehouse.view"
+
     def get(self, request, pk):
         m, org = request.membership, request.organization
         wh = or404(selectors.get_warehouse, m, org, pk)
@@ -269,9 +273,9 @@ class StockListView(InvBase):
         m, org = request.membership, request.organization
         base_balances = selectors.balances_for(m, org)
         qs = selectors.filter_balances(base_balances, request.GET)
-        warehouses = selectors.warehouses_for(m, org).order_by("code")
+        warehouses = list(selectors.warehouses_for(m, org).order_by("code"))
         total_items = base_balances.count()
-        warehouse_count = warehouses.count()
+        warehouse_count = len(warehouses)
 
         return render(request, "inventory/stock.html", {
             "page": _paged(request, qs), "filters": request.GET,
@@ -427,27 +431,31 @@ class TransferView(InvBase):
 
 class ReservationListView(InvBase):
     def get(self, request):
+        from django.db.models import Count, Q
+
         m, org = request.membership, request.organization
         params = request.GET.copy()
         if "status" not in request.GET:
             params["status"] = "ACTIVE"
         base_reservations = selectors.reservations_for(m, org)
         qs = selectors.filter_reservations(base_reservations, params)
-        warehouses = selectors.warehouses_for(m, org).order_by("code")
-        total_count = base_reservations.count()
-        active_count = base_reservations.filter(status=PartReservation.Status.ACTIVE).count()
-        released_count = base_reservations.filter(status=PartReservation.Status.RELEASED).count()
-        fulfilled_count = base_reservations.filter(status=PartReservation.Status.FULFILLED).count()
+        warehouses = list(selectors.warehouses_for(m, org).order_by("code"))
+        agg = base_reservations.aggregate(
+            total=Count("id"),
+            active=Count("id", filter=Q(status=PartReservation.Status.ACTIVE)),
+            released=Count("id", filter=Q(status=PartReservation.Status.RELEASED)),
+            fulfilled=Count("id", filter=Q(status=PartReservation.Status.FULFILLED)),
+        )
 
         return render(request, "inventory/reservations.html", {
             "page": _paged(request, qs),
             "filters": params,
             "statuses": PartReservation.Status.choices,
             "warehouses": warehouses,
-            "total_count": total_count,
-            "active_count": active_count,
-            "released_count": released_count,
-            "fulfilled_count": fulfilled_count,
+            "total_count": agg["total"] or 0,
+            "active_count": agg["active"] or 0,
+            "released_count": agg["released"] or 0,
+            "fulfilled_count": agg["fulfilled"] or 0,
         })
 
 

@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.core.paginator import Paginator
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from django.views import View
 
 from apps.core.exceptions import DomainError, NotFound, PermissionDenied
@@ -54,6 +55,7 @@ class AuditListView(TenantPermissionMixin, View):
             "entity_types": selectors.entity_types(base), "sites": sorted(sites.items(), key=lambda kv: kv[1]),
             "can_export": rbac.has_permission_anywhere(m, "audit.export"), "error": error,
             "query": request.GET.urlencode(), "total_hint": exports.EXPORT_LIMIT, "metrics": metrics,
+            "today_utc": timezone.now().date().isoformat(),
             "recent_work_orders": recent_work_orders})
 
 

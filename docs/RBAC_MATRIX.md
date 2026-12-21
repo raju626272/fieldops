@@ -33,13 +33,13 @@ Resynchronized across existing organizations via `python manage.py resync_system
 | `owner` | Organization Owner | Yes | 99 | 99 | Full control of the organization and all modules. |
 | `admin` | Owner/Superadmin | No | 42 | 44 | System configuration, users, roles, sites, policies, and audit visibility. |
 | `operations_manager` | Operations Manager | No | 47 | 48 | Oversees maintenance and field operations. |
-| `asset_manager` | Asset Manager | No | 28 | 30 | Asset master, hierarchy, status lifecycle, and asset documentation. |
+| `asset_manager` | Asset Manager | No | 29 | 31 | Asset master, hierarchy, status lifecycle, and asset documentation. |
 | `maintenance_planner` | Maintenance Planner | No | 29 | 31 | Maintenance plans, recurrence schedules, job generation, and WO planning. |
-| `service_dispatcher` | Service Dispatcher | No | 22 | 24 | Assignment, dispatch, rescheduling, route coordination, and escalation. |
+| `service_dispatcher` | Service Dispatcher | No | 24 | 26 | Assignment, dispatch, rescheduling, route coordination, and escalation. |
 | `technician` | Field Technician | No | 19 | 19 | Assigned jobs, mobile checklist execution, photo evidence, labor time, and parts consumption. |
 | `supervisor` | Supervisor | No | 38 | 39 | Work review, closure approval, exception handling, and operational oversight. |
 | `stores_manager` | Stores / Inventory | No | 17 | 18 | Part master, stock balance, reservations, issue/return, and reconciliation. |
-| `service_manager` | Service Manager | No | 25 | 26 | SLA policy, breach review, contract/AMC operations, and dashboard monitoring. |
+| `service_manager` | Service Manager | No | 28 | 29 | SLA policy, breach review, contract/AMC operations, and dashboard monitoring. |
 | `client_requester` | Client / Requester | No | 9 | 9 | Raise service request and view restricted status/closure confirmation. |
 | `auditor` | Auditor / Compliance | No | 21 | 23 | Read-only asset and service history, audit logs, and compliance evidence. |
 
@@ -72,7 +72,7 @@ Resynchronized across existing organizations via `python manage.py resync_system
 | `contract.check` | contracts | Site | — | **D** | — | **D** | **D** | **D** | — | — | — | — | **D** | — | — |
 | `contract.create` | contracts | Site | — | **D** | — | — | **D** | — | — | — | — | — | **D** | — | — |
 | `contract.update` | contracts | Site | — | **D** | — | — | **D** | — | — | — | — | — | **D** | — | — |
-| `contract.view` | contracts | Site | — | **D** | **D** | **D** | **D** | **D** | — | — | — | — | **D** | — | **D** |
+| `contract.view` | contracts | Site | — | **D** | **D** | **D** | **D** | **D** | **D** | — | — | — | **D** | — | **D** |
 | `report.create` | dashboards | Site | — | **D** | **D** | **D** | — | — | — | — | — | — | — | — | — |
 | `report.view` | dashboards | Site | — | **D** | **D** | **D** | **D** | **D** | **D** | — | **D** | **D** | **D** | — | **D** |
 | `incident.approve` | incident | Site | — | **D** | **D** | **D** | — | — | **D** | — | **D** | — | **D** | — | — |
@@ -94,19 +94,19 @@ Resynchronized across existing organizations via `python manage.py resync_system
 | `inventory.consume` | inventory | Site | — | **D** | — | — | — | — | — | **D** | — | **D** | — | — | — |
 | `inventory.issue` | inventory | Site | — | **D** | — | — | — | — | — | — | — | **D** | — | — | — |
 | `inventory.part.manage` | inventory | Site | — | **D** | — | — | — | — | — | — | — | **D** | — | — | — |
-| `inventory.part.view` | inventory | Site | — | **D** | **D** | **D** | **D** | **D** | **D** | **D** | **D** | **D** | — | — | **D** |
+| `inventory.part.view` | inventory | Site | — | **D** | **D** | **D** | **D** | **D** | **D** | **D** | **D** | **D** | **D** | — | **D** |
 | `inventory.receive` | inventory | Site | — | **D** | — | — | — | — | — | — | — | **D** | — | — | — |
 | `inventory.reconcile` | inventory | Site | — | **D** | — | **D** | — | — | — | — | — | **D** | — | — | — |
 | `inventory.request` | inventory | Site | — | **D** | — | **D** | — | **D** | — | **D** | — | — | — | — | — |
 | `inventory.reserve` | inventory | Site | — | **D** | — | **D** | — | — | — | — | — | **D** | — | — | — |
 | `inventory.return` | inventory | Site | — | **D** | — | — | — | — | — | — | — | **D** | — | — | — |
 | `inventory.transfer` | inventory | Site | — | **D** | — | — | — | — | — | — | — | **D** | — | — | — |
-| `inventory.view` | inventory | Site | — | **D** | **D** | **D** | **D** | **D** | **D** | — | **D** | **D** | — | — | **D** |
+| `inventory.view` | inventory | Site | — | **D** | **D** | **D** | **D** | **D** | **D** | — | **D** | **D** | **D** | — | **D** |
 | `inventory.warehouse.manage` | inventory | Site | — | **D** | — | — | — | — | — | — | — | **D** | — | — | — |
 | `maintenance.create` | maintenance | Site | — | **D** | — | **D** | — | **D** | — | — | — | — | — | — | — |
 | `maintenance.generate` | maintenance | Site | — | **D** | — | **D** | — | **D** | — | — | — | — | — | — | — |
 | `maintenance.update` | maintenance | Site | — | **D** | — | **D** | — | **D** | — | — | — | — | — | — | — |
-| `maintenance.view` | maintenance | Site | — | **D** | **D** | **D** | — | **D** | — | — | **D** | — | — | — | **D** |
+| `maintenance.view` | maintenance | Site | — | **D** | **D** | **D** | **D** | **D** | **D** | — | **D** | — | **D** | — | **D** |
 | `organization.update` | organization | Org | — | **D** | **D** | — | — | — | — | — | — | — | — | — | — |
 | `organization.view` | organization | Org | — | **D** | **D** | **D** | — | — | — | — | — | — | — | — | **D** |
 | `portal.manage` | portal | Site | — | **D** | **D** | — | — | — | — | — | — | — | **D** | — | — |

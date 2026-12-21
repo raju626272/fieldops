@@ -89,6 +89,10 @@ def filter_requests(qs, params):
         value = (params.get(param) or "").strip()
         if value:
             qs = qs.filter(**{field: value}) if value in choices else qs.none()
+    state = (params.get("state") or "").strip().lower()
+    if state == "open":
+        from .workflow import OPEN_STATES
+        qs = qs.filter(status__in=OPEN_STATES)
     q = (params.get("q") or "").strip()
     if q:
         qs = qs.filter(Q(number__icontains=q) | Q(title__icontains=q) | Q(asset__asset_tag__icontains=q)

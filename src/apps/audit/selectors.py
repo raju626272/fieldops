@@ -218,6 +218,8 @@ def search(qs, params, *, org=None, strict=True):
         qs = qs.exclude(pk__in=failed_ids)
     elif outcome:
         raise ValidationFailed(f"Invalid outcome '{outcome}'. Allowed: failed, success.", code="invalid_filter")
+    if get("mutations") in ("1", "true"):
+        qs = qs.filter(Q(action__endswith=".updated") | Q(action__endswith=".created") | Q(action__endswith=".modified"))
     if org is not None and (get("asset") or get("work_order")):
         from apps.assets.models import Asset
         from apps.workorders.models import WorkOrder

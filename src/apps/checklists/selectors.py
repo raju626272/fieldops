@@ -115,6 +115,9 @@ def filter_inspections(qs, params):
     status = (params.get("status") or "").strip().upper()
     if status:
         qs = qs.filter(status=status) if status in ("IN_PROGRESS", "COMPLETED") else qs.none()
+    findings_filter = (params.get("findings") or "").strip().lower()
+    if findings_filter == "open":
+        qs = qs.filter(findings__status="OPEN").distinct()
     q = (params.get("q") or "").strip()
     if q:
         qs = qs.filter(

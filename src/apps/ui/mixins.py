@@ -25,22 +25,35 @@ class TenantPermissionMixin(LoginRequiredMixin):
         if request.membership is None:
             return redirect("ui:choose_org")
 
-        from apps.ui.utils import is_client_membership
+        from apps.ui.utils import _is_db_membership, is_client_membership
         if is_client_membership(request.membership) and not request.path.startswith("/app/portal/"):
-            if not (request.path.startswith("/app/incidents/") and (
-                rbac.has_permission_anywhere(request.membership, "incident.report_owned") or
-                rbac.has_permission_anywhere(request.membership, "incident.view_owned")
-            )):
+            allow_legacy_owned_incidents = False
+            if (
+                request.path.startswith("/app/incidents/")
+                and _is_db_membership(request.membership)
+                and (
+                    rbac.has_permission_anywhere(request.membership, "incident.report_owned")
+                    or rbac.has_permission_anywhere(request.membership, "incident.view_owned")
+                )
+            ):
+                from apps.portal.models import PortalAccount
+
+                org = getattr(request, "organization", None) or request.membership.organization
+                has_portal_account = PortalAccount.objects.for_organization(org).filter(
+                    membership=request.membership, is_enabled=True
+                ).exists()
+                allow_legacy_owned_incidents = not has_portal_account
+            if not allow_legacy_owned_incidents:
                 raise PermissionDenied("Client portal accounts cannot access internal staff operations.")
 
         perms = []
         if self.required_permission:
-            if isinstance(self.required_permission, (list, tuple)):
+            if isinstance(self.required_permission, list | tuple):
                 perms.extend(self.required_permission)
             else:
                 perms.append(self.required_permission)
         if getattr(self, "required_permissions", None):
-            if isinstance(self.required_permissions, (list, tuple)):
+            if isinstance(self.required_permissions, list | tuple):
                 perms.extend(self.required_permissions)
             else:
                 perms.append(self.required_permissions)

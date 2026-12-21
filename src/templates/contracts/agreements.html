@@ -55,17 +55,18 @@
 
 <!-- Standardized KPI Cards Row -->
 <div class="row g-3 mb-4">
+  {% url 'contracts:agreements' as agreements_url %}
   <div class="col-12 col-md-3">
-    {% include "components/_kpi_card.html" with title="Total Agreements" value=total_agreements|default:0 tone="primary" icon="clipboard" %}
+    {% include "components/_kpi_card.html" with title="Total Agreements" value=total_agreements|default:0 tone="primary" icon="clipboard" url=agreements_url %}
   </div>
   <div class="col-12 col-md-3">
-    {% include "components/_kpi_card.html" with title="Active Coverage" value=active_agreements|default:0 tone="success" icon="check" %}
+    {% include "components/_kpi_card.html" with title="Active Coverage" value=active_agreements|default:0 tone="success" icon="check" url=agreements_url|add:"?state=ACTIVE" %}
   </div>
   <div class="col-12 col-md-3">
-    {% include "components/_kpi_card.html" with title="Upcoming" value=upcoming_agreements|default:0 tone="info" icon="clock" %}
+    {% include "components/_kpi_card.html" with title="Upcoming" value=upcoming_agreements|default:0 tone="info" icon="clock" url=agreements_url|add:"?state=UPCOMING" %}
   </div>
   <div class="col-12 col-md-3">
-    {% include "components/_kpi_card.html" with title="Expired Contracts" value=expired_agreements|default:0 tone="warning" icon="alert-circle" %}
+    {% include "components/_kpi_card.html" with title="Expired Contracts" value=expired_agreements|default:0 tone="warning" icon="alert-circle" url=agreements_url|add:"?state=EXPIRED" %}
   </div>
 </div>
 <div class="fx-card" id="agreements-list-card" hx-get="{% url 'contracts:agreements' %}"

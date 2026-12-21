@@ -9,7 +9,7 @@ from apps.tenancy.models import Membership
 from apps.ui.forms import BootstrapFormMixin
 
 from .models import EscalationRule
-from .services import REQUEST_PRIORITIES, WORK_ORDER_PRIORITIES
+from .services import REQUEST_PRIORITIES
 
 
 class _SiteChoice(forms.ModelChoiceField):
@@ -230,10 +230,7 @@ class TargetForm(BootstrapFormMixin, forms.Form):
     def __init__(self, *args, applies_to="REQUEST", **kwargs):
         super().__init__(*args, **kwargs)
         self.applies_to = "WORK_ORDER" if str(applies_to).strip().upper() in ("WORK_ORDER", "WORK ORDER") or "WORK" in str(applies_to).upper() else "REQUEST"
-        if self.applies_to == "WORK_ORDER":
-            choices = [("", "Choose priority"), ("CRITICAL", "Critical"), ("URGENT", "Urgent"), ("HIGH", "High"), ("MEDIUM", "Medium"), ("LOW", "Low")]
-        else:
-            choices = [("", "Choose priority"), ("CRITICAL", "Critical"), ("HIGH", "High"), ("MEDIUM", "Medium"), ("LOW", "Low")]
+        choices = [("", "Choose priority"), ("CRITICAL", "Critical"), ("HIGH", "High"), ("MEDIUM", "Medium"), ("LOW", "Low")]
         is_standalone = not bool(self.prefix)
         select_attrs = {"class": "form-select"}
         if is_standalone:
@@ -274,7 +271,7 @@ class TargetForm(BootstrapFormMixin, forms.Form):
             return {}
 
         from .services import parse_duration_minutes, parse_percentage
-        valid_prios = WORK_ORDER_PRIORITIES if self.applies_to == "WORK_ORDER" else REQUEST_PRIORITIES
+        valid_prios = REQUEST_PRIORITIES
 
         # Validate priority
         if not priority_val:

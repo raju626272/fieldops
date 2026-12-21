@@ -13,7 +13,7 @@ from apps.sites.models import Site
 from apps.tenancy.models import Membership
 from apps.ui.forms import BootstrapFormMixin, validate_work_text
 
-from .assignment_rules import available_technicians
+from .assignment_rules import available_technicians, eligible_technicians
 from .models import WorkOrder
 
 
@@ -173,6 +173,42 @@ class CreateWorkOrderForm(BootstrapFormMixin, forms.Form):
     def clean_description(self):
         return (self.cleaned_data.get("description") or "").strip()
 
+def _is_incident_work_order(work_order) -> bool:
+    """Return True when a work order originated from an Incident (not a Service Request)."""
+    if not work_order:
+        return False
+    source_req = getattr(work_order, "source_request", None)
+    return (
+        work_order.source_type == WorkOrder.SourceType.INCIDENT
+        or (source_req is not None and getattr(source_req, "kind", "") == "INCIDENT")
+    )
+
+
+def _configure_schedule_widget_bounds(form, work_order) -> None:
+    """Set initial planned_start and datetime bounds; only Incidents enforce incident-date limits."""
+    now_local = timezone.localtime(timezone.now()).replace(second=0, microsecond=0)
+    incident_dt = None
+    if _is_incident_work_order(work_order) and getattr(work_order, "source_request", None):
+        incident_dt = work_order.source_request.occurred_at or work_order.source_request.created_at
+    if not form.initial.get("planned_start"):
+        if work_order and work_order.planned_start:
+            form.initial["planned_start"] = work_order.planned_start
+        elif incident_dt:
+            inc_local = timezone.localtime(incident_dt).replace(second=0, microsecond=0)
+            form.initial["planned_start"] = inc_local if inc_local.date() == now_local.date() else max(inc_local, now_local)
+        else:
+            form.initial["planned_start"] = now_local
+    min_dt = incident_dt if incident_dt else timezone.now()
+    min_str = timezone.localtime(min_dt).strftime("%Y-%m-%dT%H:%M")
+    form.fields["planned_start"].widget.attrs.setdefault("min", min_str)
+    form.fields["planned_end"].widget.attrs.setdefault("min", min_str)
+    form.fields["due_at"].widget.attrs.setdefault("min", min_str)
+    if incident_dt:
+        form.fields["planned_start"].widget.attrs["data-incident-datetime"] = min_str
+        form.fields["planned_start"].widget.attrs["data-incident-date"] = timezone.localtime(incident_dt).strftime("%Y-%m-%d")
+    form.fields["planned_start"].widget.attrs["data-today"] = timezone.localdate().strftime("%Y-%m-%d")
+
+
 class EditWorkOrderForm(BootstrapFormMixin, forms.Form):
     site = forms.ModelChoiceField(queryset=Site.objects.none())
     asset = forms.ModelChoiceField(queryset=Asset.objects.none(), label="Asset")
@@ -257,25 +293,7 @@ class EditWorkOrderForm(BootstrapFormMixin, forms.Form):
             })
             self.fields["estimated_hours"].widget.attrs.setdefault("step", "0.01")
             self.fields["estimated_hours"].widget.attrs.setdefault("min", "0.01")
-            now_local = timezone.localtime(timezone.now()).replace(second=0, microsecond=0)
-            incident_dt = None
-            if self.work_order and self.work_order.source_request:
-                incident_dt = self.work_order.source_request.occurred_at or self.work_order.source_request.created_at
-            if not self.initial.get("planned_start"):
-                if incident_dt:
-                    inc_local = timezone.localtime(incident_dt).replace(second=0, microsecond=0)
-                    self.initial["planned_start"] = inc_local if inc_local.date() == now_local.date() else max(inc_local, now_local)
-                else:
-                    self.initial["planned_start"] = now_local
-            min_dt = incident_dt if incident_dt else timezone.now()
-            min_str = timezone.localtime(min_dt).strftime("%Y-%m-%dT%H:%M")
-            self.fields["planned_start"].widget.attrs.setdefault("min", min_str)
-            self.fields["planned_end"].widget.attrs.setdefault("min", min_str)
-            self.fields["due_at"].widget.attrs.setdefault("min", min_str)
-            if incident_dt:
-                self.fields["planned_start"].widget.attrs["data-incident-datetime"] = min_str
-                self.fields["planned_start"].widget.attrs["data-incident-date"] = timezone.localtime(incident_dt).strftime("%Y-%m-%d")
-            self.fields["planned_start"].widget.attrs["data-today"] = timezone.localdate().strftime("%Y-%m-%d")
+            _configure_schedule_widget_bounds(self, self.work_order)
         if "component" in self.fields:
             self.fields["component"].label_from_instance = lambda link: f"{link.parent.asset_tag} → {link.child.asset_tag} · {link.child.name}"
     def clean(self):
@@ -315,8 +333,8 @@ class EditWorkOrderForm(BootstrapFormMixin, forms.Form):
                         self.add_error("planned_start", "Planned start cannot be earlier than the incident logged date.")
                     elif start_date < inc_date:
                         self.add_error("planned_start", "Planned start cannot be earlier than the incident logged date.")
-                    elif start_date != inc_date and start_date != today:
-                        self.add_error("planned_start", "Planned start date must be today or the incident logged date.")
+                    elif start_date < today and start_date != inc_date:
+                        self.add_error("planned_start", "Planned start date cannot be in the past.")
             elif self.work_order and start_date < today:
                 self.add_error("planned_start", "Planned start date cannot be in the past.")
 
@@ -398,29 +416,7 @@ class PlanForm(BootstrapFormMixin, forms.Form):
             if work_order.source_request_id:
                 self.fields["priority"].help_text = "Defaulted from linked source record; can be adjusted manually."
 
-            now_local = timezone.localtime(timezone.now()).replace(second=0, microsecond=0)
-            incident_dt = None
-            if work_order.source_request:
-                incident_dt = work_order.source_request.occurred_at or work_order.source_request.created_at
-
-            if not self.initial.get("planned_start"):
-                if work_order.planned_start:
-                    self.initial["planned_start"] = work_order.planned_start
-                elif incident_dt:
-                    inc_local = timezone.localtime(incident_dt).replace(second=0, microsecond=0)
-                    self.initial["planned_start"] = inc_local if inc_local.date() == now_local.date() else max(inc_local, now_local)
-                else:
-                    self.initial["planned_start"] = now_local
-
-            min_dt = incident_dt if incident_dt else timezone.now()
-            min_str = timezone.localtime(min_dt).strftime("%Y-%m-%dT%H:%M")
-            self.fields["planned_start"].widget.attrs.setdefault("min", min_str)
-            self.fields["planned_end"].widget.attrs.setdefault("min", min_str)
-            self.fields["due_at"].widget.attrs.setdefault("min", min_str)
-            if incident_dt:
-                self.fields["planned_start"].widget.attrs["data-incident-datetime"] = min_str
-                self.fields["planned_start"].widget.attrs["data-incident-date"] = timezone.localtime(incident_dt).strftime("%Y-%m-%d")
-            self.fields["planned_start"].widget.attrs["data-today"] = timezone.localdate().strftime("%Y-%m-%d")
+            _configure_schedule_widget_bounds(self, work_order)
 
     def clean(self):
         cleaned = super().clean()
@@ -458,8 +454,8 @@ class PlanForm(BootstrapFormMixin, forms.Form):
                         self.add_error("planned_start", "Planned start cannot be earlier than the incident logged date.")
                     elif start_date < inc_date:
                         self.add_error("planned_start", "Planned start cannot be earlier than the incident logged date.")
-                    elif start_date != inc_date and start_date != today:
-                        self.add_error("planned_start", "Planned start date must be today or the incident logged date.")
+                    elif start_date < today and start_date != inc_date:
+                        self.add_error("planned_start", "Planned start date cannot be in the past.")
             elif self.work_order and start_date < today:
                 self.add_error("planned_start", "Planned start date cannot be in the past.")
 
@@ -493,8 +489,16 @@ class AssignForm(BootstrapFormMixin, forms.Form):
         if work_order is not None:
             self.initial.setdefault("scheduled_start", work_order.planned_start)
             self.initial.setdefault("scheduled_end", work_order.planned_end)
-        self.fields["assigned_to"].queryset = (available_technicians(work_order)
-            if work_order is not None else Membership.objects.none())
+        # Keep GET dropdown focused on slot-available technicians, while POST/bound validation
+        # permits eligible site technicians so adjusted time slots succeed and concurrent races
+        # reach services.assign_work_order() to report explicit conflict/capacity domain errors.
+        if work_order is None:
+            qs = Membership.objects.none()
+        elif self.is_bound:
+            qs = eligible_technicians(work_order)
+        else:
+            qs = available_technicians(work_order)
+        self.fields["assigned_to"].queryset = qs
         self.fields["assigned_to"].label_from_instance = lambda member: (
             f"{member.user.full_name} · {member.user.email}")
         self.fields["assigned_to"].help_text = ""

@@ -14,6 +14,7 @@
 
 <form method="post" action="{{ action_url }}" hx-post="{{ action_url }}" hx-target="#siteModalContent" hx-swap="innerHTML" hx-indicator="#site-modal-spinner" hx-disabled-elt="#site-modal-submit" novalidate id="site-modal-form" class="d-flex flex-column flex-grow-1 overflow-hidden" style="min-height: 0;">
   {% csrf_token %}
+  {% if form.geo_payload %}{{ form.geo_payload|json_script:"fx-site-geo-data" }}{% endif %}
   <div class="modal-body p-3 p-md-4 overflow-y-auto flex-grow-1" style="min-height: 0;">
     {% if form.non_field_errors %}
       <div class="alert alert-danger py-2 mb-3" role="alert">

@@ -65,8 +65,15 @@ def _dashboard_context(request, *, platform=False):
     has_sla = rbac.has_permission_anywhere(membership, "sla.view")
     has_audit = rbac.has_permission_anywhere(membership, "audit.view")
     requester_only = ("client_requester" in role_keys and not has_incidents)
-    client_no_assets = ("client_requester" in role_keys and not Asset.objects.for_organization(
-        organization).filter(owner=membership).exclude(status__in=("RETIRED", "DISPOSED")).exists())
+    if "client_requester" in role_keys:
+        from apps.portal.selectors import granted_assets_for
+
+        has_owned = Asset.objects.for_organization(organization).filter(owner=membership).exclude(
+            status__in=("RETIRED", "DISPOSED")
+        ).exists()
+        client_no_assets = not (has_owned or granted_assets_for(membership).exists())
+    else:
+        client_no_assets = False
 
     if has_incidents:
         requests = (selectors.requests_for(membership, organization, "incident.view") |
@@ -177,10 +184,19 @@ def _dashboard_context(request, *, platform=False):
         critical=Count("pk", filter=Q(severity="CRITICAL"), distinct=True),
         high=Count("pk", filter=Q(severity__in=("HIGH", "CRITICAL")), distinct=True),
     )
+    unassigned_count = active_requests.filter(assigned_team="").exclude(
+        work_orders__assigned_to__isnull=False
+    ).count()
     wo_agg = open_work_orders.order_by().aggregate(
         work_orders=Count("pk", distinct=True),
         overdue_work_orders=Count("pk", filter=Q(due_at__lt=now), distinct=True),
     )
+    sla_breaches_count = (
+        len(open_breaches)
+        if can["sla"] and len(open_breaches) < 10
+        else (breaches.filter(status=SLABreach.Status.OPEN).count() if can["sla"] else 0)
+    )
+    sla_risk_count = len(at_risk) if len(at_risk) < 10 else sla_risk.count()
     return {
         "platform": platform, "dashboard_title": title, "role_keys": role_keys,
         "requests": request_rows, "work_orders": work_order_rows, "parts": parts,
@@ -194,10 +210,10 @@ def _dashboard_context(request, *, platform=False):
             "open": req_agg["open"] or 0,
             "critical": req_agg["critical"] or 0,
             "high": req_agg["high"] or 0,
-            "unassigned": active_requests.filter(assigned_team="").exclude(work_orders__assigned_to__isnull=False).count(),
+            "unassigned": unassigned_count,
             "downtime": active_downtime.count(), "planning": waiting_planning.count(),
-            "work_orders": wo_agg["work_orders"] or 0, "sla_risk": sla_risk.count(),
-            "sla_breaches": breaches.filter(status=SLABreach.Status.OPEN).count(),
+            "work_orders": wo_agg["work_orders"] or 0, "sla_risk": sla_risk_count,
+            "sla_breaches": sla_breaches_count,
             "overdue_work_orders": wo_agg["overdue_work_orders"] or 0,
             "organizations": requests.values("organization_id").distinct().count() if platform else 1,
         },
@@ -211,7 +227,7 @@ def _dashboard_context(request, *, platform=False):
 
 @login_required
 def dashboard(request):
-    if request.tenant_error or request.membership is None:
+    if getattr(request, "tenant_error", None) or getattr(request, "membership", None) is None:
         raise PermissionDenied
     return render(request, "incidents/dashboard.html", _dashboard_context(request))
 

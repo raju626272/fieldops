@@ -613,11 +613,11 @@ def home(request):
     # Build Role-Tailored KPIs, Shortcuts, Actions, and Recent Activity
     if persona_key in ("owner", "admin"):
         kpi_cards = [
-            {"title": "Active Users", "value": stats["active_members"], "subtitle": "Active tenant memberships", "tone": "accent", "icon": "people"},
-            {"title": "Pending Invitations", "value": stats["pending_invites"], "subtitle": "Pending activation links", "tone": "warning", "icon": "clock"},
-            {"title": "RBAC Roles", "value": stats["roles"], "subtitle": "Configured system & custom roles", "tone": "gold", "icon": "shield"},
-            {"title": "Facility Sites", "value": stats["total_sites"], "subtitle": "Active physical plant sites", "tone": "accent", "icon": "building"},
-            {"title": "Master Assets", "value": stats["total_assets"], "subtitle": "Operating plant & facility assets", "tone": "accent", "icon": "box"},
+            {"title": "Active Users", "value": stats["active_members"], "subtitle": "Active tenant memberships", "tone": "accent", "icon": "people", "url": reverse("tenancy:members") + "?status=ACTIVE" if can_view_users else ""},
+            {"title": "Pending Invitations", "value": stats["pending_invites"], "subtitle": "Pending activation links", "tone": "warning", "icon": "clock", "url": reverse("tenancy:members") + "?status=INVITED" if can_view_users else ""},
+            {"title": "RBAC Roles", "value": stats["roles"], "subtitle": "Configured system & custom roles", "tone": "gold", "icon": "shield", "url": reverse("rbac:roles") if can_view_roles else ""},
+            {"title": "Facility Sites", "value": stats["total_sites"], "subtitle": "Active physical plant sites", "tone": "accent", "icon": "building", "url": reverse("sites:list") + "?status=ACTIVE" if can_view_sites else ""},
+            {"title": "Master Assets", "value": stats["total_assets"], "subtitle": "Operating plant & facility assets", "tone": "accent", "icon": "box", "url": reverse("assets:list") if can_view_assets else ""},
         ]
         shortcuts = [
             {"label": "Operations Analytics", "url": reverse("dashboards:hub"), "icon": "activity"},
@@ -639,19 +639,20 @@ def home(request):
             activity_link_label = "Full Audit Trail →"
 
     elif persona_key == "asset_manager":
+        can_view_contracts = rbac.has_permission_anywhere(request.membership, "contract.view")
         active_contracts = (
             contract_selectors.agreements_for(request.membership, org).filter(is_active=True).count()
-            if rbac.has_permission_anywhere(request.membership, "contract.view")
+            if can_view_contracts
             else 0
         )
         scoped_asset_ids = asset_selectors.assets_for(request.membership, org).values("pk") if can_view_assets else None
         hierarchy_components = AssetComponent.objects.for_organization(org).filter(parent_id__in=scoped_asset_ids).count() if can_view_assets else 0
         active_meters = AssetMeter.objects.for_organization(org).filter(is_active=True, asset_id__in=scoped_asset_ids).count() if can_view_assets else 0
         kpi_cards = [
-            {"title": "Master Assets", "value": stats["total_assets"], "subtitle": "Operating plant & facility assets", "tone": "accent", "icon": "box"},
-            {"title": "Facility Sites", "value": stats["total_sites"], "subtitle": "Active physical plant sites", "tone": "gold", "icon": "building"},
-            {"title": "Hierarchy Components", "value": hierarchy_components, "subtitle": "Parent-child equipment hierarchy", "tone": "accent", "icon": "grid"},
-            {"title": "Active Warranties/AMCs", "value": active_contracts, "subtitle": "Equipment coverage agreements", "tone": "warning", "icon": "shield"},
+            {"title": "Master Assets", "value": stats["total_assets"], "subtitle": "Operating plant & facility assets", "tone": "accent", "icon": "box", "url": reverse("assets:list") if can_view_assets else ""},
+            {"title": "Facility Sites", "value": stats["total_sites"], "subtitle": "Active physical plant sites", "tone": "gold", "icon": "building", "url": reverse("sites:list") + "?status=ACTIVE" if can_view_sites else ""},
+            {"title": "Hierarchy Components", "value": hierarchy_components, "subtitle": "Parent-child equipment hierarchy", "tone": "accent", "icon": "grid", "url": reverse("assets:hierarchy_hub") if can_view_assets else ""},
+            {"title": "Active Warranties/AMCs", "value": active_contracts, "subtitle": "Equipment coverage agreements", "tone": "warning", "icon": "shield", "url": reverse("contracts:agreements") + "?state=ACTIVE" if can_view_contracts else ""},
         ]
         shortcuts = [
             {"label": "Asset Registry", "url": reverse("assets:list"), "icon": "box"},
@@ -699,6 +700,7 @@ def home(request):
                 "subtitle": "Active recurrence plans",
                 "tone": "accent",
                 "icon": "wrench",
+                "url": reverse("maintenance:plans") + "?active=1",
             })
             kpi_cards.append({
                 "title": "Due PM Schedules",
@@ -706,6 +708,7 @@ def home(request):
                 "subtitle": "Time-based schedules due today/overdue",
                 "tone": "warning",
                 "icon": "clock",
+                "url": reverse("maintenance:due") + "?state=DUE",
             })
         if can_wo:
             backlog = pm_wos_qs.filter(status__in=[WorkOrder.Status.DRAFT, WorkOrder.Status.PLANNED]).count()
@@ -715,6 +718,7 @@ def home(request):
                 "subtitle": "Draft & planned PM orders",
                 "tone": "gold",
                 "icon": "clipboard",
+                "url": reverse("workorders:list") + "?work_type=PREVENTIVE",
             })
         if can_chk:
             checklists = ChecklistTemplate.objects.for_organization(org).exclude(status="ARCHIVED").count()
@@ -724,6 +728,7 @@ def home(request):
                 "subtitle": "Active PM & inspection templates",
                 "tone": "accent",
                 "icon": "list-check",
+                "url": reverse("checklists:list"),
             })
 
         planner_show_schedules = can_maint
@@ -791,6 +796,7 @@ def home(request):
                 "subtitle": "Unresolved field incidents",
                 "tone": "danger" if (can_inc and open_reqs_qs.count() > 0) else "accent",
                 "icon": "bell",
+                "url": reverse("incidents:list") if can_inc else "",
             },
             {
                 "title": "Facility Sites",
@@ -798,6 +804,7 @@ def home(request):
                 "subtitle": "Active physical plant sites",
                 "tone": "gold",
                 "icon": "building",
+                "url": reverse("sites:list") + "?status=ACTIVE" if can_site else "",
             },
         ]
         if can_wo:
@@ -809,6 +816,7 @@ def home(request):
                 "subtitle": "Draft, planned & assigned orders",
                 "tone": "accent",
                 "icon": "clipboard",
+                "url": reverse("workorders:list"),
             })
             kpi_cards.append({
                 "title": "Active Dispatched",
@@ -816,6 +824,7 @@ def home(request):
                 "subtitle": "Dispatched, in-progress & on-hold",
                 "tone": "gold",
                 "icon": "activity",
+                "url": reverse("workorders:list") + "?status=DISPATCHED",
             })
         if can_sla:
             breaches = rbac.site_scope(request.membership, "sla.view").filter(
@@ -827,6 +836,7 @@ def home(request):
                 "subtitle": "Missed response / resolution targets",
                 "tone": "danger",
                 "icon": "clock",
+                "url": reverse("sla:breaches"),
             })
 
         dispatcher_requests = list(
@@ -914,13 +924,13 @@ def home(request):
         my_active = WorkOrder.objects.for_organization(org).filter(assigned_to=request.membership, status="IN_PROGRESS").count()
         my_completed = WorkOrder.objects.for_organization(org).filter(assigned_to=request.membership, status__in=["COMPLETED", "CLOSED"]).count()
         my_inspections = Inspection.objects.for_organization(org).filter(Q(started_by=request.membership) | Q(completed_by=request.membership)).count()
-        kpi_cards = [
-            {"title": "My Active Jobs", "value": my_assigned, "subtitle": "Current jobs assigned to you", "tone": "accent", "icon": "wrench"},
-            {"title": "In Progress", "value": my_active, "subtitle": "Work orders currently clocked in", "tone": "warning", "icon": "activity"},
-            {"title": "Completed Jobs", "value": my_completed, "subtitle": "Successfully resolved orders", "tone": "gold", "icon": "clipboard-check"},
-            {"title": "My Inspections", "value": my_inspections, "subtitle": "Checklist audits conducted", "tone": "accent", "icon": "list-check"},
-        ]
         can_view_inspections = rbac.has_permission_anywhere(request.membership, "inspection.view")
+        kpi_cards = [
+            {"title": "My Active Jobs", "value": my_assigned, "subtitle": "Current jobs assigned to you", "tone": "accent", "icon": "wrench", "url": reverse("workspace:my_jobs") + "?status=active"},
+            {"title": "In Progress", "value": my_active, "subtitle": "Work orders currently clocked in", "tone": "warning", "icon": "activity", "url": reverse("workspace:my_jobs") + "?status=active"},
+            {"title": "Completed Jobs", "value": my_completed, "subtitle": "Successfully resolved orders", "tone": "gold", "icon": "clipboard-check", "url": reverse("workspace:my_jobs") + "?status=completed"},
+            {"title": "My Inspections", "value": my_inspections, "subtitle": "Checklist audits conducted", "tone": "accent", "icon": "list-check", "url": reverse("checklists:inspections") if can_view_inspections else reverse("workorders:mine")},
+        ]
         shortcuts = [
             {"label": "Technician Workspace", "url": reverse("workspace:my_jobs"), "icon": "wrench"},
             {"label": "My Work Cockpit", "url": reverse("dashboards:my_work"), "icon": "activity"},
@@ -944,11 +954,13 @@ def home(request):
         active_orders = WorkOrder.objects.for_organization(org).filter(status__in=["DISPATCHED", "IN_PROGRESS", "ON_HOLD"]).count()
         breaches = SLABreach.objects.for_organization(org).count()
         inspections = Inspection.objects.for_organization(org).count()
+        can_sla_view = rbac.has_permission_anywhere(request.membership, "sla.view")
+        can_insp_view = rbac.has_permission_anywhere(request.membership, "inspection.view")
         kpi_cards = [
-            {"title": "Pending Review", "value": pending_rev, "subtitle": "Completed jobs awaiting closure", "tone": "warning", "icon": "clipboard-check"},
-            {"title": "Active Field Jobs", "value": active_orders, "subtitle": "Work orders currently in execution", "tone": "accent", "icon": "clipboard"},
-            {"title": "SLA Breaches", "value": breaches, "subtitle": "Response / resolution violations", "tone": "danger", "icon": "alert-triangle"},
-            {"title": "Inspections Conducted", "value": inspections, "subtitle": "Quality & safety inspections", "tone": "gold", "icon": "shield"},
+            {"title": "Pending Review", "value": pending_rev, "subtitle": "Completed jobs awaiting closure", "tone": "warning", "icon": "clipboard-check", "url": reverse("workorders:list") + "?status=SUPERVISOR_REVIEW" if can_view_work_orders else ""},
+            {"title": "Active Field Jobs", "value": active_orders, "subtitle": "Work orders currently in execution", "tone": "accent", "icon": "clipboard", "url": reverse("workorders:list") + "?status=IN_PROGRESS" if can_view_work_orders else ""},
+            {"title": "SLA Breaches", "value": breaches, "subtitle": "Response / resolution violations", "tone": "danger", "icon": "alert-triangle", "url": reverse("sla:breaches") if can_sla_view else ""},
+            {"title": "Inspections Conducted", "value": inspections, "subtitle": "Quality & safety inspections", "tone": "gold", "icon": "shield", "url": reverse("checklists:inspections") if can_insp_view else ""},
         ]
         shortcuts = [
             {"label": "Work Order Review Board", "url": reverse("workorders:list") + "?status=SUPERVISOR_REVIEW", "icon": "clipboard-check"},
@@ -981,12 +993,15 @@ def home(request):
         pending_requests_count = pending_requests_qs.count()
         stores_pending_requests = list(pending_requests_qs[:20])
 
+        can_inv_view = rbac.has_permission_anywhere(request.membership, "inventory.view")
+        can_wh_view = rbac.has_permission_anywhere(request.membership, "inventory.warehouse.view")
+        can_part_view = rbac.has_permission_anywhere(request.membership, "inventory.part.view")
         kpi_cards = [
-            {"title": "Pending Requests", "value": pending_requests_count, "subtitle": "Awaiting store issue / fulfillment", "tone": "warning", "icon": "package"},
-            {"title": "Cataloged Parts", "value": total_parts, "subtitle": "Active spare part SKU catalog", "tone": "accent", "icon": "box"},
-            {"title": "Low Stock Alerts", "value": low_stock, "subtitle": "Items below reorder point", "tone": "danger", "icon": "alert-triangle"},
-            {"title": "Storage Warehouses", "value": warehouses, "subtitle": "Active storage locations", "tone": "gold", "icon": "building"},
-            {"title": "Active Reservations", "value": reservations, "subtitle": "Parts allocated to orders", "tone": "accent", "icon": "clipboard"},
+            {"title": "Pending Requests", "value": pending_requests_count, "subtitle": "Awaiting store issue / fulfillment", "tone": "warning", "icon": "package", "url": reverse("inventory:requests") + "?status=PENDING" if can_inv_view else ""},
+            {"title": "Cataloged Parts", "value": total_parts, "subtitle": "Active spare part SKU catalog", "tone": "accent", "icon": "box", "url": reverse("inventory:parts") if can_part_view else ""},
+            {"title": "Low Stock Alerts", "value": low_stock, "subtitle": "Items below reorder point", "tone": "danger", "icon": "alert-triangle", "url": reverse("inventory:stock") + "?low=1" if can_inv_view else ""},
+            {"title": "Storage Warehouses", "value": warehouses, "subtitle": "Active storage locations", "tone": "gold", "icon": "building", "url": reverse("inventory:warehouses") if can_wh_view else ""},
+            {"title": "Active Reservations", "value": reservations, "subtitle": "Parts allocated to orders", "tone": "accent", "icon": "clipboard", "url": reverse("inventory:reservations") + "?status=ACTIVE" if can_inv_view else ""},
         ]
         shortcuts = [
             {"label": "Pending Requests Queue", "url": reverse("inventory:requests"), "icon": "package"},
@@ -1011,11 +1026,14 @@ def home(request):
         breaches = SLABreach.objects.for_organization(org).count()
         contracts = CoverageAgreement.objects.for_organization(org).filter(is_active=True).count()
         portal_accs = PortalAccount.objects.for_organization(org).count()
+        can_sla_view = rbac.has_permission_anywhere(request.membership, "sla.view")
+        can_contract_view = rbac.has_permission_anywhere(request.membership, "contract.view")
+        can_portal_manage = rbac.has_permission_anywhere(request.membership, "portal.manage")
         kpi_cards = [
-            {"title": "Open Service Requests", "value": open_reqs, "subtitle": "Active customer incident calls", "tone": "warning", "icon": "bell"},
-            {"title": "SLA Breaches", "value": breaches, "subtitle": "SLA commitment violations", "tone": "danger", "icon": "clock"},
-            {"title": "Active AMC Contracts", "value": contracts, "subtitle": "Active coverage agreements", "tone": "accent", "icon": "shield"},
-            {"title": "Client Accounts", "value": portal_accs, "subtitle": "Client portal accounts", "tone": "gold", "icon": "people"},
+            {"title": "Open Service Requests", "value": open_reqs, "subtitle": "Active customer incident calls", "tone": "warning", "icon": "bell", "url": reverse("incidents:list") if can_view_incidents else ""},
+            {"title": "SLA Breaches", "value": breaches, "subtitle": "SLA commitment violations", "tone": "danger", "icon": "clock", "url": reverse("sla:breaches") if can_sla_view else ""},
+            {"title": "Active AMC Contracts", "value": contracts, "subtitle": "Active coverage agreements", "tone": "accent", "icon": "shield", "url": reverse("contracts:agreements") + "?state=ACTIVE" if can_contract_view else ""},
+            {"title": "Client Accounts", "value": portal_accs, "subtitle": "Client portal accounts", "tone": "gold", "icon": "people", "url": reverse("portal:accounts_list") if can_portal_manage else ""},
         ]
         shortcuts = [
             {"label": "Incidents & Requests", "url": reverse("incidents:list"), "icon": "bell"},
@@ -1038,11 +1056,14 @@ def home(request):
         closed_wos = WorkOrder.objects.for_organization(org).filter(status="CLOSED").count()
         breaches = SLABreach.objects.for_organization(org).count()
         inspections = Inspection.objects.for_organization(org).count()
+        can_audit_view = rbac.has_permission_anywhere(request.membership, "audit.view")
+        can_sla_view = rbac.has_permission_anywhere(request.membership, "sla.view")
+        can_insp_view = rbac.has_permission_anywhere(request.membership, "inspection.view")
         kpi_cards = [
-            {"title": "Immutable Audit Logs", "value": total_audits, "subtitle": "Tamper-evident log entries", "tone": "accent", "icon": "shield"},
-            {"title": "Closed Work Orders", "value": closed_wos, "subtitle": "Archived completed orders", "tone": "gold", "icon": "clipboard-check"},
-            {"title": "SLA Breaches Audited", "value": breaches, "subtitle": "Contractual SLA exceptions", "tone": "warning", "icon": "clock"},
-            {"title": "Inspections Logged", "value": inspections, "subtitle": "Safety & compliance audits", "tone": "accent", "icon": "list-check"},
+            {"title": "Immutable Audit Logs", "value": total_audits, "subtitle": "Tamper-evident log entries", "tone": "accent", "icon": "shield", "url": reverse("audit:list") if can_audit_view else ""},
+            {"title": "Closed Work Orders", "value": closed_wos, "subtitle": "Archived completed orders", "tone": "gold", "icon": "clipboard-check", "url": reverse("workorders:list") + "?status=CLOSED" if can_view_work_orders else ""},
+            {"title": "SLA Breaches Audited", "value": breaches, "subtitle": "Contractual SLA exceptions", "tone": "warning", "icon": "clock", "url": reverse("sla:breaches") if can_sla_view else ""},
+            {"title": "Inspections Logged", "value": inspections, "subtitle": "Safety & compliance audits", "tone": "accent", "icon": "list-check", "url": reverse("checklists:inspections") if can_insp_view else ""},
         ]
         shortcuts = [
             {"label": "Immutable Audit Trail", "url": reverse("audit:list"), "icon": "shield"},
@@ -1062,10 +1083,10 @@ def home(request):
     else:  # operations_manager / fallback
         open_incidents = incident_selectors.requests_for(request.membership, org).exclude(status__in=["CLOSED", "REJECTED", "CANCELLED"]).count() if can_view_incidents else 0
         kpi_cards = [
-            {"title": "Master Assets", "value": stats["total_assets"], "subtitle": "Operating plant & facility assets", "tone": "accent", "icon": "box"},
-            {"title": "Facility Sites", "value": stats["total_sites"], "subtitle": "Active physical plant sites", "tone": "gold", "icon": "building"},
-            {"title": "Active Work Orders", "value": stats["open_work_orders"], "subtitle": "Scheduled & in-progress jobs", "tone": "warning", "icon": "clipboard"},
-            {"title": "Open Incidents", "value": open_incidents, "subtitle": "Active failure calls", "tone": "accent", "icon": "bell"},
+            {"title": "Master Assets", "value": stats["total_assets"], "subtitle": "Operating plant & facility assets", "tone": "accent", "icon": "box", "url": reverse("assets:list") if can_view_assets else ""},
+            {"title": "Facility Sites", "value": stats["total_sites"], "subtitle": "Active physical plant sites", "tone": "gold", "icon": "building", "url": reverse("sites:list") + "?status=ACTIVE" if can_view_sites else ""},
+            {"title": "Active Work Orders", "value": stats["open_work_orders"], "subtitle": "Scheduled & in-progress jobs", "tone": "warning", "icon": "clipboard", "url": reverse("workorders:list") if can_view_work_orders else ""},
+            {"title": "Open Incidents", "value": open_incidents, "subtitle": "Active failure calls", "tone": "accent", "icon": "bell", "url": reverse("incidents:list") if can_view_incidents else ""},
         ]
         shortcuts = [
             {"label": "Sites & Locations", "url": reverse("sites:list"), "icon": "building"},
@@ -1166,7 +1187,10 @@ def home(request):
         "activity_link": activity_link,
         "activity_link_label": activity_link_label,
         "can_view_users": can_view_users,
+        "can_view_roles": can_view_roles,
         "can_view_assets": can_view_assets,
+        "can_view_sites": can_view_sites,
+        "can_view_work_orders": can_view_work_orders,
         "is_technician": is_tech,
         "is_dispatcher": is_dispatcher,
         "is_planner": is_planner,

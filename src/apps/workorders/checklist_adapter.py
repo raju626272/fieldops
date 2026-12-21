@@ -96,27 +96,28 @@ def get_checklist_status(work_order):
             and work_order.checklist_validation_state == "VALID"):
         return ChecklistResult(True, COMPLETED, True, message="Checklist validated.")
 
-    # 2. Check persisted M08 checklist engine if templates or inspections exist for this org
+    # 2. Check persisted M08 checklist engine (authoritative whenever installed unless external provider ref is pending)
     try:
-        from apps.checklists.models import ChecklistTemplate, Inspection
-        from apps.checklists.services import checklist_blockers as m08_checklist_blockers
+        from django.apps import apps as django_apps
 
-        prefetched = getattr(work_order, "_prefetched_objects_cache", {}).get("inspections")
-        if prefetched is not None:
-            inspections = sorted(
-                (i for i in prefetched if i.organization_id == work_order.organization_id),
-                key=lambda i: i.started_at,
-                reverse=True,
-            )
-        else:
-            inspections = list(
-                Inspection.objects.for_organization(work_order.organization)
-                .filter(work_order=work_order)
-                .select_related("template")
-                .order_by("-started_at")
-            )
-        has_m08 = bool(inspections) or ChecklistTemplate.objects.for_organization(work_order.organization).exists()
-        if has_m08:
+        if django_apps.is_installed("apps.checklists"):
+            from apps.checklists.models import Inspection
+            from apps.checklists.services import checklist_blockers as m08_checklist_blockers
+
+            prefetched = getattr(work_order, "_prefetched_objects_cache", {}).get("inspections")
+            if prefetched is not None:
+                inspections = sorted(
+                    (i for i in prefetched if i.organization_id == work_order.organization_id),
+                    key=lambda i: i.started_at,
+                    reverse=True,
+                )
+            else:
+                inspections = list(
+                    Inspection.objects.for_organization(work_order.organization)
+                    .filter(work_order=work_order)
+                    .select_related("template")
+                    .order_by("-started_at")
+                )
             insp = inspections[0] if inspections else None
 
             if insp:
@@ -141,11 +142,16 @@ def get_checklist_status(work_order):
                         work_order.checklist_status = IN_PROGRESS
                         work_order.save(update_fields=["checklist_instance_ref", "checklist_status", "updated_at"])
                     return ChecklistResult(True, IN_PROGRESS, False, message="Checklist completion is required before completing this work order.")
-            else:
+            elif not work_order.checklist_instance_ref:
                 blockers = m08_checklist_blockers(work_order, inspections=inspections)
                 if not blockers:
                     return ChecklistResult(False, NOT_REQUIRED, True, message="No checklist is required.")
-                return ChecklistResult(True, PENDING, False, message="Checklist completion is required before completing this work order.")
+                return ChecklistResult(
+                    True,
+                    PENDING,
+                    False,
+                    message=f"Checklist completion is required before completing this work order: {'; '.join(blockers)}",
+                )
     except Exception:
         pass
 
@@ -204,22 +210,38 @@ def _get_cached_org_templates(org):
             )
         )
 
-    if not read_cache.is_enabled() or getattr(org, "pk", None) is None:
+    org_pk = getattr(org, "pk", None)
+    if org_pk is None:
         return _query()
 
-    ver = read_cache.get_org_biz_version(org.pk)
-    cache_key = f"rc:wo_tpl:{org.pk}:v{ver}"
+    req_bucket = rbac_cache.get_request_bucket("wo_tpl_cache")
+    if req_bucket is not None and org_pk in req_bucket:
+        return req_bucket[org_pk]
+
+    if not read_cache.is_enabled():
+        templates = _query()
+        if req_bucket is not None:
+            req_bucket[org_pk] = templates
+        return templates
+
+    ver = read_cache.get_org_biz_version(org_pk)
+    cache_key = f"rc:wo_tpl:{org_pk}:v{ver}"
     try:
         rows = cache.get(cache_key)
     except Exception:
         rows = None
     if isinstance(rows, list):
-        return [
+        templates = [
             SimpleNamespace(id=r[0], pk=r[0], key=r[1], name=r[2], status=r[3], is_required=r[4], work_type=r[5])
             for r in rows
         ]
+        if req_bucket is not None:
+            req_bucket[org_pk] = templates
+        return templates
 
     templates = _query()
+    if req_bucket is not None:
+        req_bucket[org_pk] = templates
     if rbac_cache.can_populate_shared_cache():
         try:
             payload = [(t.id, t.key, t.name, t.status, t.is_required, t.work_type) for t in templates]
@@ -309,10 +331,9 @@ def get_checklist_summaries(org, work_orders) -> dict:
                     except (ValueError, TypeError, AttributeError):
                         continue
 
-            has_org_templates = bool(org_templates)
             for wo in unresolved:
                 wo_insps = inspections_by_wo.get(wo.pk, [])
-                if not wo_insps and not has_org_templates:
+                if not wo_insps and wo.checklist_instance_ref and not active_templates:
                     continue
                 pm_key = pm_keys.get(wo.pk)
                 req_templates = [
@@ -364,7 +385,7 @@ def get_checklist_summaries(org, work_orders) -> dict:
                     else:
                         res = ChecklistResult(
                             True, PENDING, False,
-                            message="Checklist completion is required before completing this work order.",
+                            message=f"Checklist completion is required before completing this work order: {'; '.join(blockers)}",
                         )
                     out[wo.pk] = _format_summary(wo, res)
                     m08_handled.add(wo.pk)

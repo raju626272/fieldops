@@ -1,17 +1,17 @@
 import re
+import unicodedata
 import zoneinfo
 
 from django import forms
 
-from apps.ui.forms import BootstrapFormMixin, validate_alphabetical_name
+from apps.ui.forms import _HTML_TAG_RE, BootstrapFormMixin, validate_alphabetical_name, validate_title
 
 from .geo_data import (
-    CITIES_BY_STATE,
-    CITY_TO_STATE,
+    CITY_TO_STATE_LOWER,
     COUNTRIES,
-    INDIA_STATE_PIN_PREFIXES,
     STATES_BY_COUNTRY,
     TIMEZONES,
+    build_geo_payload,
     validate_india_pincode,
 )
 from .models import MAX_ESCALATION_ORDER, Zone
@@ -21,6 +21,27 @@ WEEKDAYS = [(1, "Monday"), (2, "Tuesday"), (3, "Wednesday"), (4, "Thursday"), (5
 
 _CODE_RE = re.compile(r"^[A-Z0-9][A-Z0-9_.-]{0,29}$")
 _PHONE_RE = re.compile(r"^[0-9+\s\-()]{7,32}$")
+_GEO_PUNCTUATION = set(".,'’()-–—&/ ")
+
+
+def _validate_geo_label(value: str | None, field_label: str) -> str:
+    """Validate state/region or city name: alphabetical letters allowed with standard place punctuation, no digits or HTML."""
+    val = unicodedata.normalize("NFC", (value or "").strip())
+    if not val:
+        raise forms.ValidationError(f"{field_label} is required.")
+    if len(val) < 2:
+        raise forms.ValidationError(f"{field_label} must be at least 2 characters.")
+    if len(val) > 100:
+        raise forms.ValidationError(f"{field_label} must not exceed 100 characters.")
+    if _HTML_TAG_RE.search(val):
+        raise forms.ValidationError(f"{field_label} cannot contain HTML tags or script injection patterns.")
+    if any(c.isdigit() for c in val):
+        raise forms.ValidationError(f"{field_label} must contain only alphabetical characters and cannot contain numbers.")
+    if not any(c.isalpha() for c in val) or any(
+        not (c.isalpha() or c.isspace() or c in _GEO_PUNCTUATION) for c in val
+    ):
+        raise forms.ValidationError(f"{field_label} must contain alphabetical text and standard punctuation only.")
+    return val
 
 
 class SiteForm(BootstrapFormMixin, forms.Form):
@@ -43,8 +64,7 @@ class SiteForm(BootstrapFormMixin, forms.Form):
             "placeholder": "e.g. Main Plant & Headquarters",
             "required": "required",
             "minlength": "2",
-            "pattern": r"^[A-Za-z\s'-]+$",
-            "title": "Site name must contain only alphabetical characters.",
+            "title": "Site name must include letters (numbers and standard punctuation allowed).",
         })
     )
     description = forms.CharField(
@@ -130,7 +150,13 @@ class SiteForm(BootstrapFormMixin, forms.Form):
     def __init__(self, *args, org=None, instance_id=None, **kwargs):
         self.org = org
         self.instance_id = instance_id
+        self.geo_payload = build_geo_payload(org=org)
         super().__init__(*args, **kwargs)
+        country_choices = [("", "Select Country...")] + [
+            (item["code"], item["name"]) for item in self.geo_payload["countries"]
+        ]
+        self.fields["country"].choices = country_choices
+
         data = self.data or self.initial
         country = ""
         if data:
@@ -145,7 +171,7 @@ class SiteForm(BootstrapFormMixin, forms.Form):
 
         # Dynamically build State choices
         if country:
-            states = STATES_BY_COUNTRY.get(country, [])
+            states = self.geo_payload["states"].get(country, [])
             state_choices = [("", "Select State / Region...")] + [(s, s) for s in states]
         else:
             state_choices = [("", "Select State / Region...")]
@@ -156,8 +182,8 @@ class SiteForm(BootstrapFormMixin, forms.Form):
 
         # Dynamically build City choices
         city_choices = [("", "Select City...")]
-        if curr_state and curr_state in CITIES_BY_STATE:
-            city_choices += [(c, c) for c in CITIES_BY_STATE[curr_state]]
+        if curr_state and curr_state in self.geo_payload["cities"]:
+            city_choices += [(c, c) for c in self.geo_payload["cities"][curr_state]]
 
         curr_city = (data.get("city") or "").strip() if data else ""
         if curr_city and curr_city not in [c for c, _ in city_choices]:
@@ -183,7 +209,7 @@ class SiteForm(BootstrapFormMixin, forms.Form):
 
     def clean_name(self):
         name = self.cleaned_data.get("name")
-        return validate_alphabetical_name(name, field_label="Site name", min_len=2)
+        return validate_title(name, field_label="Site name", min_len=2, max_len=150)
 
     def clean_country(self):
         country = (self.cleaned_data.get("country") or "").strip().upper()
@@ -205,27 +231,15 @@ class SiteForm(BootstrapFormMixin, forms.Form):
 
     def clean_state_region(self):
         state = (self.cleaned_data.get("state_region") or "").strip()
-        country = (self.cleaned_data.get("country") or "").strip().upper()
         if not state:
-            raise forms.ValidationError("State / region is required. Please select a state.")
-        if len(state) > 100:
-            raise forms.ValidationError("State / region must not exceed 100 characters.")
-        if country == "IN":
-            if state not in INDIA_STATE_PIN_PREFIXES and state not in STATES_BY_COUNTRY.get("IN", []):
-                raise forms.ValidationError(f"'{state}' is not a recognized Indian State or Union Territory.")
-        return state
+            raise forms.ValidationError("State / region is required. Please select or add a state / region.")
+        return _validate_geo_label(state, field_label="State / region")
 
     def clean_city(self):
         city = (self.cleaned_data.get("city") or "").strip()
         if not city:
             raise forms.ValidationError("City is required. Please select or enter a city.")
-        if len(city) < 2:
-            raise forms.ValidationError("City name must be at least 2 characters.")
-        if len(city) > 100:
-            raise forms.ValidationError("City must not exceed 100 characters.")
-        if any(c.isdigit() for c in city):
-            raise forms.ValidationError("City name must contain only alphabetical characters and cannot contain numbers.")
-        return city
+        return _validate_geo_label(city, field_label="City name")
 
     def clean_postal_code(self):
         postal = (self.cleaned_data.get("postal_code") or "").strip()
@@ -267,20 +281,20 @@ class SiteForm(BootstrapFormMixin, forms.Form):
                     if not is_valid:
                         self.add_error("postal_code", err_msg)
 
-            # Validate city belongs to selected state
-            if state and city and state in CITIES_BY_STATE:
-                valid_cities = CITIES_BY_STATE[state]
-                if city not in valid_cities and "city" not in self.errors:
-                    self.add_error("city", f"'{city}' is not a recognized city in {state}.")
-
-            # Check if city belongs to the selected state
+            # Reject known cities placed under a different state within the same country
             if city and state:
-                expected_state = CITY_TO_STATE.get(city)
-                if expected_state:
-                    norm_expected = "Delhi" if "Delhi" in expected_state else expected_state
-                    norm_state = "Delhi" if "Delhi" in state else state
-                    if norm_expected != norm_state and "city" not in self.errors:
-                        self.add_error("city", f"'{city}' is located in {expected_state}, but '{state}' was selected as State.")
+                match = CITY_TO_STATE_LOWER.get(city.lower())
+                if match:
+                    canonical_city, expected_state = match
+                    known_country_states = set(STATES_BY_COUNTRY.get(country, []))
+                    if expected_state in known_country_states:
+                        norm_expected = "Delhi" if "Delhi" in expected_state else expected_state
+                        norm_state = "Delhi" if "Delhi" in state else state
+                        if norm_expected.lower() != norm_state.lower() and "city" not in self.errors:
+                            self.add_error(
+                                "city",
+                                f"'{canonical_city}' is located in {expected_state}, but '{state}' was selected as State.",
+                            )
 
         return cleaned_data
 
