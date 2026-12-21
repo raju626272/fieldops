@@ -113,13 +113,12 @@ class HasOrgPermission(permissions.BasePermission):
         code = view.get_required_permission()
         if code is None:
             return False  # unmapped action -> deny
-        if code == MEMBER_ONLY:
-            return membership.is_active  # self-scoped resources (own notifications)
-        if isinstance(code, (tuple, list, set)):
-            if not any(rbac.catalog.is_registered(c) for c in code):
+        if code != MEMBER_ONLY:
+            if isinstance(code, (tuple, list, set)):
+                if not any(rbac.catalog.is_registered(c) for c in code):
+                    return False
+            elif not rbac.catalog.is_registered(code):
                 return False
-        elif not rbac.catalog.is_registered(code):
-            return False
         from apps.ui.utils import is_client_membership
         if is_client_membership(membership):
             # Client persona isolation
@@ -134,7 +133,6 @@ class HasOrgPermission(permissions.BasePermission):
             client_allowed_prefixes = (
                 "/api/v1/auth/",
                 "/api/v1/workspace/profile/",
-                "/api/v1/notifications/",
             )
             if any(request.path.startswith(pfx) for pfx in client_allowed_prefixes):
                 if code == MEMBER_ONLY:
