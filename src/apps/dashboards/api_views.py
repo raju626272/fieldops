@@ -107,7 +107,7 @@ class DashboardSectionAPIView(TenantAPIMixin, APIView):
         # 2. Date window bounds (UTC, default 30 days, max 400 days)
         from_str = request.query_params.get("from")
         to_str = request.query_params.get("to")
-        start_dt, end_dt = metrics.parse_date_window(from_str, to_str)
+        start_dt, end_dt = metrics.parse_date_window(from_str, to_str, strict=True)
 
         # 3. Permitted site resolution
         requested_site = request.query_params.get("site")

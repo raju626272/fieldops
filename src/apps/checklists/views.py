@@ -60,9 +60,9 @@ class TemplateListView(_View):
     def get(self, request):
         m = request.membership
         all_templates = selectors.templates_for(request.organization)
-        qs = selectors.filter_templates(all_templates, request.GET).annotate(
-            item_count=Count("items")
-        )
+        qs = selectors.filter_templates(all_templates, request.GET)
+        if hasattr(qs, "annotate"):
+            qs = qs.annotate(item_count=Count("items"))
         page = Paginator(qs, 20).get_page(request.GET.get("page"))
         can_view_inspections = (
             rbac.has_permission_anywhere(m, "inspection.view")
