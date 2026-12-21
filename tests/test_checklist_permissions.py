@@ -65,7 +65,7 @@ def test_tenant_permission_mixin_multi_permissions():
             view(request)
 
 
-def test_template_list_view_allows_technician_with_execute_permission():
+def test_template_list_view_allows_checklist_view_and_denies_execute_only():
     factory = RequestFactory()
     request = factory.get("/app/checklists/")
     request.user = MagicMock(is_authenticated=True)
@@ -73,13 +73,14 @@ def test_template_list_view_allows_technician_with_execute_permission():
     request.membership = MagicMock()
     request.organization = MagicMock()
 
+    # Execute-only roles (e.g. Field Technician) must be denied /app/checklists/
+    exec_view = TemplateListView()
+    with patch("apps.rbac.services.has_permission_anywhere", side_effect=lambda _m, code: code == "checklist.execute"):
+        with pytest.raises(PermissionDenied):
+            exec_view.dispatch(request)
+
     view = TemplateListView()
-
-    # Simulate technician who only holds checklist.execute
-    def mock_has_perm(membership, code):
-        return code == "checklist.execute"
-
-    with patch("apps.rbac.services.has_permission_anywhere", side_effect=mock_has_perm), \
+    with patch("apps.rbac.services.has_permission_anywhere", side_effect=lambda _m, code: code == "checklist.view"), \
          patch("apps.checklists.selectors.templates_for") as mock_templates, \
          patch("apps.checklists.selectors.filter_templates") as mock_filter, \
          patch("apps.checklists.views.render") as mock_render, \
@@ -93,10 +94,10 @@ def test_template_list_view_allows_technician_with_execute_permission():
 
         resp = view.dispatch(request)
         assert resp == "rendered_response"
-        assert view.required_permission == "checklist.execute"
+        assert view.required_permission == "checklist.view"
 
 
-def test_template_detail_view_allows_technician_with_execute_permission():
+def test_template_detail_view_allows_checklist_view_and_denies_execute_only():
     factory = RequestFactory()
     request = factory.get("/app/checklists/template-123/")
     request.user = MagicMock(is_authenticated=True)
@@ -104,13 +105,13 @@ def test_template_detail_view_allows_technician_with_execute_permission():
     request.membership = MagicMock()
     request.organization = MagicMock()
 
+    exec_view = TemplateDetailView()
+    with patch("apps.rbac.services.has_permission_anywhere", side_effect=lambda _m, code: code == "inspection.execute"):
+        with pytest.raises(PermissionDenied):
+            exec_view.dispatch(request, pk="template-123")
+
     view = TemplateDetailView()
-
-    # Simulate technician who only holds inspection.execute
-    def mock_has_perm(membership, code):
-        return code == "inspection.execute"
-
-    with patch("apps.rbac.services.has_permission_anywhere", side_effect=mock_has_perm), \
+    with patch("apps.rbac.services.has_permission_anywhere", side_effect=lambda _m, code: code == "checklist.view"), \
          patch("apps.checklists.views._template") as mock_template, \
          patch("apps.checklists.selectors.items_for", return_value=[]), \
          patch("apps.checklists.views.render") as mock_render:
@@ -123,7 +124,7 @@ def test_template_detail_view_allows_technician_with_execute_permission():
 
         resp = view.dispatch(request, pk="template-123")
         assert resp == "rendered_detail"
-        assert view.required_permission == "inspection.execute"
+        assert view.required_permission == "checklist.view"
 
 
 def test_template_list_view_denies_user_without_checklist_or_inspection_permission():

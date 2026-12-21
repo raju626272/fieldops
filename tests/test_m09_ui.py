@@ -71,7 +71,8 @@ def test_filters_and_pagination_parameters_do_not_break_pages(ui):
 def test_role_gating_of_pages(ui):
     tech, reader, planner = ui["cl"]["tech"], ui["cl"]["reader"], ui["cl"]["planner"]
     assert tech.get("/app/inventory/parts/").status_code == 200  # the catalogue is readable to request parts
-    for url in ("/app/inventory/stock/", "/app/inventory/warehouses/", "/app/inventory/movements/",
+    assert tech.get("/app/inventory/warehouses/").status_code == 200  # warehouse list is readable via inventory.warehouse.view
+    for url in ("/app/inventory/stock/", "/app/inventory/movements/",
                 "/app/inventory/reservations/", "/app/inventory/parts/new/", "/app/inventory/warehouses/new/",
                 "/app/inventory/stock/receive/", "/app/inventory/stock/transfer/"):
         assert tech.get(url).status_code == 403, url
