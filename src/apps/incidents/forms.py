@@ -158,3 +158,13 @@ class ServiceRequestCommentForm(BootstrapFormMixin, forms.Form):
         super().__init__(*args, **kwargs)
         if not is_staff and "is_internal" in self.fields:
             self.fields.pop("is_internal")
+
+    def clean_body(self):
+        from apps.ui.forms import _HTML_TAG_RE
+
+        body = (self.cleaned_data.get("body") or "").strip()
+        if not body:
+            raise forms.ValidationError("Message cannot be empty.")
+        if _HTML_TAG_RE.search(body):
+            raise forms.ValidationError("Comment cannot contain HTML tags or script injection patterns.")
+        return body

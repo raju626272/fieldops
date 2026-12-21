@@ -1027,17 +1027,31 @@ def get_my_work_dashboard(membership: Membership, start_dt: datetime.datetime, e
     def _compute() -> dict[str, Any]:
         my_orders = WorkOrder.objects.filter(organization=org, assigned_to=membership)
 
-        open_jobs = my_orders.filter(
-            status__in=[WorkOrder.Status.ASSIGNED, WorkOrder.Status.DISPATCHED, WorkOrder.Status.IN_PROGRESS, WorkOrder.Status.ON_HOLD]
-        ).count()
-
-        in_progress = my_orders.filter(status=WorkOrder.Status.IN_PROGRESS).count()
+        # Single filtered aggregate for all three KPIs (DEF-004 remainder:
+        # /app/dashboards/my-work/ previously issued three separate COUNTs
+        # on top of the trend query below).
+        kpi_agg = my_orders.aggregate(
+            open_jobs=Count(
+                "id",
+                filter=Q(status__in=[
+                    WorkOrder.Status.ASSIGNED, WorkOrder.Status.DISPATCHED,
+                    WorkOrder.Status.IN_PROGRESS, WorkOrder.Status.ON_HOLD,
+                ]),
+            ),
+            in_progress=Count("id", filter=Q(status=WorkOrder.Status.IN_PROGRESS)),
+            completed_in_window=Count(
+                "id",
+                filter=Q(
+                    status__in=COMPLETED_WORK_ORDER_STATUSES,
+                    completed_at__gte=start_dt,
+                    completed_at__lte=end_dt,
+                ),
+            ),
+        )
+        open_jobs = kpi_agg["open_jobs"] or 0
+        in_progress = kpi_agg["in_progress"] or 0
         completion_trend = compute_work_completion_trend(my_orders, start_dt, end_dt)
-        completed_in_window = my_orders.filter(
-            status__in=COMPLETED_WORK_ORDER_STATUSES,
-            completed_at__gte=start_dt,
-            completed_at__lte=end_dt,
-        ).count()
+        completed_in_window = kpi_agg["completed_in_window"] or 0
 
         my_labor = WorkOrderLabor.objects.filter(
             organization=org,

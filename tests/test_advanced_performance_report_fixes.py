@@ -352,3 +352,145 @@ def test_def_009_api_login_throttle_isolates_users_sharing_ip(org_a, make_member
         REMOTE_ADDR=client_ip,
     )
     assert valid_resp.status_code == 200, valid_resp.content
+
+
+def test_def_009_web_login_throttle_does_not_block_valid_user_on_shared_ip(client, org_a, make_member, settings):
+    """DEF-009 (web): failures for unknown/other accounts from one IP must not
+    lock out a valid user logging in via /accounts/login/ from the same IP,
+    while the pure-IP spray bucket for unknown identifiers still applies."""
+    from axes.handlers.proxy import AxesProxyHandler
+    from axes.models import AccessAttempt
+
+    from apps.accounts.views import _WEB_LOGIN_FALLBACK_CACHE
+
+    cache.clear()
+    _FALLBACK_THROTTLE_CACHE.clear()
+    _WEB_LOGIN_FALLBACK_CACHE.clear()
+    AxesProxyHandler.reset_attempts()
+    AccessAttempt.objects.all().delete()
+    settings.WEB_LOGIN_IP_FAILURE_LIMIT = 5
+
+    valid_m = make_member(org_a, "valid.web.nat.user@alpha.test", "technician")
+    client_ip = "198.51.100.88"
+
+    for idx in range(7):
+        resp = client.post(
+            "/accounts/login/",
+            {"username": "noisy.attacker@alpha.test", "password": f"WrongPass!{idx}"},
+            REMOTE_ADDR=client_ip,
+        )
+        assert resp.status_code in (200, 429)
+
+    from .conftest import PASSWORD
+
+    valid_resp = client.post(
+        "/accounts/login/",
+        {"username": valid_m.user.email, "password": PASSWORD},
+        REMOTE_ADDR=client_ip,
+    )
+    assert valid_resp.status_code == 302, valid_resp.content
+
+
+def test_def_004_my_work_dashboard_metrics_single_aggregate(client, p3):
+    """DEF-004 remainder: get_my_work_dashboard consolidates its three KPI
+    COUNTs into one aggregate (plus trend + labour = 3 queries total)."""
+    from apps.dashboards.metrics import get_my_work_dashboard, parse_date_window
+    from apps.tenancy.models import Membership
+
+    org = p3["org"]
+    now = timezone.now()
+    wo = wo_svc.create_work_order(
+        org, site_id=p3["site"].pk, asset=p3["asset"], title="My Work KPI Job",
+        work_type=WorkOrder.WorkType.CORRECTIVE, priority="MEDIUM",
+        actor=p3["planner"].user, membership=p3["planner"],
+    )
+    wo = wo_svc.plan_work_order(
+        wo, membership=p3["planner"], actor=p3["planner"].user,
+        planned_start=now + timedelta(hours=2), planned_end=now + timedelta(hours=4),
+        due_at=now + timedelta(days=1), estimated_hours=Decimal("1.0"),
+    )
+    wo_svc.assign_work_order(
+        wo, membership=p3["planner"], actor=p3["planner"].user,
+        assignee_id=p3["tech"].pk,
+        scheduled_start=now + timedelta(hours=2), scheduled_end=now + timedelta(hours=4),
+    )
+
+    membership = (
+        Membership.objects.select_related("user", "organization").get(pk=p3["tech"].pk)
+    )
+    start_dt, end_dt = parse_date_window(None, None)
+    with CaptureQueriesContext(connection) as ctx:
+        data = get_my_work_dashboard(membership, start_dt, end_dt)
+    assert len(ctx) <= 4, f"get_my_work_dashboard executed {len(ctx)} queries (expected <= 4)"
+    assert data["kpis"]["open_jobs"] == 1
+    assert data["kpis"]["active_in_progress"] == 0
+    assert data["kpis"]["completed_in_window"] == 0
+
+
+def test_def_005_save_responses_bulk_upsert(client, p3):
+    """DEF-005: checklist answers save via bulk_create/bulk_update (one INSERT
+    / one UPDATE for the response table), preserving upsert + blank-untouched
+    + caller-order semantics."""
+    from apps.checklists import services as cl_svc
+    from apps.checklists.models import InspectionResponse
+
+    org = p3["org"]
+    planner = p3["planner"]
+    tech = p3["tech"]
+    tpl = ChecklistTemplate.objects.create(
+        organization=org, key=uuid.uuid4(), version=1, name="Bulk Answer Template",
+        work_type="PREVENTIVE", status="ACTIVE", is_required=True,
+    )
+    items = [
+        ChecklistItem.objects.create(
+            organization=org, template=tpl, position=i + 1, prompt=f"Bulk item {i + 1}",
+            item_type="BOOLEAN", required=True,
+        )
+        for i in range(3)
+    ]
+
+    now = timezone.now()
+    wo = wo_svc.create_work_order(
+        org, site_id=p3["site"].pk, asset=p3["asset"], title="Bulk Answer Job",
+        work_type=WorkOrder.WorkType.PREVENTIVE, priority="MEDIUM",
+        actor=planner.user, membership=planner,
+    )
+    wo = wo_svc.plan_work_order(
+        wo, membership=planner, actor=planner.user,
+        planned_start=now + timedelta(hours=1), planned_end=now + timedelta(hours=3),
+        due_at=now + timedelta(days=1), estimated_hours=Decimal("1.0"),
+    )
+    wo = wo_svc.assign_work_order(
+        wo, membership=planner, actor=planner.user, assignee_id=tech.pk,
+        scheduled_start=now + timedelta(hours=1), scheduled_end=now + timedelta(hours=3),
+    )
+    wo = wo_svc.dispatch_work_order(wo, membership=planner, actor=planner.user)
+    wo_svc.transition(wo, "start", actor=tech.user, membership=tech)
+
+    insp = cl_svc.start_inspection(
+        org, template=tpl, membership=tech, actor=tech.user, work_order=wo,
+    )
+    answers = {str(item.pk): True for item in items}
+    with CaptureQueriesContext(connection) as create_ctx:
+        saved = cl_svc.save_responses(insp, answers, membership=tech, actor=tech.user)
+    assert [str(r.item_id) for r in saved] == list(answers)
+    inserts = [q["sql"] for q in create_ctx
+               if q["sql"].lstrip().upper().startswith("INSERT")
+               and "checklists_inspectionresponse" in q["sql"]]
+    assert len(inserts) == 1, f"expected one bulk INSERT, got {len(inserts)}"
+    assert InspectionResponse.objects.filter(inspection=insp).count() == 3
+
+    update_answers = {str(items[0].pk): False, str(items[1].pk): True, str(items[2].pk): ""}
+    with CaptureQueriesContext(connection) as update_ctx:
+        saved2 = cl_svc.save_responses(insp, update_answers, membership=tech, actor=tech.user)
+    assert [str(r.item_id) for r in saved2] == [str(items[0].pk), str(items[1].pk)]
+    updates = [q["sql"] for q in update_ctx
+               if q["sql"].lstrip().upper().startswith("UPDATE")
+               and "checklists_inspectionresponse" in q["sql"]]
+    assert len(updates) == 1, f"expected one bulk UPDATE, got {len(updates)}"
+
+    rows = {str(r.item_id): r for r in InspectionResponse.objects.filter(inspection=insp)}
+    assert len(rows) == 3
+    assert rows[str(items[0].pk)].value_bool is False
+    assert rows[str(items[0].pk)].is_exception is True
+    assert rows[str(items[2].pk)].value_bool is True  # blank answer left untouched

@@ -98,9 +98,11 @@ class SiteCreateSerializer(SiteWriteSerializer):
     country = serializers.CharField(max_length=2, required=True, allow_blank=False)
 
     def validate_country(self, value: str) -> str:
+        from .forms import ISO_3166_ALPHA2_CODES
+
         code = (value or "").strip().upper()
-        if not re.fullmatch(r"^[A-Z]{2}$", code):
-            raise serializers.ValidationError("Country must be a valid 2-letter ISO code.")
+        if code not in ISO_3166_ALPHA2_CODES:
+            raise serializers.ValidationError("Country must be a valid 2-letter ISO 3166-1 alpha-2 code.")
         return code
 
 

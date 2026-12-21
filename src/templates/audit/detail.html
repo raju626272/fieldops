@@ -1,5 +1,5 @@
 {% extends "shell.html" %}
-{% load ui_tags %}
+{% load ui_tags tz %}
 {% block title %}Audit Entry · {{ entry.action }} · FieldOps Nexus{% endblock %}
 {% block content %}
 <div class="fx-page-header">
@@ -21,8 +21,8 @@
     <div class="fx-card p-3 shadow-sm h-100">
       <h6 class="fw-bold text-uppercase text-body-secondary small mb-3 border-bottom pb-2">Event Metadata</h6>
       <dl class="row mb-0 small">
-        <dt class="col-sm-4 text-body-secondary">Timestamp</dt>
-        <dd class="col-sm-8 fw-semibold text-dark">{{ entry.occurred_at|date:"d M Y H:i:s" }} UTC</dd>
+        <dt class="col-sm-4 text-body-secondary">Timestamp (UTC)</dt>
+        <dd class="col-sm-8 fw-semibold text-dark">{% timezone "UTC" %}{{ entry.occurred_at|date:"d M Y H:i:s" }} UTC{% endtimezone %}</dd>
 
         <dt class="col-sm-4 text-body-secondary">Actor Email</dt>
         <dd class="col-sm-8">{{ entry.actor_email|default:"system (automated)" }}</dd>

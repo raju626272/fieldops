@@ -64,7 +64,9 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             .select_related("asset", "site")
             .order_by("-created_at")
         )
-        page_obj, preserved_params = paginate_dashboard_queryset(self.request, requests_qs, page_param="portal_page", per_page=10)
+        page_obj, preserved_params = paginate_dashboard_queryset(
+            self.request, requests_qs, page_param="portal_page", per_page=10, total_count=ctx["metrics"]["total"]
+        )
         ctx["recent_requests"] = list(page_obj)
         ctx["recent_requests_page_obj"] = page_obj
         ctx["preserved_params"] = preserved_params
@@ -418,6 +420,10 @@ class PortalCommentCreateView(LoginRequiredMixin, View):
         if not body:
             messages.error(request, "Message cannot be empty.")
             return redirect("portal:request_detail", pk=pk)
+        from apps.ui.forms import _HTML_TAG_RE
+        if _HTML_TAG_RE.search(body):
+            messages.error(request, "Comment cannot contain HTML tags or script injection patterns.")
+            return redirect("portal:request_detail", pk=pk)
         from apps.incidents import services as incident_services
         try:
             incident_services.add_comment(
@@ -672,12 +678,13 @@ class PortalScanView(_PortalScanMixin):
         )
 
     def post(self, request):
+        from django.urls import NoReverseMatch
+
         from apps.identification.services import extract_token
 
         raw_token = request.POST.get("token", "").strip()
         action = request.POST.get("action") or request.GET.get("action")
-        token = extract_token(raw_token)
-        if not token:
+        if not raw_token:
             messages.error(request, "Please enter a valid asset label code or link.")
             return render(
                 request,
@@ -685,9 +692,25 @@ class PortalScanView(_PortalScanMixin):
                 self._base_context(request) | {"is_report_mode": action == "report"},
                 status=400,
             )
-        if action == "report":
-            return redirect("portal:scan_report", token=token)
-        return redirect("portal:scan_resolve", token=token)
+        token = extract_token(raw_token)
+        if not token or "/" in token or "\\" in token or ".." in token or any(ch.isspace() for ch in token):
+            return render(
+                request,
+                "portal/scan_not_found.html",
+                self._base_context(request),
+                status=404,
+            )
+        try:
+            if action == "report":
+                return redirect("portal:scan_report", token=token)
+            return redirect("portal:scan_resolve", token=token)
+        except NoReverseMatch:
+            return render(
+                request,
+                "portal/scan_not_found.html",
+                self._base_context(request),
+                status=404,
+            )
 
 
 class PortalScanResolveView(_PortalScanMixin):

@@ -1,0 +1,43 @@
+# FieldOps Nexus — Performance Retest Defect Fix Report
+
+- **Date:** 2026-12-21
+- **Branch / Commit:** `fix/performancereport` @ `7d8ee47` + uncommitted fixes
+- **Source Report:** `FieldOps_Nexus_Retest_Report.xlsx` (Run window: `2026-12-21 15:01–16:00 IST`, target: `https://fieldops-9j45.onrender.com/`, 47 rows: `33 PASS`, `12 FAIL`, `2 SKIPPED`)
+- **Scope:** Failing application read endpoints (`RT-04`/`RT-31`, `RT-05`/`RT-47`, `RT-22`, `RT-26`, `RT-27`, `RT-43`, `RT-45`), workflow write bottlenecks (`RT-10`: `convert_to_work_order`, `start_work`), and shared DB roundtrip overhead driving `RT-07` (`DEF-002`, 5 VUs marginal breach)
+
+## Root Causes Found & Fixed
+
+| Retest ID(s) | Defect / Endpoint | Retest Baseline (Render) | Root Cause Identified | Fix Implemented | Measured Local Profiler Result (`run_with_pg.py`) |
+|---|---|---|---|---|---|
+| **RT-04 / RT-31** | `DEF-004` · `GET /app/incidents/dashboard/` | `avg 2346 ms`, `P95 2760 ms` | Combined `QuerySet \| QuerySet` union for `requests`, joined `.select_related(...)` into every count/aggregate/subquery, executed 3 separate `ServiceRequest` `COUNT(*)` queries plus 2 `Paginator` counts, queried all breakdown panels regardless of role, cast all `ServiceRequest` UUIDs in `AuditLog` filter (`Cast`), and ran extra `MembershipRole` and breach/risk count queries. | Switched `has_incidents` to `requests_for(..., "incident.view_assigned")`; moved `.select_related(...)` to paginated row querysets only; collapsed `open`, `critical`, `high`, `unassigned`, `planning` into 1 `aggregate()` using `Exists` subqueries; reused counts via `KnownCountPaginator`; reused `rbac_cache.get_membership_rbac_bundle`; gated breakdown panels to displayed roles; used indexed `target_type="incidents.servicerequest"` audit filter; probed breaches/risk with `[:11]`. | `24 -> 19` SQL queries (`4` duplicated `COUNT(*)` queries removed) |
+| **RT-05 / RT-47 / RT-45** | `DEF-004/005` · `GET /app/portal/requests/new/` & `GET /app/portal/` | `requests/new/`: `avg 2937 ms`, `P95 3600 ms`; `portal/`: `avg 1267 ms`, `max 2566 ms` | `granted_assets_for()` executed `sync_portal_grants_for_account()` DB writes/scans on every HTTP `GET`; `PortalServiceRequestForm.__init__` hydrated full ORM `Asset` + `Site` instances for all options; `request_create.html` ran an extra `asset.queryset.count` query; `DashboardView` ran a duplicate `Paginator` `COUNT(*)`. | Added short-TTL cache (`60s`) with explicit invalidation in portal grant/account mutators (`src/apps/portal/selectors.py`, `src/apps/portal/services.py`); switched `PortalServiceRequestForm.__init__` to `.values_list("pk", "asset_tag", "name", "site_id", "site__name", "site__code")` and `form.asset_count` (`src/apps/portal/forms.py`, `src/templates/portal/request_create.html`); passed `total_count=ctx["metrics"]["total"]` into `paginate_dashboard_queryset` (`src/apps/portal/views.py`). | `portal/requests/new/`: `13 -> 8` warm queries (`50.5 ms -> 23.4 ms`, zero ORM hydration, zero writes on GET); `portal/`: `13 -> 10` queries |
+| **RT-43** | `GET /app/audit/` | `avg 1535 ms`, `P95 1889 ms` | Every GET ran uncached `get_audit_dashboard_metrics()` (19 filtered aggregates, grouped action stats, 7-day trend, unused recent lists), `entity_types()` (`DISTINCT target_type`), and an extra `Paginator` `COUNT(*)` over the append-only `AuditLog` table. | Added `include_lists=False` mode for `AuditListView`, cached `metrics` (`30s`) and `entity_types` (`60s`) keyed by an org audit version counter bumped in `audit.services.record()`, and reused `metrics["total_events"]` via `KnownCountPaginator` when unfiltered (`src/apps/audit/selectors.py`, `services.py`, `views.py`). | Verified cache hit reduces queries on repeat GETs and immediately surfaces new rows on `audit.record()` |
+| **RT-27** | `GET /app/maintenance/plans/` | `avg 1109 ms`, `max 1533 ms` | Ran 4 separate `SELECT COUNT(*)` queries (`total`, `active`, `disabled`, and `Paginator.count`). | Collapsed the 3 KPI counts into 1 conditional `aggregate()` and reused `total_plans` via `KnownCountPaginator` when unfiltered (`src/apps/maintenance/views.py`). | `12 -> 9` queries (`4 -> 1` count query) |
+| **RT-26** | `GET /app/inventory/stock/` | `avg 800 ms`, `P95 2154 ms` | Ran 2 separate `COUNT(*)` queries (`base_balances.count()` and `Paginator.count`). | Reused `total_items` via `KnownCountPaginator` when unfiltered (`src/apps/inventory/views.py`). | `8 -> 7` queries (`2 -> 1` count query) |
+| **RT-22** | `GET /app/work-orders/?status=SUPERVISOR_REVIEW` | `avg 1036 ms`, `max 2906 ms` | Computed `assignees` via M2M join over filtered `qs` and executed a redundant `Paginator.count()` alongside `counts` status cards. | Resolved distinct `assigned_to_id` values directly from `base_qs` and reused `counts[state]` via `KnownCountPaginator` for status-only filters (`src/apps/workorders/ui_views.py`). | `0` extra `COUNT(*)` queries on status filter |
+| **RT-10** | `DEF-005` · Workflow write latency (`convert_to_work_order`, `start_work`) | `96.43 s` total (`convert_to_work_order 6.1 s`, `start_work 5.2 s`) | `create_work_order()` called `wo.full_clean()`, issuing 6 redundant FK existence `SELECT 1` pings + 5 redundant `SELECT 1 AS "_check"` queries; `sla.services._ensure_work_order_tracking()` re-checked `SLATracking` and loaded `asset`/`source_request` before verifying any active `WORK_ORDER` `SLAProfile` existed; `_linked_source_request`, `incidents.services._apply`, and `assets.services.on_work_order_started` re-locked rows and omitted `select_related("organization")`. | Switched `create_work_order()` to `clean_fields(exclude=[verified FKs]) + clean()` inside `transaction.atomic()`; short-circuited `on_work_order_created()` and `_ensure_work_order_tracking()` before FK dereferencing when no active `WORK_ORDER` `SLAProfile` exists; added `_locked` / `_locked_asset` fast-paths and `.select_related("organization")` across linked `ServiceRequest` / `Asset` hooks. | `convert_to_work_order`: `65 -> 38` queries (`-41.5%`); `start_work_order`: `45 -> 36` queries (`-20%`) |
+
+### Items Outside Code-Only Scope (Documented in Workbook / Previous Report)
+
+- **`RT-09` (`DEF-001`) & `RT-12` (`DEF-007`)**: Skipped by the tester's 5-VU stop rule on Render Free (`>=10` and `20–30` VUs). Mitigated (`GUNICORN_THREADS` bumped `6 -> 10`), while full closure requires non-Free Render worker/memory capacity.
+- **`RT-15` (`DEF-010`)**: Login POST (`avg 3.25 s`, k6 `1.2–1.78 s`) reflects OWASP Argon2id (`time_cost=2`, `memory_cost=19456`, semaphore `2`) running on Render Free CPU; kept intentionally for security (`docs/PERFORMANCE_REVERIFICATION_REPORT_2026-12-21.md`).
+- **`RT-06` (`DEF-011`), `RT-11` (`DEF-006`), `RT-14` (`DEF-009`)**: Already resolved/not reproduced in the retest run; preserved alongside earlier `a2a13f0` + uncommitted `PERFORMANCE_REVERIFICATION_REPORT_2026-12-21` fixes.
+- **`RT-07` (`DEF-002`, 5 VUs marginal breach)**: Combined query reductions across all remaining slow read views and warm caches target bringing 5-VU read mix under `avg <= 1000 ms, P95 <= 2000 ms` once deployed to Render.
+
+## Verification Results
+
+| Check | Scope | Result |
+|---|---|---|
+| `ruff check` | All 17 modified/added Python files (`src/apps/...` and `tests/test_retest_report_perf_fixes.py`) | ✅ **All checks passed!** |
+| `pytest` (via `run_with_pg.py`, PostgreSQL 17) | 14 suites: `tests/test_retest_report_perf_fixes.py`, `tests/test_advanced_performance_report_fixes.py`, `tests/test_workflow_verification_defects.py`, `tests/test_incidents.py`, `tests/test_m04_ui.py`, `tests/test_ui_actions.py`, `tests/test_m15_audit.py`, `tests/test_audit.py`, `tests/test_portal_request_creation.py`, `tests/test_portal_request_site_filter.py`, `tests/test_portal_request_tracking.py`, `tests/test_portal_m13_remediation_regressions.py`, `tests/test_portal_asset_association.py`, `src/apps/sla/tests.py` | ✅ **229 passed**, 0 failed in **58.30s** |
+
+## Files Modified / Added
+
+- `src/apps/ui/pagination.py` (`KnownCountPaginator`, `paginate_dashboard_queryset(..., total_count=...)`)
+- `src/apps/portal/selectors.py`, `src/apps/portal/services.py`, `src/apps/portal/forms.py`, `src/apps/portal/views.py`, `src/templates/portal/request_create.html`
+- `src/apps/incidents/dashboard_views.py`, `src/apps/incidents/services.py`
+- `src/apps/audit/selectors.py`, `src/apps/audit/services.py`, `src/apps/audit/views.py`
+- `src/apps/maintenance/views.py`, `src/apps/inventory/views.py`
+- `src/apps/workorders/ui_views.py`, `src/apps/workorders/services.py`
+- `src/apps/sla/services.py`, `src/apps/assets/services.py`
+- `tests/test_retest_report_perf_fixes.py` (5 new query-budget & cache regression tests)

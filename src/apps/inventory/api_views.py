@@ -96,6 +96,22 @@ class StockInSerializer(serializers.Serializer):
     reference = serializers.CharField(max_length=100, required=False, allow_blank=True)
     reason = serializers.CharField(max_length=300, required=False, allow_blank=True)
 
+    def validate_reference(self, value: str) -> str:
+        from apps.ui.forms import _HTML_TAG_RE
+
+        ref = (value or "").strip()
+        if ref and _HTML_TAG_RE.search(ref):
+            raise serializers.ValidationError("Reference cannot contain HTML tags or script injection patterns.")
+        return ref
+
+    def validate_reason(self, value: str) -> str:
+        from apps.ui.forms import _HTML_TAG_RE
+
+        rsn = (value or "").strip()
+        if rsn and _HTML_TAG_RE.search(rsn):
+            raise serializers.ValidationError("Reason cannot contain HTML tags or script injection patterns.")
+        return rsn
+
 
 class AdjustSerializer(serializers.Serializer):
     warehouse = serializers.UUIDField()

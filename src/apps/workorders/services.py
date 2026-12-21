@@ -274,9 +274,9 @@ _INCIDENT_TRANSITION_ACTIONS = frozenset({
 def _linked_source_request(wo, *, lock: bool = False):
     from apps.incidents.models import ServiceRequest
 
-    qs = ServiceRequest.objects.for_organization(wo.organization)
+    qs = ServiceRequest.objects.for_organization(wo.organization).select_related("organization", "asset", "site")
     if lock:
-        qs = qs.select_for_update()
+        qs = qs.select_for_update(of=("self",))
     if getattr(wo, "source_request_id", None):
         return qs.filter(pk=wo.source_request_id).first()
     if wo.source_type in (WorkOrder.SourceType.REQUEST, WorkOrder.SourceType.INCIDENT) and wo.source_reference:
@@ -525,7 +525,10 @@ def create_work_order(organization, *, site_id=None, title=None, actor, membersh
         configure_requirement(wo)
         try:
             with transaction.atomic():
-                wo.full_clean()
+                # Foreign keys (organization, site, asset, component, source_request, created_by)
+                # were already resolved and verified above; DB constraints still run on INSERT.
+                wo.clean_fields(exclude=["organization", "site", "asset", "component", "source_request", "created_by", "assigned_to", "closed_by"])
+                wo.clean()
                 wo.save()
             break
         except IntegrityError as exc:

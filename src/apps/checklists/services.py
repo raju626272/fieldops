@@ -522,16 +522,39 @@ def save_responses(inspection: Inspection, answers: dict, *, membership, actor, 
     if errors:
         raise ValidationFailed("Some answers are not valid.", code="invalid_responses", details={"errors": errors})
     now = timezone.now()
-    saved = []
     existing = {str(r.item_id): r for r in InspectionResponse.objects.for_organization(insp.organization).filter(
         inspection=insp)}
+    # Bulk writes instead of one save() per answer (DEF-005: checklist
+    # answers were the slowest lifecycle step). Semantics unchanged:
+    # upsert per item, all-or-nothing inside this atomic block,
+    # returned list keeps the caller's answer order.
+    to_create, to_update = [], []
     for key, (text, number, boolean, exception) in parsed.items():
-        row = existing.get(key) or InspectionResponse(organization=insp.organization, inspection=insp,
-                                                      item=items[key])
+        # NOTE: decide create-vs-update by membership in ``existing``, not
+        # ``row.pk is None`` — this model uses a UUID PK with a default, so
+        # unsaved instances already carry a pk (bulk_update would then
+        # silently affect zero rows).
+        row = existing.get(key)
+        if row is None:
+            row = InspectionResponse(organization=insp.organization, inspection=insp,
+                                     item=items[key])
+            row.created_at, row.updated_at = now, now
+            to_create.append(row)
+        else:
+            row.updated_at = now
+            to_update.append(row)
         row.value_text, row.value_number, row.value_bool, row.is_exception = text, number, boolean, exception
         row.answered_by, row.answered_at = membership, now
-        row.save()
-        saved.append(row)
+    if to_create:
+        InspectionResponse.objects.bulk_create(to_create)
+    if to_update:
+        InspectionResponse.objects.bulk_update(
+            to_update,
+            fields=["value_text", "value_number", "value_bool", "is_exception",
+                    "answered_by", "answered_at", "updated_at"],
+        )
+    by_item = {str(r.item_id): r for r in [*to_create, *to_update]}
+    saved = [by_item[key] for key in parsed]
     if saved:
         audit.record("inspection.responses_saved", actor=actor, organization=insp.organization, target=insp,
                      metadata={"items": len(saved), "exceptions": sum(1 for r in saved if r.is_exception)},

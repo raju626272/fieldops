@@ -2,13 +2,13 @@ from datetime import timedelta
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.db.models import CharField, Count, Q, Sum
+from django.db.models import CharField, Count, Exists, OuterRef, Q, Sum
 from django.db.models.functions import Cast
 from django.shortcuts import render
 from django.utils import timezone
 
+from apps.rbac import cache as rbac_cache
 from apps.rbac import services as rbac
-from apps.rbac.models import MembershipRole
 from apps.ui.pagination import paginate_dashboard_queryset
 from apps.workorders.models import WorkOrder
 
@@ -49,7 +49,7 @@ def _dashboard_context(request, *, platform=False):
     now = timezone.now()
     if membership is None or not membership.is_active:
         raise PermissionDenied
-    role_keys = set(MembershipRole.objects.filter(membership=membership).values_list("role__system_key", flat=True))
+    role_keys = set(rbac_cache.get_membership_rbac_bundle(membership)["role_keys"])
     if "admin" in role_keys or rbac.is_owner(membership):
         title = "Organization Owner"
     else:
@@ -76,37 +76,41 @@ def _dashboard_context(request, *, platform=False):
         client_no_assets = False
 
     if has_incidents:
-        requests = (selectors.requests_for(membership, organization, "incident.view") |
-                    selectors.requests_for(membership, organization, "incident.view_assigned"))
+        requests = selectors.requests_for(membership, organization, "incident.view_assigned")
     elif requester_only:
         requests = ServiceRequest.objects.for_organization(organization).filter(reported_by=membership)
     else:
         requests = ServiceRequest.objects.for_organization(organization).none()
-    requests = requests.select_related("asset", "site", "reported_by__user")
 
     if rbac.has_permission_anywhere(membership, "work_order.view"):
         work_orders = rbac.site_scope(membership, "work_order.view").filter(
-            WorkOrder.objects.for_organization(organization).select_related(
-                "site", "asset", "source_request", "assigned_to__user"), "site_id")
+            WorkOrder.objects.for_organization(organization), "site_id")
     elif rbac.has_permission_anywhere(membership, "work_order.view_assigned"):
-        work_orders = WorkOrder.objects.for_organization(organization).filter(assigned_to=membership).select_related(
-            "site", "asset", "source_request", "assigned_to__user")
+        work_orders = WorkOrder.objects.for_organization(organization).filter(assigned_to=membership)
     elif has_incidents:
-        work_orders = WorkOrder.objects.for_organization(organization).filter(source_request__in=requests).select_related(
-            "site", "asset", "source_request", "assigned_to__user")
+        work_orders = WorkOrder.objects.for_organization(organization).filter(
+            source_request__in=requests.order_by().select_related(None).values("pk"))
     else:
         work_orders = WorkOrder.objects.for_organization(organization).none()
 
-    request_ids = requests.values("pk")
     if has_audit:
-        request_target_ids = requests.order_by().annotate(pk_str=Cast("pk", output_field=CharField())).values("pk_str")
-        audits = AuditLog.objects.for_organization(organization).filter(
-            Q(action__startswith="incident.") | Q(target_id__in=request_target_ids)).order_by("-occurred_at")
+        if has_incidents and rbac.site_scope(membership, "incident.view").all_sites:
+            audits = AuditLog.objects.for_organization(organization).filter(
+                Q(action__startswith="incident.") | Q(target_type="incidents.servicerequest")
+            ).order_by("-occurred_at")
+        else:
+            request_target_ids = requests.order_by().select_related(None).annotate(
+                pk_str=Cast("pk", output_field=CharField())
+            ).values("pk_str")
+            audits = AuditLog.objects.for_organization(organization).filter(
+                Q(action__startswith="incident.")
+                | Q(target_type="incidents.servicerequest", target_id__in=request_target_ids)
+            ).order_by("-occurred_at")
     else:
         audits = AuditLog.objects.none()
     if has_sla:
         breaches = SLABreach.objects.for_organization(organization).filter(
-            tracking__request_id__in=request_ids)
+            tracking__request_id__in=requests.order_by().select_related(None).values("pk"))
     else:
         breaches = SLABreach.objects.none()
 
@@ -115,18 +119,36 @@ def _dashboard_context(request, *, platform=False):
         raise PermissionDenied
 
     active_requests = requests.exclude(status__in=(CLOSED, REJECTED, "CANCELLED"))
-    active_downtime = Downtime.objects.filter(request__in=active_requests, ended_at__isnull=True)
-    waiting_planning = active_requests.filter(status="APPROVED").exclude(work_orders__status__in=[s for s in WorkOrder.Status.values if s not in (WorkOrder.Status.CANCELLED, WorkOrder.Status.CLOSED)])
+    active_downtime = Downtime.objects.filter(
+        request__in=active_requests.order_by().select_related(None).values("pk"), ended_at__isnull=True
+    )
     open_work_orders = work_orders.exclude(status__in=(WorkOrder.Status.CLOSED, WorkOrder.Status.CANCELLED))
-    sla_risk = SLATracking.objects.filter(request__in=active_requests, status=SLATracking.Status.ACTIVE).filter(
+    sla_risk = SLATracking.objects.filter(
+        request__in=active_requests.order_by().select_related(None).values("pk"),
+        status=SLATracking.Status.ACTIVE,
+    ).filter(
         Q(response_state="PENDING", response_due_at__lte=now + timedelta(hours=1)) |
         Q(resolution_state="PENDING", resolution_due_at__lte=now + timedelta(hours=1)))
-    repeated_assets = active_requests.values("asset_id", "asset__asset_tag", "asset__name", "site__code").annotate(
-        report_count=Count("pk")).filter(report_count__gte=2).order_by("-report_count", "asset__asset_tag")[:8]
-    by_category = active_requests.values("asset__category__name").annotate(
-        total=Count("pk")).order_by("-total")[:8]
-    by_site = active_requests.values("site__code").annotate(total=Count("pk")).order_by("-total")[:8]
-    by_impact = active_requests.values("service_impact").annotate(total=Count("pk")).order_by("-total")
+    show_breakdown_panels = bool(platform or (role_keys & {"asset_manager", "owner", "service_manager", "service_dispatcher"}))
+    show_impact_panel = bool(platform or (role_keys & {"owner", "service_manager", "service_dispatcher"}))
+    repeated_assets = (
+        list(active_requests.values("asset_id", "asset__asset_tag", "asset__name", "site__code").annotate(
+            report_count=Count("pk")).filter(report_count__gte=2).order_by("-report_count", "asset__asset_tag")[:8])
+        if show_breakdown_panels else []
+    )
+    by_category = (
+        list(active_requests.values("asset__category__name").annotate(
+            total=Count("pk")).order_by("-total")[:8])
+        if show_breakdown_panels else []
+    )
+    by_site = (
+        list(active_requests.values("site__code").annotate(total=Count("pk")).order_by("-total")[:8])
+        if show_breakdown_panels else []
+    )
+    by_impact = (
+        list(active_requests.values("service_impact").annotate(total=Count("pk")).order_by("-total"))
+        if show_impact_panel else []
+    )
 
     can = {
         "create": (not platform and (rbac.has_permission_anywhere(membership, "incident.create") or
@@ -167,36 +189,65 @@ def _dashboard_context(request, *, platform=False):
             balance = stock_by_part.get(line.part_id, {})
             line.available_stock = (balance.get("on_hand") or 0) - (balance.get("reserved") or 0)
             line.shortage = max(line.remaining_to_issue - line.available_stock, 0)
-    req_qs = (requests if not platform and "client_requester" in role_keys and not has_incidents else active_requests).order_by("-created_at")
-    requests_page_obj, requests_params = paginate_dashboard_queryset(request, req_qs, page_param="req_page", per_page=12)
-    request_rows = list(requests_page_obj)
-
-    wo_qs = open_work_orders.order_by("due_at", "-created_at")
-    work_orders_page_obj, wo_params = paginate_dashboard_queryset(request, wo_qs, page_param="wo_page", per_page=12)
-    work_order_rows = list(work_orders_page_obj)
-    recent_audits = list(audits.order_by("-occurred_at")[:10])
-    open_breaches = list(breaches.filter(status=SLABreach.Status.OPEN).select_related(
-        "tracking__request", "site").order_by("-breached_at")[:10]) if can["sla"] else []
-    at_risk = list(sla_risk.select_related("request", "site").order_by("response_due_at", "resolution_due_at")[:10])
-
+    live_wo_subq = WorkOrder.objects.filter(source_request=OuterRef("pk")).exclude(
+        status__in=(WorkOrder.Status.CANCELLED, WorkOrder.Status.CLOSED)
+    )
+    assigned_wo_subq = WorkOrder.objects.filter(source_request=OuterRef("pk"), assigned_to__isnull=False)
     req_agg = active_requests.order_by().aggregate(
         open=Count("pk", distinct=True),
         critical=Count("pk", filter=Q(severity="CRITICAL"), distinct=True),
         high=Count("pk", filter=Q(severity__in=("HIGH", "CRITICAL")), distinct=True),
+        unassigned=Count("pk", filter=Q(assigned_team="") & ~Exists(assigned_wo_subq), distinct=True),
+        planning=Count("pk", filter=Q(status="APPROVED") & ~Exists(live_wo_subq), distinct=True),
     )
-    unassigned_count = active_requests.filter(assigned_team="").exclude(
-        work_orders__assigned_to__isnull=False
-    ).count()
     wo_agg = open_work_orders.order_by().aggregate(
         work_orders=Count("pk", distinct=True),
         overdue_work_orders=Count("pk", filter=Q(due_at__lt=now), distinct=True),
     )
-    sla_breaches_count = (
-        len(open_breaches)
-        if can["sla"] and len(open_breaches) < 10
-        else (breaches.filter(status=SLABreach.Status.OPEN).count() if can["sla"] else 0)
+
+    is_client_req_only = not platform and "client_requester" in role_keys and not has_incidents
+    req_qs = (
+        (requests if is_client_req_only else active_requests)
+        .select_related("asset", "asset__zone", "site", "reported_by__user")
+        .order_by("-created_at")
     )
-    sla_risk_count = len(at_risk) if len(at_risk) < 10 else sla_risk.count()
+    req_total = None if is_client_req_only else (req_agg["open"] or 0)
+    requests_page_obj, requests_params = paginate_dashboard_queryset(
+        request, req_qs, page_param="req_page", per_page=12, total_count=req_total
+    )
+    request_rows = list(requests_page_obj)
+
+    wo_qs = open_work_orders.select_related(
+        "site", "asset", "source_request", "assigned_to__user"
+    ).order_by("due_at", "-created_at")
+    work_orders_page_obj, wo_params = paginate_dashboard_queryset(
+        request, wo_qs, page_param="wo_page", per_page=12, total_count=(wo_agg["work_orders"] or 0)
+    )
+    work_order_rows = list(work_orders_page_obj)
+    recent_audits = list(audits.order_by("-occurred_at")[:10]) if can["audit"] else []
+    if can["sla"]:
+        open_breaches_probe = list(
+            breaches.filter(status=SLABreach.Status.OPEN).select_related("tracking__request", "site").order_by("-breached_at")[:11]
+        )
+        sla_breaches_count = (
+            len(open_breaches_probe)
+            if len(open_breaches_probe) <= 10
+            else breaches.filter(status=SLABreach.Status.OPEN).count()
+        )
+        open_breaches = open_breaches_probe[:10]
+    else:
+        open_breaches = []
+        sla_breaches_count = 0
+
+    if can["sla"]:
+        at_risk_probe = list(sla_risk.select_related("request", "site").order_by("response_due_at", "resolution_due_at")[:11])
+        sla_risk_count = len(at_risk_probe) if len(at_risk_probe) <= 10 else sla_risk.count()
+        at_risk = at_risk_probe[:10]
+    else:
+        at_risk = []
+        sla_risk_count = 0
+
+    unassigned_count = req_agg["unassigned"] or 0
     return {
         "platform": platform, "dashboard_title": title, "role_keys": role_keys,
         "requests": request_rows, "work_orders": work_order_rows, "parts": parts,
@@ -211,7 +262,7 @@ def _dashboard_context(request, *, platform=False):
             "critical": req_agg["critical"] or 0,
             "high": req_agg["high"] or 0,
             "unassigned": unassigned_count,
-            "downtime": active_downtime.count(), "planning": waiting_planning.count(),
+            "downtime": active_downtime.count(), "planning": req_agg["planning"] or 0,
             "work_orders": wo_agg["work_orders"] or 0, "sla_risk": sla_risk_count,
             "sla_breaches": sla_breaches_count,
             "overdue_work_orders": wo_agg["overdue_work_orders"] or 0,

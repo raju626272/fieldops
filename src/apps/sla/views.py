@@ -435,6 +435,15 @@ class ProfileCreateView(SlaBase):
         if valid:
             d = dict(form.cleaned_data)
             d["is_active"] = is_active
+            target_priorities = []
+            if target_formset and has_target_inputs:
+                for target_form in target_formset:
+                    t_data = getattr(target_form, "cleaned_data", None) or {}
+                    if not t_data or t_data.get("DELETE"):
+                        continue
+                    prio = t_data.get("priority")
+                    if prio:
+                        target_priorities.append(str(prio).strip().upper())
             try:
                 with transaction.atomic():
                     profile = services.create_profile(
@@ -445,7 +454,8 @@ class ProfileCreateView(SlaBase):
                         service_type=d.get("service_type", ""), work_type=d.get("work_type", ""),
                         pause_states=d["pause_states"], coverage_only=d.get("coverage_only", False),
                         is_active=d["is_active"], calendar=d.get("calendar"),
-                        use_business_hours=d.get("use_business_hours", False))
+                        use_business_hours=d.get("use_business_hours", False),
+                        target_priorities=target_priorities or None)
                     _save_profile_formsets(profile, target_formset, rule_formset, has_target_inputs, has_rule_inputs, request)
                     _seed_profile_default_rules(profile, request)
 

@@ -192,16 +192,24 @@ def _scope_values(*, applies_to, site, client, contract, asset, asset_category, 
             "service_type": service_type or work_type or "", "work_type": ""}
 
 
-def _ensure_scope_available(org, scope, *, current=None, coverage_only=False):
+def _ensure_scope_available(org, scope, *, current=None, coverage_only=False, target_priorities=None):
     if coverage_only:
         return
     qs = SLAProfile.objects.for_organization(org).filter(is_active=True, coverage_only=False,
         applies_to=scope["applies_to"], site_id=scope["site_id"], client_id=scope["client_id"],
         contract_id=scope["contract_id"], asset_id=scope["asset_id"],
-        asset_category_id=scope["asset_category_id"])
+        asset_category_id=scope["asset_category_id"]).prefetch_related("targets")
     if current is not None:
         qs = qs.exclude(pk=current.pk)
-    conflicts = [p for p in qs if (p.service_type or p.work_type) == scope["service_type"]]
+    new_priorities = {str(p).strip().upper() for p in (target_priorities or ()) if p}
+    conflicts = []
+    for p in qs:
+        if (p.service_type or p.work_type) != scope["service_type"]:
+            continue
+        existing_priorities = {t.priority for t in p.targets.all()}
+        if new_priorities and existing_priorities and not (new_priorities & existing_priorities):
+            continue
+        conflicts.append(p)
     if conflicts:
         conflicting_names = ", ".join(f"'{p.name}'" for p in conflicts[:2])
         scope_desc = "organization-wide default" if not any([scope["site_id"], scope["client_id"], scope["contract_id"], scope["asset_id"], scope["asset_category_id"], scope["service_type"]]) else "this specific matching scope"
@@ -263,7 +271,7 @@ def _resolve_calendar_or_fail(use_biz: bool, calendar, profile, site, org):
 def create_profile(org, *, name, applies_to, actor, description="", site=None, work_type="", pause_states=None,
                    coverage_only=False, client=None, contract=None, asset=None, asset_category=None,
                    service_type="", is_active=True, request=None, calendar=None,
-                   use_business_hours=False) -> SLAProfile:
+                   use_business_hours=False, target_priorities=None) -> SLAProfile:
     from apps.tenancy.models import Organization
     from apps.workorders.models import WorkOrder
 
@@ -292,7 +300,7 @@ def create_profile(org, *, name, applies_to, actor, description="", site=None, w
     if is_active:
         _ensure_scope_available(org, _scope_values(applies_to=applies_to, site=site, client=client, contract=contract,
             asset=asset, asset_category=asset_category, service_type=service_type, work_type=work_type),
-            coverage_only=bool(coverage_only))
+            coverage_only=bool(coverage_only), target_priorities=target_priorities)
     profile = SLAProfile(organization=org, name=name[:120], description=(description or "").strip()[:300],
                          applies_to=applies_to, site=site, client=client, contract=contract, asset=asset,
                          asset_category=asset_category, service_type=service_type, work_type=work_type,
@@ -363,10 +371,12 @@ def update_profile(profile: SLAProfile, *, actor, request=None, **changes) -> SL
                             profile.asset, profile.asset_category, profile.calendar)
     profile.calendar = _resolve_calendar_or_fail(profile.use_business_hours, profile.calendar, profile, profile.site, profile.organization)
 
-    _ensure_scope_available(profile.organization, _scope_values(applies_to=profile.applies_to, site=profile.site,
-        client=profile.client, contract=profile.contract, asset=profile.asset,
-        asset_category=profile.asset_category, service_type=profile.service_type,
-        work_type=profile.work_type), current=profile, coverage_only=profile.coverage_only)
+    if profile.is_active:
+        _ensure_scope_available(profile.organization, _scope_values(applies_to=profile.applies_to, site=profile.site,
+            client=profile.client, contract=profile.contract, asset=profile.asset,
+            asset_category=profile.asset_category, service_type=profile.service_type,
+            work_type=profile.work_type), current=profile, coverage_only=profile.coverage_only,
+            target_priorities=list(profile.targets.values_list("priority", flat=True)))
     profile.save()
     after = audit.snapshot(profile, PROFILE_FIELDS)
     if after != before:
@@ -381,7 +391,8 @@ def set_profile_active(profile: SLAProfile, active: bool, *, actor, request=None
     from apps.tenancy.models import Organization
     Organization.objects.select_for_update().get(pk=profile.organization_id)
     if active:
-        if not profile.targets.exists():
+        target_priorities = list(profile.targets.values_list("priority", flat=True))
+        if not target_priorities:
             raise ValidationFailed(
                 "Cannot activate an incomplete SLA Profile. Define at least one Priority Target (Response Target and Resolution Target) before activating.",
                 code="missing_targets"
@@ -389,7 +400,8 @@ def set_profile_active(profile: SLAProfile, active: bool, *, actor, request=None
         _ensure_scope_available(profile.organization, _scope_values(applies_to=profile.applies_to, site=profile.site,
             client=profile.client, contract=profile.contract, asset=profile.asset,
             asset_category=profile.asset_category, service_type=profile.service_type,
-            work_type=profile.work_type), current=profile, coverage_only=profile.coverage_only)
+            work_type=profile.work_type), current=profile, coverage_only=profile.coverage_only,
+            target_priorities=target_priorities)
     if profile.is_active == active:
         return profile
     profile.is_active = active
@@ -413,6 +425,12 @@ def set_target(profile: SLAProfile, *, priority, response_minutes, resolution_mi
     if priority_upper not in priorities_for(profile.applies_to):
         raise ValidationFailed(f"Priority must be one of {', '.join(priorities_for(profile.applies_to))}.",
                                code="invalid_priority")
+    if profile.is_active:
+        _ensure_scope_available(profile.organization, _scope_values(applies_to=profile.applies_to, site=profile.site,
+            client=profile.client, contract=profile.contract, asset=profile.asset,
+            asset_category=profile.asset_category, service_type=profile.service_type,
+            work_type=profile.work_type), current=profile, coverage_only=profile.coverage_only,
+            target_priorities=[priority_upper])
     resp = _minutes(response_minutes, "Response Target")
     reso = _minutes(resolution_minutes, "Resolution Target")
     if reso < resp:
@@ -611,6 +629,8 @@ def _coverage_profile(org, asset, applies_to, work_type, on) -> SLAProfile | Non
 
 def _start(subject_kwargs, *, org, site, applies_to, priority, work_type, started_at,
            asset=None, client=None) -> SLATracking | None:
+    if not SLAProfile.objects.for_organization(org).filter(applies_to=applies_to, is_active=True).exists():
+        return None
     profile, target, reason = None, None, ""
     covered = _coverage_profile(org, asset, applies_to, work_type, started_at.date())
     scoped = _profile_for(org, applies_to, site, client=client, asset=asset, service_type=work_type,
@@ -666,6 +686,10 @@ def on_request_created(sr) -> SLATracking | None:
 
 def on_work_order_created(wo) -> SLATracking | None:
     """M06 hook: creates tracking if an applicable WORK_ORDER SLA profile exists."""
+    if not wo.priority or not SLAProfile.objects.for_organization(wo.organization_id).filter(
+        applies_to=WORK_ORDER, is_active=True
+    ).exists():
+        return None
     return _start({"work_order": wo}, org=wo.organization, site=wo.site, applies_to=WORK_ORDER,
                   priority=wo.priority, work_type=wo.work_type, started_at=wo.created_at, asset=wo.asset,
                   client=wo.source_request.reported_by if wo.source_request_id else None)
@@ -897,9 +921,13 @@ def on_request_updated(sr, *, actor=None, request=None) -> None:
                         "resolution_due_at": t.resolution_due_at}, request=request)
 
 
-def _ensure_work_order_tracking(wo, *, started_at=None) -> SLATracking | None:
+def _ensure_work_order_tracking(wo, *, started_at=None, _skip_exists_check: bool = False) -> SLATracking | None:
     """Create Work Order SLA tracking once priority (and matching profile) are available."""
-    if not wo.priority or SLATracking.objects.filter(work_order=wo).exists():
+    if not wo.priority or (not _skip_exists_check and SLATracking.objects.filter(work_order=wo).exists()):
+        return None
+    if not SLAProfile.objects.for_organization(wo.organization_id).filter(
+        applies_to=WORK_ORDER, is_active=True
+    ).exists():
         return None
     return _start(
         {"work_order": wo},
@@ -966,7 +994,7 @@ def on_work_order_changed(wo, previous: str, new: str, *, actor=None) -> None:
     # 1. Direct Work Order SLA tracking
     t_wo = _locked(work_order=wo)
     if t_wo is None and wo.priority and new in ("PLANNED", "ASSIGNED", "DISPATCHED", "IN_PROGRESS"):
-        t_wo = _ensure_work_order_tracking(wo, started_at=now)
+        t_wo = _ensure_work_order_tracking(wo, started_at=now, _skip_exists_check=True)
     if t_wo is not None:
         if actor and f"WORK_ORDER:{new}" in set(t_wo.profile.pause_states or []):
             from apps.workorders.models import WorkOrderEvent

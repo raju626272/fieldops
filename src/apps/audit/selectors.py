@@ -254,15 +254,40 @@ def filter_logs(qs, params):
     return search(qs, params, strict=False)
 
 
-def entity_types(qs):
+def _audit_scope_cache_key(membership, org, suffix: str) -> str:
+    from django.core.cache import cache
+
+    scope = rbac.site_scope(membership, "audit.view")
+    scope_sig = "all" if scope.all_sites else ",".join(sorted(str(s) for s in scope.site_ids))
+    ver = cache.get(f"audit:org_ver:{org.pk}") or 0
+    return f"audit:{suffix}:{org.pk}:{ver}:{hash(scope_sig)}"
+
+
+def entity_types(qs, *, membership=None, org=None):
+    from django.core.cache import cache
+
+    if membership is not None and org is not None:
+        cache_key = _audit_scope_cache_key(membership, org, "entity_types")
+        cached = cache.get(cache_key)
+        if cached is not None:
+            return cached
+        val = sorted([t for t in set(qs.order_by().values_list("target_type", flat=True).distinct()) if t])
+        cache.set(cache_key, val, timeout=60)
+        return val
     return sorted([t for t in set(qs.order_by().values_list("target_type", flat=True).distinct()) if t])
 
 
-def get_audit_dashboard_metrics(membership, org):
+def get_audit_dashboard_metrics(membership, org, *, include_lists: bool = True):
     """Calculates live audit & compliance overview metrics for the given membership and organization.
     Respects site scoping (audit.view) and evaluates directly in PostgreSQL.
     """
+    from django.core.cache import cache
     from django.utils import timezone
+
+    cache_key = _audit_scope_cache_key(membership, org, f"metrics:{int(include_lists)}")
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return cached
 
     base_qs = visible_logs(membership, org)
     agg_qs = base_qs.order_by()
@@ -362,13 +387,13 @@ def get_audit_dashboard_metrics(membership, org):
     for d in daily_trend:
         d["pct"] = round((d["count"] / max_day * 100), 1)
 
-    # Recent activities
-    recent_activities = list(base_qs.select_related("actor")[:8])
+    # Recent activities (optional; AuditListView renders the paginated table directly)
+    recent_activities = list(base_qs.select_related("actor")[:8]) if include_lists else []
 
     # Recent exports
-    recent_exports = list(base_qs.filter(action__in=("audit.exported", "audit.evidence_exported"))[:5])
+    recent_exports = list(base_qs.filter(action__in=("audit.exported", "audit.evidence_exported"))[:5]) if include_lists else []
 
-    return {
+    result = {
         "total_events": total_events,
         "today_events": today_events,
         "security_events": security_events,
@@ -382,3 +407,5 @@ def get_audit_dashboard_metrics(membership, org):
         "recent_activities": recent_activities,
         "recent_exports": recent_exports,
     }
+    cache.set(cache_key, result, timeout=30)
+    return result

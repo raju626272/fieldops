@@ -9,6 +9,7 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import IntegrityError
+from django.db.models import Count, Q
 from django.shortcuts import redirect, render
 from django.views import View
 
@@ -20,6 +21,7 @@ from apps.rbac import services as rbac
 from apps.sites import selectors as site_selectors
 from apps.sites.views import need, or404
 from apps.ui.mixins import TenantPermissionMixin
+from apps.ui.pagination import KnownCountPaginator
 
 from . import selectors, services
 from .forms import PlanForm, ScheduleForm
@@ -68,11 +70,19 @@ class PlanListView(PmBase):
         m, org = request.membership, request.organization
         base_plans = selectors.plans_for(m, org)
         qs = selectors.filter_plans(base_plans, request.GET)
-        total_plans = base_plans.count()
-        active_plans = base_plans.filter(is_active=True).count()
-        disabled_plans = base_plans.filter(is_active=False).count()
+        agg = base_plans.order_by().aggregate(
+            total=Count("pk"),
+            active=Count("pk", filter=Q(is_active=True)),
+            disabled=Count("pk", filter=Q(is_active=False)),
+        )
+        total_plans = agg["total"] or 0
+        active_plans = agg["active"] or 0
+        disabled_plans = agg["disabled"] or 0
+        has_filters = any((request.GET.get(k) or "").strip() for k in ("q", "site", "asset", "active"))
+        known_count = None if has_filters else total_plans
         return render(request, "maintenance/plans.html", {
-            "page": _paged(request, qs), "filters": request.GET,
+            "page": KnownCountPaginator(qs, 20, total_count=known_count).get_page(request.GET.get("page")),
+            "filters": request.GET,
             "sites": site_selectors.sites_for(m, org, "maintenance.view").order_by("code"),
             "can_create": rbac.has_permission_anywhere(m, "maintenance.create"),
             "total_plans": total_plans,
@@ -224,11 +234,11 @@ class ScheduleCreateView(PmBase):
 
     def get(self, request, pk):
         plan = self._plan(request, pk)
-        return self._page(request, plan, ScheduleForm(meters=_meters(plan)))
+        return self._page(request, plan, ScheduleForm(meters=_meters(plan), site=plan.site))
 
     def post(self, request, pk):
         plan = self._plan(request, pk)
-        form = ScheduleForm(request.POST, meters=_meters(plan))
+        form = ScheduleForm(request.POST, meters=_meters(plan), site=plan.site)
         if form.is_valid():
             try:
                 sch = services.create_schedule(plan, actor=request.user, request=request, **form.cleaned_data)

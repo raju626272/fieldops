@@ -24,7 +24,7 @@ from apps.ui.mixins import TenantPermissionMixin
 from apps.ui.utils import TECHNICIAN_ROLE_KEYS, is_technician_membership
 
 from . import services
-from .assignment_rules import available_technicians, schedule_warnings
+from .assignment_rules import eligible_technicians, schedule_warnings
 from .checklist_adapter import get_checklist_summaries, get_checklist_summary
 from .forms import (
     AssignForm,
@@ -125,8 +125,18 @@ class WorkOrderListView(TenantPermissionMixin, View):
             site_id = ""
         else:
             site_id = request.GET.get("site", "")
-        assignees = Membership.objects.for_organization(request.organization).filter(
-            assigned_work_orders__in=qs).distinct().select_related("user").order_by("user__full_name")
+        assignee_ids = list(
+            base_qs.select_related(None)
+            .exclude(assigned_to_id__isnull=True)
+            .values_list("assigned_to_id", flat=True)
+            .distinct()
+        )
+        assignees = (
+            Membership.objects.for_organization(request.organization)
+            .filter(pk__in=assignee_ids)
+            .select_related("user")
+            .order_by("user__full_name")
+        )
         valid_assignee_ids = {str(member.pk) for member in assignees}
         assignee_id = request.GET.get("assignee", "")
         if assignee_id not in valid_assignee_ids:
@@ -180,7 +190,10 @@ class WorkOrderListView(TenantPermissionMixin, View):
         status_cards = [{"code": code, "label": label, "count": counts.get(code, 0),
                          "selected": state == code}
                         for code, label in card_statuses]
-        page_obj = Paginator(qs.select_related("site", "assigned_to__user"), 25).get_page(request.GET.get("page"))
+        only_status_or_none = not any((site_id, assignee_id, search, priority, work_type, overdue, source))
+        known_wo_count = (counts.get(state, 0) if state else sum(counts.values())) if only_status_or_none else None
+        from apps.ui.pagination import KnownCountPaginator
+        page_obj = KnownCountPaginator(qs.select_related("site", "assigned_to__user"), 25, total_count=known_wo_count).get_page(request.GET.get("page"))
         for order in page_obj.object_list:
             order.can_edit = (order.status in (WorkOrder.Status.DRAFT, WorkOrder.Status.PLANNED,
                                                 WorkOrder.Status.ASSIGNED)
@@ -357,7 +370,7 @@ class ScheduleBoardView(TenantPermissionMixin, View):
                                any(item["operation"] == "start" for item in
                                    services.allowed_actions(order, request.membership)))
             order.has_active_assignment = hasattr(order, "assignment")
-            order.assignable_technicians = available_technicians(order) if (order.can_assign or order.can_reschedule) else []
+            order.assignable_technicians = eligible_technicians(order) if (order.can_assign or order.can_reschedule) else []
             order.schedule_warnings = schedule_warnings(order)
             order.due_display = (timezone.localtime(order.due_at, _site_zone(order.site)).strftime("%d %b %Y, %H:%M")
                                  if order.due_at else "—")
@@ -450,7 +463,7 @@ class ScheduleBoardView(TenantPermissionMixin, View):
             order.operating_calendar = operating_calendars.get(order.site_id)
         for order in unassigned_orders:
             order.can_assign = rbac.has_permission(request.membership, "work_order.assign", order.site)
-            order.assignable_technicians = available_technicians(order) if order.can_assign else []
+            order.assignable_technicians = eligible_technicians(order) if order.can_assign else []
             for member in order.assignable_technicians:
                 workload = workload_by_member.get(member.pk, {})
                 member.active_job_count = workload.get("active_jobs", 0)

@@ -572,11 +572,16 @@ class RequestTransitionView(_Post):
             messages.error(request, "That step is performed by the work order, not by hand.")
             return self.done(request, sr)
         need(request, ACTION_PERMISSIONS[action], sr.site_id)
+        reason = request.POST.get("reason") or request.POST.get("rejection_reason", "")
+        from apps.ui.forms import _HTML_TAG_RE
+        if reason and _HTML_TAG_RE.search(reason):
+            messages.error(request, "Reason cannot contain HTML tags or script injection patterns.")
+            return self.done(request, sr)
         try:
             services.transition(
                 sr,
                 action=action,
-                reason=request.POST.get("reason") or request.POST.get("rejection_reason", ""),
+                reason=reason,
                 actor=request.user,
                 request=request
             )
@@ -690,6 +695,8 @@ class RequestCommentCreateView(_Post):
     required_permission = "incident.view_assigned"
 
     def post(self, request, pk):
+        from apps.ui.forms import _HTML_TAG_RE
+
         sr = _req(request, pk)
         m = request.membership
         body = (request.POST.get("body") or "").strip()
@@ -699,6 +706,9 @@ class RequestCommentCreateView(_Post):
             is_internal = False
         if not body:
             messages.error(request, "Comment message cannot be empty.")
+            return self.done(request, sr)
+        if _HTML_TAG_RE.search(body):
+            messages.error(request, "Comment cannot contain HTML tags or script injection patterns.")
             return self.done(request, sr)
         try:
             services.add_comment(

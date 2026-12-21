@@ -1,5 +1,4 @@
 from django.contrib import messages
-from django.core.paginator import Paginator
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -9,6 +8,7 @@ from apps.core.exceptions import DomainError, NotFound, PermissionDenied
 from apps.rbac import services as rbac
 from apps.sites.models import Site
 from apps.ui.mixins import TenantPermissionMixin
+from apps.ui.pagination import KnownCountPaginator
 
 from . import evidence, exports, selectors, services
 
@@ -39,11 +39,13 @@ class AuditListView(TenantPermissionMixin, View):
         except DomainError as exc:
             messages.error(request, exc.message)
             error, qs = exc.message, base.none()
-        page = Paginator(qs, 25).get_page(request.GET.get("page"))
+        metrics = selectors.get_audit_dashboard_metrics(m, org, include_lists=False)
+        has_filters = any((request.GET.get(k) or "").strip() for k in FILTER_KEYS if k != "sort") or bool(request.GET.get("mutations"))
+        known_count = None if (error or has_filters) else metrics["total_events"]
+        page = KnownCountPaginator(qs, 25, total_count=known_count).get_page(request.GET.get("page"))
         sites = {s.pk: s.code for s in Site.objects.for_organization(org)}
         for e in page:
             e.site_code = sites.get(e.site_id, "")
-        metrics = selectors.get_audit_dashboard_metrics(m, org)
         from apps.workorders.models import WorkOrder
         recent_work_orders = list(
             WorkOrder.objects.for_organization(org)
@@ -52,7 +54,7 @@ class AuditListView(TenantPermissionMixin, View):
         )
         return render(request, "audit/list.html", {
             "page": page, "filters": request.GET, "categories": [(k, v[0]) for k, v in selectors.CATEGORIES.items()],
-            "entity_types": selectors.entity_types(base), "sites": sorted(sites.items(), key=lambda kv: kv[1]),
+            "entity_types": selectors.entity_types(base, membership=m, org=org), "sites": sorted(sites.items(), key=lambda kv: kv[1]),
             "can_export": rbac.has_permission_anywhere(m, "audit.export"), "error": error,
             "query": request.GET.urlencode(), "total_hint": exports.EXPORT_LIMIT, "metrics": metrics,
             "today_utc": timezone.now().date().isoformat(),

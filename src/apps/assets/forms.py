@@ -4,7 +4,7 @@ from django import forms
 
 from apps.sites.models import Site, Zone
 from apps.tenancy.models import Membership
-from apps.ui.forms import BootstrapFormMixin, validate_safe_text
+from apps.ui.forms import BootstrapFormMixin, validate_safe_text, validate_title, validate_work_text
 
 from . import attributes as attrs
 from .models import Asset, AssetCategory, AssetComponent
@@ -47,11 +47,10 @@ class AssetForm(BootstrapFormMixin, forms.Form):
         max_length=200,
         min_length=2,
         widget=forms.TextInput(attrs={
-            "placeholder": "e.g. Centrifugal Chiller Alpha",
+            "placeholder": "e.g. Centrifugal Chiller Alpha 1",
             "required": "required",
             "minlength": "2",
-            "pattern": r"^[A-Za-z\s'-]+$",
-            "title": "Asset name must contain only alphabetical characters.",
+            "title": "Asset name must be 2-200 characters and contain letters (numbers allowed, no HTML).",
         })
     )
     category = forms.ModelChoiceField(queryset=AssetCategory.objects.none())
@@ -183,8 +182,7 @@ class AssetForm(BootstrapFormMixin, forms.Form):
         return forms.CharField(max_length=attrs.MAX_TEXT, widget=forms.TextInput(attrs={"class": "form-control"}), **common)
 
     def clean_name(self):
-        from apps.ui.forms import validate_alphabetical_name
-        return validate_alphabetical_name(self.cleaned_data.get("name"), field_label="Asset name")
+        return validate_title(self.cleaned_data.get("name"), field_label="Asset name")
 
     def clean_description(self):
         desc = (self.cleaned_data.get("description") or "").strip()
@@ -274,8 +272,8 @@ class AssetForm(BootstrapFormMixin, forms.Form):
 
     def clean_reason(self):
         reason = (self.cleaned_data.get("reason") or "").strip()
-        if reason and any(c.isdigit() for c in reason):
-            raise forms.ValidationError("Reason must contain only alphabetical characters and cannot contain numbers.")
+        if reason:
+            validate_work_text(reason, field_label="Reason")
         return reason
 
     def clean(self):

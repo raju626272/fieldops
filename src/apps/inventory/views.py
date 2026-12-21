@@ -16,6 +16,7 @@ from apps.rbac import services as rbac
 from apps.sites import selectors as site_selectors
 from apps.sites.views import form_page, need, or404
 from apps.ui.mixins import TenantPermissionMixin
+from apps.ui.pagination import KnownCountPaginator
 from apps.workorders import selectors as wo_selectors
 
 from . import selectors, services
@@ -276,9 +277,12 @@ class StockListView(InvBase):
         warehouses = list(selectors.warehouses_for(m, org).order_by("code"))
         total_items = base_balances.count()
         warehouse_count = len(warehouses)
+        has_filters = any((request.GET.get(k) or "").strip() for k in ("q", "warehouse", "part", "site", "low", "in_stock"))
+        known_count = None if has_filters else total_items
 
         return render(request, "inventory/stock.html", {
-            "page": _paged(request, qs), "filters": request.GET,
+            "page": KnownCountPaginator(qs, 25, total_count=known_count).get_page(request.GET.get("page")),
+            "filters": request.GET,
             "warehouses": warehouses,
             "total_items": total_items,
             "warehouse_count": warehouse_count,

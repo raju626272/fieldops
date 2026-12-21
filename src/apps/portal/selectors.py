@@ -181,6 +181,21 @@ def client_request_history_for(sr: ServiceRequest) -> QuerySet[ServiceRequestHis
     )
 
 
+def _portal_grants_cache_key(org_id, account_id) -> str:
+    return f"portal:grants_synced:{org_id}:{account_id}"
+
+
+def invalidate_portal_grants_cache(org_id, account_id=None) -> None:
+    from django.core.cache import cache
+
+    if account_id is not None:
+        cache.delete(_portal_grants_cache_key(org_id, account_id))
+        return
+    from .models import PortalAccount
+    for aid in PortalAccount.objects.filter(organization_id=org_id).values_list("pk", flat=True):
+        cache.delete(_portal_grants_cache_key(org_id, aid))
+
+
 def granted_assets_for(membership: Membership | None):
     """Returns non-terminal assets explicitly granted to the client's portal account."""
     if membership is None:
@@ -191,12 +206,17 @@ def granted_assets_for(membership: Membership | None):
         from apps.assets.models import Asset
         return Asset.objects.none()
     if account.auto_grant_assets:
+        from django.core.cache import cache
+
         from apps.rbac import cache as rbac_cache
 
         synced_bucket = rbac_cache.get_request_bucket("portal_grants_synced")
         if synced_bucket is None or account.pk not in synced_bucket:
-            from .services import sync_portal_grants_for_account
-            sync_portal_grants_for_account(account)
+            cache_key = _portal_grants_cache_key(account.organization_id, account.pk)
+            if cache.get(cache_key) is None:
+                from .services import sync_portal_grants_for_account
+                sync_portal_grants_for_account(account)
+                cache.set(cache_key, 1, timeout=60)
             if synced_bucket is not None:
                 synced_bucket[account.pk] = True
     from apps.assets.models import Asset

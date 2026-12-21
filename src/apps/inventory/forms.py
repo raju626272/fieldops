@@ -182,6 +182,22 @@ class ReceiveForm(BootstrapFormMixin, forms.Form):
         self.fields["warehouse"].queryset = warehouses
         self.fields["part"].queryset = parts
 
+    def clean_reference(self):
+        from apps.ui.forms import _HTML_TAG_RE
+
+        ref = (self.cleaned_data.get("reference") or "").strip()
+        if ref and _HTML_TAG_RE.search(ref):
+            raise forms.ValidationError("Reference cannot contain HTML tags or script injection patterns.")
+        return ref
+
+    def clean_reason(self):
+        from apps.ui.forms import _HTML_TAG_RE
+
+        reason = (self.cleaned_data.get("reason") or "").strip()
+        if reason and _HTML_TAG_RE.search(reason):
+            raise forms.ValidationError("Reason cannot contain HTML tags or script injection patterns.")
+        return reason
+
 
 class AdjustForm(BootstrapFormMixin, forms.Form):
     delta = WholeNumberField(min_value=None, label="Adjustment (+ / -)", widget=forms.NumberInput(attrs={"step": "1"}))
