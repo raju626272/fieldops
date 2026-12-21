@@ -70,12 +70,12 @@ def part_totals(membership, org, part: Part) -> dict:
 # --- warehouses ---------------------------------------------------------------------------------------------------
 
 
-def warehouses_for(membership, org, code: str = "inventory.view"):
+def warehouses_for(membership, org, code: str = "inventory.warehouse.view"):
     scope = rbac.site_scope(membership, code)
     return scope.filter(Warehouse.objects.for_organization(org).select_related("site"), "site_id")
 
 
-def get_warehouse(membership, org, pk, code: str = "inventory.view") -> Warehouse:
+def get_warehouse(membership, org, pk, code: str = "inventory.warehouse.view") -> Warehouse:
     return scoped_get(warehouses_for(membership, org, code), pk, "Warehouse")
 
 

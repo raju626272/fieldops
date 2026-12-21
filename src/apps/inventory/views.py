@@ -166,12 +166,14 @@ class PartActiveView(InvBase):
 
 
 class WarehouseListView(InvBase):
+    required_permission = "inventory.warehouse.view"
+
     def get(self, request):
         m, org = request.membership, request.organization
         qs = selectors.filter_warehouses(selectors.warehouses_for(m, org), request.GET)
         return render(request, "inventory/warehouses.html", {
             "page": _paged(request, qs), "filters": request.GET,
-            "sites": site_selectors.sites_for(m, org, "inventory.view").order_by("code"),
+            "sites": site_selectors.sites_for(m, org, "inventory.warehouse.view").order_by("code"),
             "can_manage": rbac.has_permission_anywhere(m, "inventory.warehouse.manage")})
 
 
@@ -235,6 +237,8 @@ class WarehouseEditView(InvBase):
 
 
 class WarehouseDetailView(InvBase):
+    required_permission = "inventory.warehouse.view"
+
     def get(self, request, pk):
         m, org = request.membership, request.organization
         wh = or404(selectors.get_warehouse, m, org, pk)

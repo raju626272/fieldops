@@ -184,13 +184,18 @@ def _build_tenant_nav(membership, is_owner):
             {"label": "My Assigned Jobs", "url": _safe_reverse("workspace:my_jobs"), "icon": "wrench", "match_prefix": "/app/workspace"},
             {"label": "All Work Orders", "url": _safe_reverse("workorders:list"), "icon": "clipboard-check", "match_prefix": "/app/work-orders"},
             {"label": "My Work Cockpit", "url": _safe_reverse("dashboards:my_work"), "icon": "activity", "match_prefix": "/app/dashboards/my-work"},
-            {"label": "My Inspections", "url": _safe_reverse("checklists:inspections"), "icon": "list-check", "match_prefix": "/app/inspections"},
-            {"label": "My Profile & Shift", "url": _safe_reverse("workspace:my_profile"), "icon": "user", "match_prefix": "/app/workspace/profile"},
         ]
+        if rbac.has_permission_anywhere(membership, "inspection.view"):
+            sections["Field Execution"].append(
+                {"label": "My Inspections", "url": _safe_reverse("checklists:inspections"), "icon": "list-check", "match_prefix": "/app/inspections"}
+            )
+        sections["Field Execution"].append(
+            {"label": "My Profile & Shift", "url": _safe_reverse("workspace:my_profile"), "icon": "user", "match_prefix": "/app/workspace/profile"}
+        )
         field_tools = [
             {"label": "Scan Asset Label", "url": _safe_reverse("identification:scan"), "icon": "qr", "match_prefix": "/app/scan"},
         ]
-        if rbac.has_permission_anywhere(membership, "checklist.view") or rbac.has_permission_anywhere(membership, "checklist.execute"):
+        if rbac.has_permission_anywhere(membership, "checklist.view"):
             field_tools.append(
                 {"label": "Checklist Templates", "url": _safe_reverse("checklists:list"), "icon": "file-text", "match_prefix": "/app/checklists"}
             )

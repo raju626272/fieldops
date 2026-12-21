@@ -388,8 +388,8 @@ def _resolve_profile_scope(request, values):
 class SLAProfileViewSet(TenantAPIMixin, viewsets.ViewSet):
     pagination_class = StandardPagination
     permission_map = {
-        "list": "sla.view",
-        "retrieve": "sla.view",
+        "list": "sla.profile.view",
+        "retrieve": "sla.profile.view",
         "create": "sla.manage",
         "partial_update": "sla.manage",
         "activate": "sla.manage",

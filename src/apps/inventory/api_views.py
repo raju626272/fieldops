@@ -314,7 +314,7 @@ class PartViewSet(TenantAPIMixin, viewsets.ViewSet):
 @extend_schema(parameters=[ID_PARAM])
 class WarehouseViewSet(TenantAPIMixin, viewsets.ViewSet):
     pagination_class = StandardPagination
-    permission_map = {"list": "inventory.view", "retrieve": "inventory.view",
+    permission_map = {"list": "inventory.warehouse.view", "retrieve": "inventory.warehouse.view",
                       "create": "inventory.warehouse.manage", "partial_update": "inventory.warehouse.manage",
                       "activate": "inventory.warehouse.manage", "deactivate": "inventory.warehouse.manage"}
 

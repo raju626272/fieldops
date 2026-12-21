@@ -43,9 +43,6 @@ class TemplateListView(_View):
     required_permissions = (
         "checklist.view",
         "checklist.manage",
-        "checklist.execute",
-        "inspection.view",
-        "inspection.execute",
     )
 
     def dispatch(self, request, *args, **kwargs):
@@ -123,9 +120,6 @@ class TemplateDetailView(_View):
     required_permissions = (
         "checklist.view",
         "checklist.manage",
-        "checklist.execute",
-        "inspection.view",
-        "inspection.execute",
     )
 
     def dispatch(self, request, *args, **kwargs):
@@ -297,12 +291,7 @@ class InspectionListView(_View):
     required_permission = "inspection.view"
 
     def dispatch(self, request, *args, **kwargs):
-        m = getattr(request, "membership", None)
-        self.required_permission = (
-            "inspection.view"
-            if m and rbac.has_permission_anywhere(m, "inspection.view")
-            else "inspection.execute"
-        )
+        self.required_permission = "inspection.view"
         return super().dispatch(request, *args, **kwargs)
 
     def get(self, request):
