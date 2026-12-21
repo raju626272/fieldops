@@ -28,14 +28,15 @@
 {% include "components/_section_tabs.html" with section="Inventory" %}
 
 <div class="row g-3 mb-4 mt-1">
+  {% url 'inventory:reservations' as reservations_url %}
   <div class="col-12 col-md-4">
-    {% include "components/_kpi_card.html" with title="Total Reservations" value=total_count|default:page.paginator.count tone="primary" icon="boxes" %}
+    {% include "components/_kpi_card.html" with title="Total Reservations" value=total_count|default:page.paginator.count tone="primary" icon="boxes" url=reservations_url|add:"?status=ALL" %}
   </div>
   <div class="col-12 col-md-4">
-    {% include "components/_kpi_card.html" with title="Active Holds" value=active_count|default:"0" tone="success" icon="check" %}
+    {% include "components/_kpi_card.html" with title="Active Holds" value=active_count|default:"0" tone="success" icon="check" url=reservations_url|add:"?status=ACTIVE" %}
   </div>
   <div class="col-12 col-md-4">
-    {% include "components/_kpi_card.html" with title="Released / Fulfilled" value=released_count|default:"0" tone="secondary" icon="archive" %}
+    {% include "components/_kpi_card.html" with title="Released / Fulfilled" value=released_count|default:"0" tone="secondary" icon="archive" url=reservations_url|add:"?status=RELEASED" %}
   </div>
 </div>
 

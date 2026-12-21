@@ -23,17 +23,18 @@
 </div>
 
 <div class="row g-3 mb-4">
+  {% url 'assets:list' as assets_url %}
   <div class="col-6 col-md-3">
-    {% include "components/_kpi_card.html" with title="Total Assets" value=total_count|default:page.paginator.count tone="primary" icon="layers" %}
+    {% include "components/_kpi_card.html" with title="Total Assets" value=total_count|default:page.paginator.count tone="primary" icon="layers" url=assets_url %}
   </div>
   <div class="col-6 col-md-3">
-    {% include "components/_kpi_card.html" with title="Active / In-Service" value=active_count|default:"0" tone="success" icon="check-circle" %}
+    {% include "components/_kpi_card.html" with title="Active / In-Service" value=active_count|default:"0" tone="success" icon="check-circle" url=assets_url|add:"?status=ACTIVE" %}
   </div>
   <div class="col-6 col-md-3">
-    {% include "components/_kpi_card.html" with title="Under Maintenance" value=maintenance_count|default:"0" tone="warning" icon="tool" %}
+    {% include "components/_kpi_card.html" with title="Under Maintenance" value=maintenance_count|default:"0" tone="warning" icon="tool" url=assets_url|add:"?status=UNDER_MAINTENANCE" %}
   </div>
   <div class="col-6 col-md-3">
-    {% include "components/_kpi_card.html" with title="Out of Service" value=out_of_service_count|default:"0" tone="danger" icon="alert-triangle" %}
+    {% include "components/_kpi_card.html" with title="Out of Service" value=out_of_service_count|default:"0" tone="danger" icon="alert-triangle" url=assets_url|add:"?status=OUT_OF_SERVICE" %}
   </div>
 </div>
 

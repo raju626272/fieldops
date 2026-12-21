@@ -58,11 +58,16 @@ class TemplateListView(_View):
         return super().dispatch(request, *args, **kwargs)
 
     def get(self, request):
+        m = request.membership
         all_templates = selectors.templates_for(request.organization)
-        qs = selectors.filter_templates(all_templates, request.GET).annotate(
-            item_count=Count("items")
-        )
+        qs = selectors.filter_templates(all_templates, request.GET)
+        if hasattr(qs, "annotate"):
+            qs = qs.annotate(item_count=Count("items"))
         page = Paginator(qs, 20).get_page(request.GET.get("page"))
+        can_view_inspections = (
+            rbac.has_permission_anywhere(m, "inspection.view")
+            or rbac.has_permission_anywhere(m, "inspection.execute")
+        )
         tpl_agg = all_templates.aggregate(
             total=Count("pk"),
             active=Count("pk", filter=Q(status="ACTIVE")),
@@ -75,7 +80,8 @@ class TemplateListView(_View):
                 "inspections": Inspection.objects.filter(organization=request.organization).count(),
                 "open_findings": Finding.objects.filter(organization=request.organization, status="OPEN").count(),
             },
-            "can_manage": rbac.has_permission_anywhere(request.membership, "checklist.manage")})
+            "can_view_inspections": can_view_inspections,
+            "can_manage": rbac.has_permission_anywhere(m, "checklist.manage")})
 
 
 class TemplateCreateView(_View):

@@ -40,8 +40,8 @@ TEMPLATES: tuple[RoleTemplate, ...] = (
     RoleTemplate(
         "asset_manager", "Asset Manager", "Asset master, hierarchy, status lifecycle, and asset documentation.",
         ("asset.*", "site.view", "zone.view", "zone.create", "zone.update",
-         "incident.view", "calendar.view", "contract.*", "qr.*", "work_order.view", "checklist.view",
-         "inspection.view", "inventory.view", "inventory.part.view", "report.view"),
+         "incident.view", "calendar.view", "maintenance.view", "contract.*", "qr.*", "work_order.view",
+         "checklist.view", "inspection.view", "inventory.view", "inventory.part.view", "report.view"),
     ),
     RoleTemplate(
         "maintenance_planner", "Maintenance Planner", "Maintenance plans, recurrence schedules, job generation, and WO planning.",
@@ -55,8 +55,8 @@ TEMPLATES: tuple[RoleTemplate, ...] = (
         "service_dispatcher", "Service Dispatcher", "Assignment, dispatch, rescheduling, route coordination, and escalation.",
         ("asset.view", "site.view", "zone.view", "calendar.view", "incident.view", "incident.triage", "incident.approve", "incident.attach",
          "work_order.view", "work_order.create", "work_order.assign", "work_order.dispatch", "work_order.plan",
-         "work_order.update", "work_order.attach", "checklist.view", "inspection.view", "inventory.view",
-         "inventory.part.view", "sla.view", "report.view", "qr.scan"),
+         "work_order.update", "work_order.attach", "maintenance.view", "contract.view", "checklist.view",
+         "inspection.view", "inventory.view", "inventory.part.view", "sla.view", "report.view", "qr.scan"),
     ),
     RoleTemplate(
         "technician", "Field Technician", "Assigned jobs, mobile checklist execution, photo evidence, labor time, and parts consumption.",
@@ -81,7 +81,8 @@ TEMPLATES: tuple[RoleTemplate, ...] = (
     ),
     RoleTemplate(
         "service_manager", "Service Manager", "SLA policy, breach review, contract/AMC operations, and dashboard monitoring.",
-        ("incident.*", "sla.*", "contract.*", "portal.manage", "work_order.view", "asset.view", "site.view", "report.view"),
+        ("incident.*", "sla.*", "contract.*", "portal.manage", "work_order.view", "maintenance.view",
+         "inventory.view", "inventory.part.view", "asset.view", "site.view", "report.view"),
     ),
     RoleTemplate(
         "client_requester", "Client / Requester", "Raise service request and view restricted status/closure confirmation.",

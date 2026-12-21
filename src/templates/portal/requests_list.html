@@ -48,7 +48,7 @@
           <button type="submit" class="btn btn-outline-primary d-flex align-items-center gap-1">
             {% icon 'funnel' 14 %} Filter
           </button>
-          {% if status_filter or search_query %}
+          {% if status_filter or state_filter or search_query %}
           <a href="{% url 'portal:requests_list' %}" class="btn btn-outline-secondary d-flex align-items-center gap-1">
             {% icon 'x' 14 %} Reset
           </a>

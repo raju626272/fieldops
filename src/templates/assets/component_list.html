@@ -34,54 +34,63 @@
 
 <!-- Summary Metric Cards -->
 <div class="row g-3 mb-4">
+  {% url 'assets:component_list' as components_url %}
   <div class="col-sm-6 col-lg-3">
-    <div class="fx-card p-3 d-flex align-items-center gap-3">
-      <div class="p-3 rounded-3 bg-primary-subtle text-primary">
-        {% icon 'package' 22 %}
-      </div>
-      <div>
-        <div class="fx-stat text-dark">{{ total_items }}</div>
-        <div class="fx-stat-label">Total Installed Items</div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-sm-6 col-lg-3">
-    <div class="fx-card p-3 d-flex align-items-center gap-3">
-      <div class="p-3 rounded-3 bg-success-subtle text-success">
-        {% icon 'refresh-cw' 22 %}
-      </div>
-      <div>
-        <div class="fx-stat text-dark">{{ total_replaceable }}</div>
-        <div class="fx-stat-label">Replaceable Spare Parts</div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-sm-6 col-lg-3">
-    <div class="fx-card p-3 d-flex align-items-center gap-3">
-      <div
-        class="p-3 rounded-3 {% if breakdown_count %}bg-danger-subtle text-danger{% else %}bg-secondary-subtle text-body-secondary{% endif %}">
-        {% icon 'alert-circle' 22 %}
-      </div>
-      <div>
-        <div class="fx-stat {% if breakdown_count %}text-danger{% else %}text-dark{% endif %}">{{ breakdown_count }}
+    <a href="{{ components_url }}" class="fx-kpi-link d-block h-100 text-decoration-none text-reset" title="Show all installed items">
+      <div class="fx-card fx-kpi-card fx-kpi-card--clickable h-100 p-3 d-flex align-items-center gap-3">
+        <div class="p-3 rounded-3 bg-primary-subtle text-primary">
+          {% icon 'package' 22 %}
         </div>
-        <div class="fx-stat-label">Active Breakdown Items</div>
+        <div>
+          <div class="fx-stat text-dark">{{ total_items }}</div>
+          <div class="fx-stat-label">Total Installed Items</div>
+        </div>
       </div>
-    </div>
+    </a>
   </div>
 
   <div class="col-sm-6 col-lg-3">
-    <div class="fx-card p-3 d-flex align-items-center gap-3">
-      <div class="p-3 rounded-3 bg-warning-subtle text-warning">
-        {% icon 'alert-triangle' 22 %}
+    <a href="{{ components_url }}?relationship_type=REPLACEABLE_PART" class="fx-kpi-link d-block h-100 text-decoration-none text-reset" title="Filter replaceable spare parts">
+      <div class="fx-card fx-kpi-card fx-kpi-card--clickable h-100 p-3 d-flex align-items-center gap-3">
+        <div class="p-3 rounded-3 bg-success-subtle text-success">
+          {% icon 'refresh-cw' 22 %}
+        </div>
+        <div>
+          <div class="fx-stat text-dark">{{ total_replaceable }}</div>
+          <div class="fx-stat-label">Replaceable Spare Parts</div>
+        </div>
       </div>
-      <div>
-        <div class="fx-stat text-dark">{{ missing_parts }}</div>
-        <div class="fx-stat-label">Missing Part Number</div>
+    </a>
+  </div>
+
+  <div class="col-sm-6 col-lg-3">
+    <a href="{{ components_url }}?health=breakdown" class="fx-kpi-link d-block h-100 text-decoration-none text-reset" title="Filter active breakdown items">
+      <div class="fx-card fx-kpi-card fx-kpi-card--clickable h-100 p-3 d-flex align-items-center gap-3">
+        <div
+          class="p-3 rounded-3 {% if breakdown_count %}bg-danger-subtle text-danger{% else %}bg-secondary-subtle text-body-secondary{% endif %}">
+          {% icon 'alert-circle' 22 %}
+        </div>
+        <div>
+          <div class="fx-stat {% if breakdown_count %}text-danger{% else %}text-dark{% endif %}">{{ breakdown_count }}
+          </div>
+          <div class="fx-stat-label">Active Breakdown Items</div>
+        </div>
       </div>
-    </div>
+    </a>
+  </div>
+
+  <div class="col-sm-6 col-lg-3">
+    <a href="{{ components_url }}?has_part=no" class="fx-kpi-link d-block h-100 text-decoration-none text-reset" title="Filter components missing part number">
+      <div class="fx-card fx-kpi-card fx-kpi-card--clickable h-100 p-3 d-flex align-items-center gap-3">
+        <div class="p-3 rounded-3 bg-warning-subtle text-warning">
+          {% icon 'alert-triangle' 22 %}
+        </div>
+        <div>
+          <div class="fx-stat text-dark">{{ missing_parts }}</div>
+          <div class="fx-stat-label">Missing Part Number</div>
+        </div>
+      </div>
+    </a>
   </div>
 </div>
 

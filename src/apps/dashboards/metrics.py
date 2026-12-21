@@ -130,6 +130,8 @@ def parse_date_window(
     from_date_str: str | None = None,
     to_date_str: str | None = None,
     default_days: int = DEFAULT_WINDOW_DAYS,
+    *,
+    strict: bool = False,
 ) -> tuple[datetime.datetime, datetime.datetime]:
     """Parses and bounds date window in UTC. Defaults to last 30 days. Max 400 days."""
     now = timezone.now()
@@ -155,6 +157,9 @@ def parse_date_window(
         start_dt = datetime.datetime.combine(today - datetime.timedelta(days=default_days), datetime.time.min, tzinfo=datetime.UTC)
 
     if start_dt > end_dt:
+        if strict:
+            from apps.core.exceptions import ValidationFailed
+            raise ValidationFailed("The 'from' date cannot be after the 'to' date.", code="invalid_date")
         start_dt, end_dt = end_dt - datetime.timedelta(days=default_days), end_dt
 
     # Guard against excessively large date ranges (> 400 days)

@@ -40,14 +40,15 @@
 
 <!-- Standardized KPI Cards Row -->
 <div class="row g-3 mb-4">
+  {% url 'sla:profiles' as profiles_url %}
   <div class="col-12 col-md-4">
-    {% include "components/_kpi_card.html" with title="Total SLA Profiles" value=total_profiles|default:0 tone="primary" icon="shield" %}
+    {% include "components/_kpi_card.html" with title="Total SLA Profiles" value=total_profiles|default:0 tone="primary" icon="shield" url=profiles_url %}
   </div>
   <div class="col-12 col-md-4">
-    {% include "components/_kpi_card.html" with title="Active Profiles" value=active_profiles|default:0 tone="success" icon="check" %}
+    {% include "components/_kpi_card.html" with title="Active Profiles" value=active_profiles|default:0 tone="success" icon="check" url=profiles_url|add:"?active=1" %}
   </div>
   <div class="col-12 col-md-4">
-    {% include "components/_kpi_card.html" with title="Inactive Profiles" value=inactive_profiles|default:0 tone="neutral" icon="clock" %}
+    {% include "components/_kpi_card.html" with title="Inactive Profiles" value=inactive_profiles|default:0 tone="neutral" icon="clock" url=profiles_url|add:"?active=0" %}
   </div>
 </div>
 

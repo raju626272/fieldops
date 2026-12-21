@@ -29,76 +29,98 @@
 
 <div class="row g-3 mb-4">
   <div class="col-6 col-xl-3">
-    <div class="fx-card fx-card-body">
-      <div class="fx-stat">{{ counts.open }}</div>
-      <div class="fx-stat-label">Open incidents / requests</div>
-    </div>
+    <a href="{% if can.open_incidents %}{% url 'incidents:list' %}{% elif can.open_work_orders %}{% url 'workorders:list' %}{% elif can.sla %}{% url 'sla:breaches' %}{% else %}#incident-repeated-assets-section{% endif %}" class="fx-kpi-link d-block h-100 text-decoration-none text-reset">
+      <div class="fx-card fx-card-body fx-kpi-card fx-kpi-card--clickable h-100">
+        <div class="fx-stat">{{ counts.open }}</div>
+        <div class="fx-stat-label">Open incidents / requests</div>
+      </div>
+    </a>
   </div>
   <div class="col-6 col-xl-3">
-    <div class="fx-card fx-card-body">
-      <div class="fx-stat">{{ counts.critical }}</div>
-      <div class="fx-stat-label">Critical breakdowns</div>
-    </div>
+    <a href="{% if can.open_incidents %}{% url 'incidents:list' %}?severity=CRITICAL{% elif can.open_work_orders %}{% url 'workorders:list' %}{% else %}#incident-repeated-assets-section{% endif %}" class="fx-kpi-link d-block h-100 text-decoration-none text-reset">
+      <div class="fx-card fx-card-body fx-kpi-card fx-kpi-card--clickable h-100">
+        <div class="fx-stat">{{ counts.critical }}</div>
+        <div class="fx-stat-label">Critical breakdowns</div>
+      </div>
+    </a>
   </div>
   <div class="col-6 col-xl-3">
-    <div class="fx-card fx-card-body">
-      <div class="fx-stat">{{ counts.downtime }}</div>
-      <div class="fx-stat-label">Assets still down</div>
-    </div>
+    <a href="{% if can.asset_view %}{% url 'assets:list' %}?status=UNDER_MAINTENANCE{% elif can.open_incidents %}{% url 'incidents:list' %}{% else %}#incident-repeated-assets-section{% endif %}" class="fx-kpi-link d-block h-100 text-decoration-none text-reset">
+      <div class="fx-card fx-card-body fx-kpi-card fx-kpi-card--clickable h-100">
+        <div class="fx-stat">{{ counts.downtime }}</div>
+        <div class="fx-stat-label">Assets still down</div>
+      </div>
+    </a>
   </div>
   <div class="col-6 col-xl-3">
-    <div class="fx-card fx-card-body">
-      <div class="fx-stat">{{ counts.sla_breaches }}</div>
-      <div class="fx-stat-label">Open SLA breaches</div>
-    </div>
+    <a href="{% if can.sla %}{% url 'sla:breaches' %}?status=OPEN{% else %}#incident-repeated-assets-section{% endif %}" class="fx-kpi-link d-block h-100 text-decoration-none text-reset">
+      <div class="fx-card fx-card-body fx-kpi-card fx-kpi-card--clickable h-100">
+        <div class="fx-stat">{{ counts.sla_breaches }}</div>
+        <div class="fx-stat-label">Open SLA breaches</div>
+      </div>
+    </a>
   </div>
   {% if "operations_manager" in role_keys %}
   <div class="col-6 col-xl-3">
-    <div class="fx-card fx-card-body">
-      <div class="fx-stat">{{ counts.unassigned }}</div>
-      <div class="fx-stat-label">Unassigned incidents</div>
-    </div>
+    <a href="{% if can.open_incidents %}{% url 'incidents:list' %}?status=APPROVED{% else %}#incident-repeated-assets-section{% endif %}" class="fx-kpi-link d-block h-100 text-decoration-none text-reset">
+      <div class="fx-card fx-card-body fx-kpi-card fx-kpi-card--clickable h-100">
+        <div class="fx-stat">{{ counts.unassigned }}</div>
+        <div class="fx-stat-label">Unassigned incidents</div>
+      </div>
+    </a>
   </div>
   <div class="col-6 col-xl-3">
-    <div class="fx-card fx-card-body">
-      <div class="fx-stat">{{ counts.high }}</div>
-      <div class="fx-stat-label">High priority / severity</div>
-    </div>
+    <a href="{% if can.open_incidents %}{% url 'incidents:list' %}?severity=HIGH{% else %}#incident-repeated-assets-section{% endif %}" class="fx-kpi-link d-block h-100 text-decoration-none text-reset">
+      <div class="fx-card fx-card-body fx-kpi-card fx-kpi-card--clickable h-100">
+        <div class="fx-stat">{{ counts.high }}</div>
+        <div class="fx-stat-label">High priority / severity</div>
+      </div>
+    </a>
   </div>
   <div class="col-6 col-xl-3">
-    <div class="fx-card fx-card-body">
-      <div class="fx-stat">{{ counts.sla_risk }}</div>
-      <div class="fx-stat-label">SLA due within 1 hour</div>
-    </div>
+    <a href="{% if can.sla %}{% url 'sla:trackings' %}?status=AT_RISK{% else %}#incident-repeated-assets-section{% endif %}" class="fx-kpi-link d-block h-100 text-decoration-none text-reset">
+      <div class="fx-card fx-card-body fx-kpi-card fx-kpi-card--clickable h-100">
+        <div class="fx-stat">{{ counts.sla_risk }}</div>
+        <div class="fx-stat-label">SLA due within 1 hour</div>
+      </div>
+    </a>
   </div>
   {% endif %} {% if "maintenance_planner" in role_keys %}
   <div class="col-6 col-xl-3">
-    <div class="fx-card fx-card-body">
-      <div class="fx-stat">{{ counts.planning }}</div>
-      <div class="fx-stat-label">Approved, waiting for work order</div>
-    </div>
+    <a href="{% if can.open_incidents %}{% url 'incidents:list' %}?status=APPROVED{% else %}#incident-repeated-assets-section{% endif %}" class="fx-kpi-link d-block h-100 text-decoration-none text-reset">
+      <div class="fx-card fx-card-body fx-kpi-card fx-kpi-card--clickable h-100">
+        <div class="fx-stat">{{ counts.planning }}</div>
+        <div class="fx-stat-label">Approved, waiting for work order</div>
+      </div>
+    </a>
   </div>
   {% endif %}
   {% if "supervisor" in role_keys or "technician" in role_keys or "stores_manager" in role_keys or "service_dispatcher" in role_keys %}
   <div class="col-6 col-xl-3">
-    <div class="fx-card fx-card-body">
-      <div class="fx-stat">{{ counts.work_orders }}</div>
-      <div class="fx-stat-label">Active related work orders</div>
-    </div>
+    <a href="{% if can.open_work_orders %}{% url 'workorders:list' %}{% else %}#incident-repeated-assets-section{% endif %}" class="fx-kpi-link d-block h-100 text-decoration-none text-reset">
+      <div class="fx-card fx-card-body fx-kpi-card fx-kpi-card--clickable h-100">
+        <div class="fx-stat">{{ counts.work_orders }}</div>
+        <div class="fx-stat-label">Active related work orders</div>
+      </div>
+    </a>
   </div>
   {% endif %} {% if "supervisor" in role_keys %}
   <div class="col-6 col-xl-3">
-    <div class="fx-card fx-card-body">
-      <div class="fx-stat">{{ counts.overdue_work_orders }}</div>
-      <div class="fx-stat-label">Overdue active work</div>
-    </div>
+    <a href="{% if can.open_work_orders %}{% url 'workorders:list' %}?overdue=1{% else %}#incident-repeated-assets-section{% endif %}" class="fx-kpi-link d-block h-100 text-decoration-none text-reset">
+      <div class="fx-card fx-card-body fx-kpi-card fx-kpi-card--clickable h-100">
+        <div class="fx-stat">{{ counts.overdue_work_orders }}</div>
+        <div class="fx-stat-label">Overdue active work</div>
+      </div>
+    </a>
   </div>
   {% endif %} {% if platform %}
   <div class="col-6 col-xl-3">
-    <div class="fx-card fx-card-body">
-      <div class="fx-stat">{{ counts.organizations }}</div>
-      <div class="fx-stat-label">Organizations with incident records</div>
-    </div>
+    <a href="#incident-repeated-assets-section" class="fx-kpi-link d-block h-100 text-decoration-none text-reset">
+      <div class="fx-card fx-card-body fx-kpi-card fx-kpi-card--clickable h-100">
+        <div class="fx-stat">{{ counts.organizations }}</div>
+        <div class="fx-stat-label">Organizations with incident records</div>
+      </div>
+    </a>
   </div>
   {% endif %}
 </div>
@@ -138,7 +160,7 @@
     </div>
   </div>
   {% endif %}
-  <div class="col-lg-4">
+  <div class="col-lg-4" id="incident-repeated-assets-section">
     <div class="fx-card h-100">
       <div class="fx-card-header">Repeated failures by asset</div>
       <div class="table-responsive">
@@ -171,7 +193,7 @@
       </div>
     </div>
   </div>
-  <div class="col-lg-4">
+  <div class="col-lg-4" id="incident-repeated-assets-section">
     <div class="fx-card h-100">
       <div class="fx-card-header">Open incidents by asset type</div>
       <div class="table-responsive">
@@ -200,7 +222,7 @@
       </div>
     </div>
   </div>
-  <div class="col-lg-4">
+  <div class="col-lg-4" id="incident-repeated-assets-section">
     <div class="fx-card h-100">
       <div class="fx-card-header">Open incidents by site / location</div>
       <div class="table-responsive">

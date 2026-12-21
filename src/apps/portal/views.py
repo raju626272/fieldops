@@ -194,9 +194,18 @@ class RequestListView(LoginRequiredMixin, View):
     def get(self, request):
         qs = selectors.client_requests_for(request.membership)
 
+        state_filter = request.GET.get("state", "").strip().lower()
         status_filter = request.GET.get("status", "").strip().upper()
+        state_map = {
+            "open": ["NEW", "TRIAGED", "APPROVED"],
+            "in_progress": ["WORK_ORDER_CREATED", "IN_SERVICE", "IN_PROGRESS"],
+            "awaiting_confirmation": ["RESOLVED"],
+            "resolved": ["CONFIRMED", "CLOSED"],
+        }
         if status_filter:
             qs = qs.filter(status=status_filter)
+        elif state_filter in state_map:
+            qs = qs.filter(status__in=state_map[state_filter])
 
         search_query = request.GET.get("q", "").strip()
         if search_query:
@@ -214,6 +223,7 @@ class RequestListView(LoginRequiredMixin, View):
                 "company_name": self.account.company_name or request.organization.name,
                 "org": request.organization,
                 "status_filter": status_filter,
+                "state_filter": state_filter,
                 "search_query": search_query,
                 "statuses": ServiceRequest.Status.choices,
             },

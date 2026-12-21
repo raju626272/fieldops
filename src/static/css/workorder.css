@@ -62,6 +62,22 @@
   box-shadow: 0 1px 2px #19284018;
   cursor: default;
 }
+a.wo-status-card {
+  color: #10203a;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+a.wo-status-card:hover,
+a.wo-status-card:focus-visible {
+  border-color: #8fa5c2;
+  box-shadow: 0 4px 10px #14264418;
+  transform: translateY(-1px);
+}
+a.wo-status-card:focus-visible {
+  outline: 2px solid #0b1f3a;
+  outline-offset: 2px;
+}
 .wo-status-card.is-selected {
   border-color: #c9a227;
   box-shadow: 0 0 0 1px #c9a227;

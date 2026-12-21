@@ -19,14 +19,15 @@
 
 <!-- Standardized KPI Cards Row -->
 <div class="row g-3 mb-4">
+  {% url 'sites:list' as sites_url %}
   <div class="col-12 col-md-4">
-    {% include "components/_kpi_card.html" with title="Total Sites" value=total_sites|default:0 tone="primary" icon="pin" %}
+    {% include "components/_kpi_card.html" with title="Total Sites" value=total_sites|default:0 tone="primary" icon="pin" url=sites_url %}
   </div>
   <div class="col-12 col-md-4">
-    {% include "components/_kpi_card.html" with title="Active Facilities" value=active_sites|default:0 tone="success" icon="check" %}
+    {% include "components/_kpi_card.html" with title="Active Facilities" value=active_sites|default:0 tone="success" icon="check" url=sites_url|add:"?status=ACTIVE" %}
   </div>
   <div class="col-12 col-md-4">
-    {% include "components/_kpi_card.html" with title="Inactive Sites" value=inactive_sites|default:0 tone="warning" icon="clock" %}
+    {% include "components/_kpi_card.html" with title="Inactive Sites" value=inactive_sites|default:0 tone="warning" icon="clock" url=sites_url|add:"?status=INACTIVE" %}
   </div>
 </div>
 

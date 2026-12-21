@@ -43,15 +43,22 @@
 
 <!-- Personal KPI Summary Cards -->
 <div class="row g-3 mb-4">
-  {% include "dashboards/_kpi_card.html" with title="Open Assigned Jobs" value=kpis.open_jobs unit="jobs" hint="Active jobs in your assigned queue" %}
-  {% include "dashboards/_kpi_card.html" with title="Currently In Progress" value=kpis.active_in_progress unit="active" hint="Job currently being executed" %}
-  {% include "dashboards/_kpi_card.html" with title="Completed in Window" value=kpis.completed_in_window unit="done" hint="Jobs completed within window" %}
-  {% include "dashboards/_kpi_card.html" with title="Logged Labor Hours" value=kpis.logged_hours unit="hours" hint="Recorded labor entries in period" %}
-  {% include "dashboards/_kpi_card.html" with title="Workday Utilization" value=kpis.utilization unit="capacity" hint="Against 8-hour workday capacity" %}
+  {% if can_workspace %}
+    {% url 'workspace:my_jobs' as my_jobs_url %}
+    {% include "dashboards/_kpi_card.html" with title="Open Assigned Jobs" value=kpis.open_jobs unit="jobs" hint="Active jobs in your assigned queue" drilldown_url=my_jobs_url|add:"?status=active" %}
+    {% include "dashboards/_kpi_card.html" with title="Currently In Progress" value=kpis.active_in_progress unit="active" hint="Job currently being executed" drilldown_url=my_jobs_url|add:"?status=active" %}
+    {% include "dashboards/_kpi_card.html" with title="Completed in Window" value=kpis.completed_in_window unit="done" hint="Jobs completed within window" drilldown_url=my_jobs_url|add:"?status=completed" %}
+  {% else %}
+    {% include "dashboards/_kpi_card.html" with title="Open Assigned Jobs" value=kpis.open_jobs unit="jobs" hint="Active jobs in your assigned queue" drilldown_url="#my-work-open-jobs" %}
+    {% include "dashboards/_kpi_card.html" with title="Currently In Progress" value=kpis.active_in_progress unit="active" hint="Job currently being executed" drilldown_url="#my-work-open-jobs" %}
+    {% include "dashboards/_kpi_card.html" with title="Completed in Window" value=kpis.completed_in_window unit="done" hint="Jobs completed within window" drilldown_url="#my-work-trend" %}
+  {% endif %}
+  {% include "dashboards/_kpi_card.html" with title="Logged Labor Hours" value=kpis.logged_hours unit="hours" hint="Recorded labor entries in period" drilldown_url="#my-work-labor" %}
+  {% include "dashboards/_kpi_card.html" with title="Workday Utilization" value=kpis.utilization unit="capacity" hint="Against 8-hour workday capacity" drilldown_url="#my-work-capacity" %}
 </div>
 
 <!-- Capacity Utilization CSS Bar -->
-<div class="fx-card p-3 shadow-sm mb-4">
+<div class="fx-card p-3 shadow-sm mb-4" id="my-work-capacity">
   <h6 class="fw-bold text-uppercase text-body-secondary small mb-2">Workday Capacity Utilization</h6>
   <div class="d-flex justify-content-between align-items-center mb-1 small">
     <span class="text-body-secondary">Logged {{ kpis.logged_hours }} of standard capacity ({{ data.details.available_capacity_hours }} h)</span>
@@ -66,12 +73,12 @@
 </div>
 
 <!-- Work Completion Trend -->
-<div class="mb-4">
+<div class="mb-4" id="my-work-trend">
   {% include "dashboards/_css_bars.html" with title="Work Completion Trend" items=trend_bars %}
 </div>
 
 <!-- Assigned Jobs Queue Table -->
-<div class="fx-card p-3 shadow-sm mb-4">
+<div class="fx-card p-3 shadow-sm mb-4" id="my-work-open-jobs">
   <div class="d-flex justify-content-between align-items-center mb-3">
     <h6 class="fw-bold text-uppercase text-body-secondary small mb-0">Active Assigned Work Orders</h6>
     <a href="{% url 'workspace:my_jobs' %}" class="small text-decoration-none">Open Workspace &rarr;</a>
@@ -137,7 +144,7 @@
 </div>
 
 <!-- Recent Labor Entries Table -->
-<div class="fx-card p-3 shadow-sm">
+<div class="fx-card p-3 shadow-sm" id="my-work-labor">
   <div class="d-flex justify-content-between align-items-center mb-3">
     <h6 class="fw-bold text-uppercase text-body-secondary small mb-0">Recent Labor Activity Log</h6>
     <span class="text-body-secondary small">Recorded wrench and transit time</span>

@@ -151,17 +151,18 @@ Technician Workspace{% endblock %} {% block content %}
 
   <!-- Standardized KPI Cards Row -->
   <div class="row g-3 mb-4">
+    {% url 'workspace:my_jobs' as my_jobs_url %}
     <div class="col-6 col-md-3">
-      {% include "components/_kpi_card.html" with title="Active Execution" value=active_count tone="success" icon="check" %}
+      {% include "components/_kpi_card.html" with title="Active Execution" value=active_count tone="success" icon="check" url=my_jobs_url|add:"?status=active" %}
     </div>
     <div class="col-6 col-md-3">
-      {% include "components/_kpi_card.html" with title="Upcoming / Assigned" value=upcoming_count tone="info" icon="clock" %}
+      {% include "components/_kpi_card.html" with title="Upcoming / Assigned" value=upcoming_count tone="info" icon="clock" url=my_jobs_url|add:"?status=upcoming" %}
     </div>
     <div class="col-6 col-md-3">
-      {% include "components/_kpi_card.html" with title="Completed" value=completed_count tone="secondary" icon="clipboard-check" %}
+      {% include "components/_kpi_card.html" with title="Completed" value=completed_count tone="secondary" icon="clipboard-check" url=my_jobs_url|add:"?status=completed" %}
     </div>
     <div class="col-6 col-md-3">
-      {% include "components/_kpi_card.html" with title="Total Assigned" value=all_count tone="primary" icon="wrench" %}
+      {% include "components/_kpi_card.html" with title="Total Assigned" value=all_count tone="primary" icon="wrench" url=my_jobs_url|add:"?status=all" %}
     </div>
   </div>
 

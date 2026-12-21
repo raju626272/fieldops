@@ -16,17 +16,18 @@
 
 <!-- KPI Metric Cards -->
 <div class="row g-3 mb-4">
+  {% url 'checklists:inspections' as inspections_url %}
   <div class="col-6 col-md-3">
-    {% include "components/_kpi_card.html" with title="Total Executions" value=kpis.total|default:"0" tone="primary" icon="clipboard" subtitle="All-time inspections" %}
+    {% include "components/_kpi_card.html" with title="Total Executions" value=kpis.total|default:"0" tone="primary" icon="clipboard" subtitle="All-time inspections" url=inspections_url %}
   </div>
   <div class="col-6 col-md-3">
-    {% include "components/_kpi_card.html" with title="In Progress" value=kpis.in_progress|default:"0" tone="warning" icon="clock" subtitle="Field technicians active" %}
+    {% include "components/_kpi_card.html" with title="In Progress" value=kpis.in_progress|default:"0" tone="warning" icon="clock" subtitle="Field technicians active" url=inspections_url|add:"?status=IN_PROGRESS" %}
   </div>
   <div class="col-6 col-md-3">
-    {% include "components/_kpi_card.html" with title="Completed" value=kpis.completed|default:"0" tone="success" icon="check-circle" subtitle="Passed & archived" %}
+    {% include "components/_kpi_card.html" with title="Completed" value=kpis.completed|default:"0" tone="success" icon="check-circle" subtitle="Passed & archived" url=inspections_url|add:"?status=COMPLETED" %}
   </div>
   <div class="col-6 col-md-3">
-    {% include "components/_kpi_card.html" with title="Open Findings" value=kpis.open_findings|default:"0" tone="danger" icon="alert-triangle" subtitle="Awaiting resolution" %}
+    {% include "components/_kpi_card.html" with title="Open Findings" value=kpis.open_findings|default:"0" tone="danger" icon="alert-triangle" subtitle="Awaiting resolution" url=inspections_url|add:"?findings=open" %}
   </div>
 </div>
 

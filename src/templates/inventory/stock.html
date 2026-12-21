@@ -26,11 +26,13 @@
 {% include "components/_section_tabs.html" with section="Inventory" %}
 
 <div class="row g-3 mb-4 mt-1">
+  {% url 'inventory:stock' as stock_url %}
+  {% url 'inventory:warehouses' as warehouses_url %}
   <div class="col-12 col-md-6">
-    {% include "components/_kpi_card.html" with title="Total Stock Lines" value=total_items|default:page.paginator.count tone="primary" icon="boxes" %}
+    {% include "components/_kpi_card.html" with title="Total Stock Lines" value=total_items|default:page.paginator.count tone="primary" icon="boxes" url=stock_url %}
   </div>
   <div class="col-12 col-md-6">
-    {% include "components/_kpi_card.html" with title="Warehouses Configured" value=warehouse_count|default:warehouses.count tone="info" icon="home" %}
+    {% include "components/_kpi_card.html" with title="Warehouses Configured" value=warehouse_count|default:warehouses.count tone="info" icon="home" url=warehouses_url %}
   </div>
 </div>
 

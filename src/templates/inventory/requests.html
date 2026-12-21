@@ -34,14 +34,15 @@
 {% include "components/_section_tabs.html" with section="Inventory" %}
 
 <div class="row g-3 mb-4 mt-1">
+  {% url 'inventory:requests' as inv_requests_url %}
   <div class="col-12 col-md-4">
-    {% include "components/_kpi_card.html" with title="Pending Fulfillment" value=pending_count tone="warning" icon="clock" %}
+    {% include "components/_kpi_card.html" with title="Pending Fulfillment" value=pending_count tone="warning" icon="clock" url=inv_requests_url|add:"?status=PENDING" %}
   </div>
   <div class="col-12 col-md-4">
-    {% include "components/_kpi_card.html" with title="Active Holds / Reserved" value=reserved_count tone="success" icon="check" %}
+    {% include "components/_kpi_card.html" with title="Active Holds / Reserved" value=reserved_count tone="success" icon="check" url=inv_requests_url|add:"?status=RESERVED" %}
   </div>
   <div class="col-12 col-md-4">
-    {% include "components/_kpi_card.html" with title="Total Part Requests" value=total_count tone="primary" icon="package" %}
+    {% include "components/_kpi_card.html" with title="Total Part Requests" value=total_count tone="primary" icon="package" url=inv_requests_url|add:"?status=ALL" %}
   </div>
 </div>
 

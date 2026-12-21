@@ -17,17 +17,18 @@
 
 <!-- Standardized KPI Cards Row -->
 <div class="row g-3 mb-4">
+  {% url 'incidents:list' as incidents_url %}
   <div class="col-6 col-md-3">
-    {% include "components/_kpi_card.html" with title="Total Incidents" value=total_incidents|default:0 tone="primary" icon="alert-triangle" %}
+    {% include "components/_kpi_card.html" with title="Total Incidents" value=total_incidents|default:0 tone="primary" icon="alert-triangle" url=incidents_url %}
   </div>
   <div class="col-6 col-md-3">
-    {% include "components/_kpi_card.html" with title="Open Pipeline" value=open_incidents|default:0 tone="info" icon="clock" %}
+    {% include "components/_kpi_card.html" with title="Open Pipeline" value=open_incidents|default:0 tone="info" icon="clock" url=incidents_url|add:"?state=open" %}
   </div>
   <div class="col-6 col-md-3">
-    {% include "components/_kpi_card.html" with title="Critical Outages" value=critical_incidents|default:0 tone="danger" icon="bell" %}
+    {% include "components/_kpi_card.html" with title="Critical Outages" value=critical_incidents|default:0 tone="danger" icon="bell" url=incidents_url|add:"?severity=CRITICAL" %}
   </div>
   <div class="col-6 col-md-3">
-    {% include "components/_kpi_card.html" with title="Resolved" value=closed_incidents|default:0 tone="success" icon="check" %}
+    {% include "components/_kpi_card.html" with title="Resolved" value=closed_incidents|default:0 tone="success" icon="check" url=incidents_url|add:"?status=RESOLVED" %}
   </div>
 </div>
 

@@ -1,5 +1,6 @@
 import uuid
 
+from django.db.models import Q
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status, viewsets
@@ -60,8 +61,16 @@ class PlatformOrganizationCreateSerializer(serializers.Serializer):
 
 
 class PlatformOrganizationStatusSerializer(serializers.Serializer):
-    active = serializers.BooleanField(required=False, default=None, help_text="True to activate, False to suspend the organization")
-    is_active = serializers.BooleanField(required=False, default=None)
+    _ACTIVE_TOKENS = frozenset({"active", "enabled", "true", "1"})
+    _INACTIVE_TOKENS = frozenset({"suspended", "inactive", "disabled", "false", "0"})
+
+    active = serializers.BooleanField(
+        required=False,
+        default=None,
+        allow_null=True,
+        help_text="True to activate, False to suspend the organization",
+    )
+    is_active = serializers.BooleanField(required=False, default=None, allow_null=True)
     status = serializers.CharField(required=False, default="", allow_blank=True)
     reason = serializers.CharField(required=False, allow_blank=True, default="", help_text="Reason for the status change")
 
@@ -69,11 +78,22 @@ class PlatformOrganizationStatusSerializer(serializers.Serializer):
         active = attrs.get("active")
         if active is None:
             active = attrs.get("is_active")
-        if active is None and attrs.get("status"):
-            st = str(attrs.get("status")).strip().lower()
-            active = st in ("active", "enabled", "true", "1")
+        raw_status = attrs.get("status")
         if active is None:
-            active = True
+            if raw_status is not None and str(raw_status).strip():
+                st = str(raw_status).strip().lower()
+                if st in self._ACTIVE_TOKENS:
+                    active = True
+                elif st in self._INACTIVE_TOKENS:
+                    active = False
+                else:
+                    raise serializers.ValidationError(
+                        {"status": "Invalid status. Expected ACTIVE, SUSPENDED, INACTIVE, or a boolean 'active'/'is_active'."}
+                    )
+            else:
+                raise serializers.ValidationError(
+                    {"status": "Provide 'status' (ACTIVE/SUSPENDED) or boolean 'active'/'is_active'."}
+                )
         attrs["active"] = active
         return attrs
 
@@ -358,12 +378,27 @@ class MemberViewSet(TenantAPIMixin, viewsets.ViewSet):
     def _qs(self, request):
         return selectors.organization_members(request.organization)
 
-    @extend_schema(responses=MemberSerializer)
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("q", OpenApiTypes.STR, description="Search members by full name or email"),
+            OpenApiParameter("search", OpenApiTypes.STR, description="Alias for 'q' search filter"),
+            OpenApiParameter(
+                "status",
+                OpenApiTypes.STR,
+                enum=list(Membership.Status.values),
+                description="Filter by membership status",
+            ),
+        ],
+        responses=MemberSerializer,
+    )
     def list(self, request):
         qs = self._qs(request).order_by("user__full_name")
         status_f = request.query_params.get("status")
         if status_f in Membership.Status.values:
             qs = qs.filter(status=status_f)
+        q = (request.query_params.get("q") or request.query_params.get("search") or "").strip()
+        if q:
+            qs = qs.filter(Q(user__full_name__icontains=q) | Q(user__email__icontains=q))
         paginator = StandardPagination()
         page = paginator.paginate_queryset(qs, request)
         return paginator.get_paginated_response(MemberSerializer(page, many=True).data)

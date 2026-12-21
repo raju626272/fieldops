@@ -20,14 +20,15 @@
 
 <!-- Standardized KPI Cards Row -->
 <div class="row g-3 mb-4">
+  {% url 'maintenance:plans' as plans_url %}
   <div class="col-12 col-md-4">
-    {% include "components/_kpi_card.html" with title="Total PM Plans" value=total_plans|default:0 tone="primary" icon="clipboard-check" %}
+    {% include "components/_kpi_card.html" with title="Total PM Plans" value=total_plans|default:0 tone="primary" icon="clipboard-check" url=plans_url %}
   </div>
   <div class="col-12 col-md-4">
-    {% include "components/_kpi_card.html" with title="Active Protocols" value=active_plans|default:0 tone="success" icon="check" %}
+    {% include "components/_kpi_card.html" with title="Active Protocols" value=active_plans|default:0 tone="success" icon="check" url=plans_url|add:"?active=1" %}
   </div>
   <div class="col-12 col-md-4">
-    {% include "components/_kpi_card.html" with title="Disabled Plans" value=disabled_plans|default:0 tone="warning" icon="clock" %}
+    {% include "components/_kpi_card.html" with title="Disabled Plans" value=disabled_plans|default:0 tone="warning" icon="clock" url=plans_url|add:"?active=0" %}
   </div>
 </div>
 

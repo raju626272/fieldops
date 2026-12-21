@@ -40,22 +40,22 @@
 <div id="trackings-content" class="w-100">
   <!-- Standardized KPI Cards Row -->
   <div class="row g-3 mb-4" id="sla-kpi-row">
+    {% url 'sla:trackings' as trackings_url %}
+    {% url 'sla:breaches' as breaches_url %}
     <div class="col-12 col-sm-6 col-lg-3">
-      {% include "components/_kpi_card.html" with title="Running" value=summary.active|default:0 tone="primary" icon="play" %}
+      {% include "components/_kpi_card.html" with title="Running" value=summary.active|default:0 tone="primary" icon="play" url=trackings_url|add:"?status=ACTIVE" %}
     </div>
     <div class="col-12 col-sm-6 col-lg-3">
-      {% include "components/_kpi_card.html" with title="Paused" value=summary.paused|default:0 tone="warning" icon="pause" %}
+      {% include "components/_kpi_card.html" with title="Paused" value=summary.paused|default:0 tone="warning" icon="pause" url=trackings_url|add:"?status=PAUSED" %}
     </div>
     <div class="col-12 col-sm-6 col-lg-3">
-      <a href="{% url 'sla:breaches' %}?status=OPEN" class="text-decoration-none d-block" title="View open breaches to acknowledge">
-        {% include "components/_kpi_card.html" with title="Open Breaches" value=summary.breaches_open|default:0 tone="danger" icon="alert-circle" %}
-      </a>
+      {% include "components/_kpi_card.html" with title="Open Breaches" value=summary.breaches_open|default:0 tone="danger" icon="alert-circle" url=breaches_url|add:"?status=OPEN" link_title="View open breaches to acknowledge" %}
     </div>
     <div class="col-12 col-sm-6 col-lg-3">
       {% if summary.resolution.compliance_percent is None %}
-        {% include "components/_kpi_card.html" with title="Resolution Compliance" value="&mdash;" tone="info" icon="check" %}
+        {% include "components/_kpi_card.html" with title="Resolution Compliance" value="&mdash;" tone="info" icon="check" url=trackings_url|add:"?status=COMPLETED" %}
       {% else %}
-        {% include "components/_kpi_card.html" with title="Resolution Compliance" value=summary.resolution.compliance_percent|stringformat:"s"|add:"%" tone="info" icon="check" %}
+        {% include "components/_kpi_card.html" with title="Resolution Compliance" value=summary.resolution.compliance_percent|stringformat:"s"|add:"%" tone="info" icon="check" url=trackings_url|add:"?status=COMPLETED" %}
       {% endif %}
     </div>
   </div>
