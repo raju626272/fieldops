@@ -229,27 +229,45 @@ def test_home_dashboard_role_tailoring(client, org_a, make_member, role_key, exp
     assert expected_kpi in html
 
 
-def test_hub_dashboard_role_section_isolation(client, org_a, make_member):
+def test_hub_dashboard_role_section_isolation(client, org_a, owner_a, make_member):
     from apps.inventory.models import Warehouse
+    from apps.rbac import services as rbac
+    from apps.rbac.models import Permission, Role, RolePermission
     from apps.sites.models import Site
+    from apps.tenancy.models import Membership
+
     site = Site.objects.create(organization=org_a, name="Alpha Plant 1", code="ALP-01")
     Warehouse.objects.create(organization=org_a, site=site, name="Alpha Store 1")
 
-    stores_mgr = make_member(org_a, "stores.hub.test@alpha.test", "stores_manager")
-    client.force_login(stores_mgr.user)
-    # Stores manager visits hub -> defaults directly to inventory
+    # Stores manager and Maintenance planner do not hold report.view under RBAC v2
+    for denied_key in ("stores_manager", "maintenance_planner"):
+        m = make_member(org_a, f"{denied_key}.hub.test@alpha.test", denied_key)
+        client.force_login(m.user)
+        assert client.get("/app/dashboards/").status_code == 403
+
+    # A scoped reporting role with report.view + inventory.view + inventory.part.view defaults to inventory and rejects other sections
+    inv_report_role = Role.objects.create(organization=org_a, name="Inventory Reporter")
+    inv_report_perms = Permission.objects.filter(code__in=["report.view", "inventory.view", "inventory.part.view"])
+    assert inv_report_perms.count() == 3
+    RolePermission.objects.bulk_create([RolePermission(role=inv_report_role, permission=p) for p in inv_report_perms])
+    from django.contrib.auth import get_user_model
+    inv_user = get_user_model().objects.create_user(
+        email="inv.reporter@alpha.test", password="Correct-Horse-Battery-9", full_name="Inv Reporter"
+    )
+    inv_member = Membership.objects.create(organization=org_a, user=inv_user, status=Membership.Status.ACTIVE)
+    rbac.set_membership_roles(inv_member, [inv_report_role], actor=owner_a)
+
+    client.force_login(inv_user)
     r = client.get("/app/dashboards/")
     assert r.status_code == 200
     assert r.context["section"] == "inventory"
-    # Attempting to access unauthorized section (e.g. operations or maintenance) returns 403
     assert client.get("/app/dashboards/?section=operations").status_code == 403
     assert client.get("/app/dashboards/?section=maintenance").status_code == 403
 
-    planner = make_member(org_a, "planner.hub.test@alpha.test", "maintenance_planner")
-    client.force_login(planner.user)
-    r_planner = client.get("/app/dashboards/?section=maintenance")
-    assert r_planner.status_code == 200
-    assert client.get("/app/dashboards/?section=inventory").status_code in (200, 403)
+    # Service manager has report.view and accesses permitted hub sections cleanly
+    svc_mgr = make_member(org_a, "svc.hub.test@alpha.test", "service_manager")
+    client.force_login(svc_mgr.user)
+    assert client.get("/app/dashboards/?section=service").status_code == 200
 
 
 def test_technician_dashboard_shortcuts_and_nav_enrichment(client, org_a, tech_a):

@@ -129,7 +129,7 @@ class HasOrgPermission(permissions.BasePermission):
                     return any(rbac.has_permission_anywhere(membership, c) for c in code)
                 return rbac.has_permission_anywhere(membership, code)
 
-            # Allowed self-service or client incident reporting paths outside /api/v1/portal/
+            # Allowed self-service paths outside /api/v1/portal/
             client_allowed_prefixes = (
                 "/api/v1/auth/",
                 "/api/v1/workspace/profile/",
@@ -141,31 +141,9 @@ class HasOrgPermission(permissions.BasePermission):
                     return any(rbac.has_permission_anywhere(membership, c) for c in code)
                 return rbac.has_permission_anywhere(membership, code)
 
-            client_incident_paths = (
-                "/api/v1/service-requests",
-                "/service-requests",
-                "/api/v1/requests",
-                "/requests",
-            )
-            client_incident_perms = {
-                "incident.view", "incident.view_assigned", "incident.view_owned",
-                "incident.report_owned", "incident.attach", "incident.confirm",
-                "incident.create",
-            }
-            is_client_incident = (
-                any(request.path.startswith(p) for p in client_incident_paths)
-                and (
-                    code in client_incident_perms
-                    or (isinstance(code, (tuple, list, set)) and any(c in client_incident_perms for c in code))
-                )
-            )
-            if is_client_incident:
-                if isinstance(code, (tuple, list, set)):
-                    return any(rbac.has_permission_anywhere(membership, c) for c in code)
-                return rbac.has_permission_anywhere(membership, code)
-
-            # All other paths (e.g. /users/, /audit-logs/, /roles/, /warehouses/, /assets/, /work-orders/)
-            # are strictly forbidden to client personas (DEF-016, DEF-017, DEF-018, DEF-019).
+            # All internal tenant endpoints (/api/v1/service-requests/, /api/v1/notifications/,
+            # /api/v1/users/, /api/v1/audit-logs/, /api/v1/roles/, /api/v1/warehouses/, etc.)
+            # are strictly forbidden to client personas; clients must use /api/v1/portal/.
             return False
         if code == MEMBER_ONLY:
             return membership.is_active  # self-scoped resources (own notifications)

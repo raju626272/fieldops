@@ -1,6 +1,7 @@
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
+from apps.rbac import catalog
 from apps.rbac.models import Role
 from apps.rbac.role_templates import BY_KEY
 from apps.rbac.services import _template_codes, seed_system_roles, sync_permissions
@@ -49,12 +50,13 @@ class Command(BaseCommand):
 
             # Audit summary
             roles = Role.objects.filter(organization=org).exclude(system_key="")
+            all_count = len(catalog.all_codes())
             for r in roles:
                 tpl = BY_KEY.get(r.system_key)
                 if not tpl:
                     continue
-                expected_count = len(_template_codes(tpl)) if not tpl.is_owner else 98
-                actual_count = r.role_permissions.count() if not tpl.is_owner else 98
+                expected_count = len(_template_codes(tpl)) if not tpl.is_owner else all_count
+                actual_count = r.role_permissions.count() if not tpl.is_owner else all_count
                 status = self.style.SUCCESS("[OK]") if expected_count == actual_count else self.style.WARNING("[DIFF]")
                 self.stdout.write(f"  {status} {r.name:<30} ({r.system_key}): {actual_count} permissions")
 

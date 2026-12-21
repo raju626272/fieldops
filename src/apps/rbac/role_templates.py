@@ -20,6 +20,10 @@ class RoleTemplate:
     excludes: tuple[str, ...] = field(default_factory=tuple)
 
 
+# Bump whenever system role templates or permissions change so /health/live/ & migrations track parity
+MATRIX_VERSION = "2026.12.21-rbac-v2"
+
+
 # The 10 Primary System Role Templates as defined by PRD §3.2 (plus top-level Organization Owner)
 TEMPLATES: tuple[RoleTemplate, ...] = (
     RoleTemplate("owner", "Organization Owner", "Full control of the organization and all modules.", ("*",), is_owner=True),
@@ -41,48 +45,50 @@ TEMPLATES: tuple[RoleTemplate, ...] = (
         "asset_manager", "Asset Manager", "Asset master, hierarchy, status lifecycle, and asset documentation.",
         ("asset.*", "site.view", "zone.view", "zone.create", "zone.update",
          "incident.view", "calendar.view", "maintenance.view", "contract.*", "qr.*", "work_order.view",
-         "checklist.view", "inspection.view", "inventory.view", "inventory.part.view", "report.view"),
+         "inventory.view", "inventory.warehouse.view", "inventory.part.view", "report.view"),
     ),
     RoleTemplate(
         "maintenance_planner", "Maintenance Planner", "Maintenance plans, recurrence schedules, job generation, and WO planning.",
         ("asset.view", "asset.history.view", "site.view", "zone.view", "calendar.view", "maintenance.*", "incident.view",
          "work_order.view", "work_order.create", "work_order.plan", "work_order.assign",
          "work_order.dispatch", "work_order.update", "work_order.cancel", "work_order.attach", "checklist.view",
-         "checklist.manage", "inspection.view", "inventory.view", "inventory.part.view", "inventory.request",
-         "sla.view", "contract.view", "contract.check", "report.view", "qr.scan"),
+         "checklist.manage", "inspection.view", "inventory.view", "inventory.warehouse.view", "inventory.part.view", "inventory.request",
+         "sla.view", "qr.scan"),
     ),
     RoleTemplate(
         "service_dispatcher", "Service Dispatcher", "Assignment, dispatch, rescheduling, route coordination, and escalation.",
-        ("asset.view", "site.view", "zone.view", "calendar.view", "incident.view", "incident.triage", "incident.approve", "incident.attach",
+        ("asset.view", "asset.category.view", "site.view", "zone.view", "calendar.view", "role.view", "user.view", "audit.view",
+         "incident.view", "incident.triage", "incident.approve", "incident.attach",
          "work_order.view", "work_order.create", "work_order.assign", "work_order.dispatch", "work_order.plan",
          "work_order.update", "work_order.attach", "maintenance.view", "contract.view", "checklist.view",
-         "inspection.view", "inventory.view", "inventory.part.view", "sla.view", "report.view", "qr.scan"),
+         "inspection.view", "inventory.view", "inventory.warehouse.view", "inventory.part.view",
+         "sla.view", "sla.profile.view", "report.view", "qr.scan"),
     ),
     RoleTemplate(
         "technician", "Field Technician", "Assigned jobs, mobile checklist execution, photo evidence, labor time, and parts consumption.",
         ("asset.view", "asset.meter.record", "site.view", "zone.view", "incident.create", "incident.view_assigned",
          "work_order.view_assigned", "work_order.start", "work_order.hold", "work_order.complete", "work_order.record",
-         "work_order.attach", "incident.attach", "checklist.execute", "inspection.execute", "inventory.request",
-         "inventory.consume", "inventory.part.view", "qr.scan"),
+         "work_order.attach", "incident.attach", "checklist.execute", "inspection.execute", "inventory.warehouse.view",
+         "inventory.request", "inventory.consume", "inventory.part.view", "qr.scan"),
     ),
     RoleTemplate(
         "supervisor", "Supervisor", "Work review, closure approval, exception handling, and operational oversight.",
         ("asset.view", "asset.history.view", "site.view", "zone.view", "incident.*", "work_order.view",
          "work_order.create", "work_order.plan", "work_order.update", "work_order.assign", "work_order.dispatch",
          "work_order.review", "maintenance.view", "work_order.close", "work_order.hold", "work_order.record",
-         "work_order.attach", "checklist.*", "inspection.*", "inventory.view", "inventory.part.view",
+         "work_order.attach", "checklist.*", "inspection.*", "inventory.view", "inventory.warehouse.view", "inventory.part.view",
          "sla.view", "sla.acknowledge", "report.view", "qr.scan"),
         excludes=("inspection.execute", "checklist.execute", "inventory.request"),
     ),
     RoleTemplate(
         "stores_manager", "Stores / Inventory", "Part master, stock balance, reservations, issue/return, and reconciliation.",
-        ("inventory.*", "asset.view", "work_order.view", "site.view", "report.view", "qr.scan"),
+        ("inventory.*", "asset.view", "work_order.view", "site.view", "qr.scan"),
         excludes=("inventory.request",),
     ),
     RoleTemplate(
         "service_manager", "Service Manager", "SLA policy, breach review, contract/AMC operations, and dashboard monitoring.",
         ("incident.*", "sla.*", "contract.*", "portal.manage", "work_order.view", "maintenance.view",
-         "inventory.view", "inventory.part.view", "asset.view", "site.view", "report.view"),
+         "inventory.view", "inventory.warehouse.view", "inventory.part.view", "asset.view", "site.view", "report.view"),
     ),
     RoleTemplate(
         "client_requester", "Client / Requester", "Raise service request and view restricted status/closure confirmation.",
@@ -92,7 +98,7 @@ TEMPLATES: tuple[RoleTemplate, ...] = (
     RoleTemplate(
         "auditor", "Auditor / Compliance", "Read-only asset and service history, audit logs, and compliance evidence.",
         ("*.view", "audit.view", "audit.export", "report.view"),
-        excludes=("portal.request.*",),
+        excludes=("portal.request.*", "role.view", "user.view", "asset.category.view"),
     ),
 )
 
