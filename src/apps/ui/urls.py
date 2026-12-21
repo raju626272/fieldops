@@ -12,7 +12,6 @@ urlpatterns = [
     path("features/", views.public_features, name="public_features"),
     path("solutions/", views.public_solutions, name="public_solutions"),
     path("solutions/<slug:slug>/", views.public_solution, name="public_solution"),
-    path("platform/", views.public_modules, name="public_platform_overview"),
     path("platform/<str:module_id>/", views.public_module, name="public_platform"),
     path("modules/", views.public_modules, name="public_modules"),
     path("modules/<str:module_id>/", views.public_module, name="public_module"),

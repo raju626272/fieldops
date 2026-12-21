@@ -122,7 +122,7 @@ def public_module(request, module_id):
             "active_page": "modules",
             "category": "modules",
             "section_name": "Platform",
-            "section_url": "/platform/",
+            "section_url": "/features/",
             "item": item,
             "selected_slug": canonical_slug,
             "canonical_url": canonical_url,
@@ -294,7 +294,6 @@ def public_sitemap_xml(request):
         "/features/",
         "/product/",
         "/solutions/",
-        "/platform/",
         "/resources/",
         "/about/",
         "/contact-sales/",
@@ -341,7 +340,6 @@ def public_sitemap(request):
         "        <li><a href='/' class='text-decoration-none fw-semibold'>&rarr; Home &amp; Enterprise Landing</a></li>"
         "        <li><a href='/features/' class='text-decoration-none fw-semibold'>&rarr; Features &amp; 8-Stage Connected Service Flow</a></li>"
         "        <li><a href='/product/' class='text-decoration-none fw-semibold'>&rarr; Product Architecture Overview</a></li>"
-        "        <li><a href='/platform/' class='text-decoration-none fw-semibold'>&rarr; Platform Capabilities Index</a></li>"
         "      </ul>"
         "    </div>"
         "  </div>"
