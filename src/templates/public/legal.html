@@ -3,10 +3,10 @@
 
 {% block title %}{{ title }} &middot; FieldOps Nexus{% endblock %}
 
-{% block meta_description %}{{ page_meta_description|default:description|default:"Complete architectural and navigational directory of FieldOps Nexus public portals and operational interfaces." }}{% endblock %}
+{% block meta_description %}{% if page_meta_description %}{{ page_meta_description }}{% elif description %}{{ description }}{% else %}Complete architectural and navigational directory of FieldOps Nexus public portals and operational interfaces.{% endif %}{% endblock %}
 {% block canonical_url %}{% if canonical_url %}{{ canonical_url }}{% elif request %}{{ request.scheme }}://{{ request.get_host }}{{ request.path }}{% endif %}{% endblock %}
 {% block og_title %}{{ title }} &middot; FieldOps Nexus{% endblock %}
-{% block og_description %}{{ page_meta_description|default:description|default:"Complete architectural and navigational directory of FieldOps Nexus public portals and operational interfaces." }}{% endblock %}
+{% block og_description %}{% if page_meta_description %}{{ page_meta_description }}{% elif description %}{{ description }}{% else %}Complete architectural and navigational directory of FieldOps Nexus public portals and operational interfaces.{% endif %}{% endblock %}
 
 {% block public_content %}
 <!-- Hero Section -->
