@@ -529,7 +529,7 @@ def home(request):
         WorkOrderPart,
     )
     from apps.portal.models import PortalAccount
-    from apps.rbac.models import MembershipRole
+    from apps.rbac import cache as rbac_cache
     from apps.sla.models import SLABreach
     from apps.workorders.models import WorkOrder
 
@@ -554,10 +554,9 @@ def home(request):
     if perms and all(p.startswith("portal.request.") or p in client_allowed for p in perms):
         return redirect("portal:dashboard")
 
-    role_keys = set(
-        MembershipRole.objects.filter(membership=request.membership).values_list("role__system_key", flat=True)
-    )
-    is_owner = rbac.is_owner(request.membership)
+    rbac_bundle = rbac_cache.get_membership_rbac_bundle(request.membership)
+    role_keys = set(rbac_bundle["role_keys"])
+    is_owner = bool(rbac_bundle["is_owner"])
     is_admin = "admin" in role_keys or (
         rbac.has_permission(request.membership, "role.manage")
         or rbac.has_permission(request.membership, "organization.update")
@@ -632,9 +631,22 @@ def home(request):
     else:
         open_wo_count = 0
 
+    if can_view_users:
+        from django.db.models import Count
+
+        member_agg = Membership.objects.for_organization(org).aggregate(
+            active=Count("pk", filter=Q(status=Membership.Status.ACTIVE)),
+            invited=Count("pk", filter=Q(status=Membership.Status.INVITED)),
+        )
+        active_members_count = member_agg["active"] or 0
+        pending_invites_count = member_agg["invited"] or 0
+    else:
+        active_members_count = 0
+        pending_invites_count = 0
+
     stats = {
-        "active_members": Membership.objects.for_organization(org).filter(status=Membership.Status.ACTIVE).count() if can_view_users else 0,
-        "pending_invites": Membership.objects.for_organization(org).filter(status=Membership.Status.INVITED).count() if can_view_users else 0,
+        "active_members": active_members_count,
+        "pending_invites": pending_invites_count,
         "roles": Role.objects.for_organization(org).count() if can_view_roles else 0,
         "total_assets": asset_selectors.assets_for(request.membership, org).exclude(status__in=["RETIRED", "DISPOSED"]).count() if can_view_assets else 0,
         "total_sites": site_selectors.sites_for(request.membership, org).filter(status="ACTIVE").count() if can_view_sites else 0,
@@ -819,7 +831,12 @@ def home(request):
 
         open_reqs_qs = disp_reqs.exclude(status__in=["CLOSED", "REJECTED", "CANCELLED"])
         open_wos_qs = disp_wos.exclude(status__in=TERMINAL_WO_STATUSES)
-        open_reqs_count = open_reqs_qs.count() if can_inc else 0
+        if can_site and can_inc:
+            inc_by_site = dict(open_reqs_qs.values_list("site_id").annotate(cnt=Count("pk")))
+            open_reqs_count = sum(inc_by_site.values())
+        else:
+            inc_by_site = {}
+            open_reqs_count = open_reqs_qs.count() if can_inc else 0
 
         kpi_cards = [
             {
@@ -840,8 +857,12 @@ def home(request):
             },
         ]
         if can_wo:
-            dispatch_queue_count = open_wos_qs.filter(status__in=["DRAFT", "PLANNED", "ASSIGNED"]).count()
-            active_dispatched = disp_wos.filter(status__in=["DISPATCHED", "IN_PROGRESS", "ON_HOLD"]).count()
+            wo_kpi_agg = open_wos_qs.aggregate(
+                dispatch_queue=Count("pk", filter=Q(status__in=["DRAFT", "PLANNED", "ASSIGNED"])),
+                active_dispatched=Count("pk", filter=Q(status__in=["DISPATCHED", "IN_PROGRESS", "ON_HOLD"])),
+            )
+            dispatch_queue_count = wo_kpi_agg["dispatch_queue"] or 0
+            active_dispatched = wo_kpi_agg["active_dispatched"] or 0
             kpi_cards.append({
                 "title": "Dispatch Queue",
                 "value": dispatch_queue_count,
@@ -884,11 +905,15 @@ def home(request):
         ) if can_wo else []
 
         if can_site and (can_inc or can_wo):
-            inc_by_site = dict(open_reqs_qs.values_list("site_id").annotate(cnt=Count("pk"))) if can_inc else {}
-            wo_by_site = dict(open_wos_qs.values_list("site_id").annotate(cnt=Count("pk"))) if can_wo else {}
-            unassigned_by_site = dict(
-                open_wos_qs.filter(assigned_to__isnull=True).values_list("site_id").annotate(cnt=Count("pk"))
-            ) if can_wo else {}
+            wo_by_site = {}
+            unassigned_by_site = {}
+            if can_wo:
+                for row in open_wos_qs.values("site_id").annotate(
+                    cnt=Count("pk"),
+                    unassigned=Count("pk", filter=Q(assigned_to__isnull=True)),
+                ):
+                    wo_by_site[row["site_id"]] = row["cnt"]
+                    unassigned_by_site[row["site_id"]] = row["unassigned"]
             active_sites = list(site_selectors.sites_for(request.membership, org).filter(status="ACTIVE").order_by("code")[:12])
             site_stats = [
                 {
@@ -952,9 +977,16 @@ def home(request):
             .select_related("site", "asset")
             .order_by("-status", "-priority", "planned_start", "due_at")[:8]
         )
-        my_assigned = WorkOrder.objects.for_organization(org).filter(assigned_to=request.membership).exclude(status__in=TERMINAL_WO_STATUSES).count()
-        my_active = WorkOrder.objects.for_organization(org).filter(assigned_to=request.membership, status="IN_PROGRESS").count()
-        my_completed = WorkOrder.objects.for_organization(org).filter(assigned_to=request.membership, status__in=["COMPLETED", "CLOSED"]).count()
+        from django.db.models import Count
+
+        tech_wo_agg = WorkOrder.objects.for_organization(org).filter(assigned_to=request.membership).aggregate(
+            assigned=Count("pk", filter=~Q(status__in=TERMINAL_WO_STATUSES)),
+            active=Count("pk", filter=Q(status="IN_PROGRESS")),
+            completed=Count("pk", filter=Q(status__in=["COMPLETED", "CLOSED"])),
+        )
+        my_assigned = tech_wo_agg["assigned"] or 0
+        my_active = tech_wo_agg["active"] or 0
+        my_completed = tech_wo_agg["completed"] or 0
         my_inspections = Inspection.objects.for_organization(org).filter(Q(started_by=request.membership) | Q(completed_by=request.membership)).count()
         can_view_inspections = rbac.has_permission_anywhere(request.membership, PERM_INSPECTION_VIEW)
         kpi_cards = [
@@ -982,8 +1014,14 @@ def home(request):
         activity_link_label = "Technician Workspace →"
 
     elif persona_key == "supervisor":
-        pending_rev = WorkOrder.objects.for_organization(org).filter(status__in=[WorkOrder.Status.SUPERVISOR_REVIEW, WorkOrder.Status.COMPLETED]).count()
-        active_orders = WorkOrder.objects.for_organization(org).filter(status__in=["DISPATCHED", "IN_PROGRESS", "ON_HOLD"]).count()
+        from django.db.models import Count
+
+        sup_wo_agg = WorkOrder.objects.for_organization(org).aggregate(
+            pending_rev=Count("pk", filter=Q(status__in=[WorkOrder.Status.SUPERVISOR_REVIEW, WorkOrder.Status.COMPLETED])),
+            active_orders=Count("pk", filter=Q(status__in=["DISPATCHED", "IN_PROGRESS", "ON_HOLD"])),
+        )
+        pending_rev = sup_wo_agg["pending_rev"] or 0
+        active_orders = sup_wo_agg["active_orders"] or 0
         breaches = SLABreach.objects.for_organization(org).count()
         inspections = Inspection.objects.for_organization(org).count()
         can_sla_view = rbac.has_permission_anywhere(request.membership, "sla.view")
@@ -1022,8 +1060,12 @@ def home(request):
             .select_related("part", "work_order", "work_order__site", "requested_by")
             .order_by("-created_at")
         )
-        pending_requests_count = pending_requests_qs.count()
         stores_pending_requests = list(pending_requests_qs[:20])
+        pending_requests_count = (
+            len(stores_pending_requests)
+            if len(stores_pending_requests) < 20
+            else pending_requests_qs.count()
+        )
 
         can_inv_view = rbac.has_permission_anywhere(request.membership, PERM_INVENTORY_VIEW)
         can_wh_view = rbac.has_permission_anywhere(request.membership, "inventory.warehouse.view")
