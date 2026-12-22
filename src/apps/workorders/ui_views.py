@@ -334,17 +334,24 @@ class ScheduleBoardView(TenantPermissionMixin, View):
             )
         if overdue == "1":
             qs = qs.filter(due_at__lt=timezone.now())
+        now = timezone.now()
         orders = list(qs)
-        unassigned_orders = list(qs.filter(status=WorkOrder.Status.PLANNED, assigned_to__isnull=True)) if can_assign_anywhere else []
+        unassigned_orders = (
+            [o for o in orders if o.status == WorkOrder.Status.PLANNED and o.assigned_to_id is None]
+            if can_assign_anywhere else []
+        )
         conflicts = set()
         assigned_ids = {order.assigned_to_id for order in orders if order.assigned_to_id}
-        conflict_orders = list(permitted_orders.filter(
-            status__in=board_statuses, assigned_to_id__in=assigned_ids,
-            assignment__scheduled_start__isnull=False, assignment__scheduled_end__isnull=False
-        ).select_related(None).annotate(
-            conflict_start=Coalesce("assignment__scheduled_start", "planned_start"),
-            conflict_end=Coalesce("assignment__scheduled_end", "planned_end"),
-        ).only("pk", "assigned_to_id"))
+        conflict_orders = (
+            list(permitted_orders.filter(
+                status__in=board_statuses, assigned_to_id__in=assigned_ids,
+                assignment__scheduled_start__isnull=False, assignment__scheduled_end__isnull=False
+            ).select_related(None).annotate(
+                conflict_start=Coalesce("assignment__scheduled_start", "planned_start"),
+                conflict_end=Coalesce("assignment__scheduled_end", "planned_end"),
+            ).only("pk", "assigned_to_id"))
+            if assigned_ids else []
+        )
         for index, first in enumerate(conflict_orders):
             if not first.assigned_to_id or not first.conflict_start or not first.conflict_end:
                 continue
@@ -353,25 +360,36 @@ class ScheduleBoardView(TenantPermissionMixin, View):
                         and first.conflict_start < second.conflict_end and first.conflict_end > second.conflict_start):
                     conflicts.update((first.pk, second.pk))
         grouped = {}
+        eligible_by_site = {}
+        site_perm_cache = {}
         for order in orders:
+            site_pk = order.site_id
+            if site_pk not in site_perm_cache:
+                site_perm_cache[site_pk] = (
+                    rbac.has_permission(request.membership, "work_order.assign", order.site),
+                    rbac.has_permission(request.membership, "work_order.dispatch", order.site),
+                )
+            can_assign_site, can_dispatch_site = site_perm_cache[site_pk]
             order.schedule_day = selected_date
-            order.overdue = bool(order.due_at and order.due_at < timezone.now()
+            order.overdue = bool(order.due_at and order.due_at < now
                                  and order.status not in (WorkOrder.Status.CLOSED, WorkOrder.Status.CANCELLED))
             order.inactive_technician = bool(
                 order.assigned_to_id and (not order.assigned_to.is_active or not order.assigned_to.user.is_active)
             )
             order.has_conflict = order.pk in conflicts
-            order.can_assign = (order.status == WorkOrder.Status.PLANNED
-                                and rbac.has_permission(request.membership, "work_order.assign", order.site))
-            order.can_dispatch = (order.status == WorkOrder.Status.ASSIGNED
-                                  and rbac.has_permission(request.membership, "work_order.dispatch", order.site))
-            order.can_reschedule = (order.status == WorkOrder.Status.ASSIGNED
-                                    and rbac.has_permission(request.membership, "work_order.assign", order.site))
+            order.can_assign = order.status == WorkOrder.Status.PLANNED and can_assign_site
+            order.can_dispatch = order.status == WorkOrder.Status.ASSIGNED and can_dispatch_site
+            order.can_reschedule = order.status == WorkOrder.Status.ASSIGNED and can_assign_site
             order.can_start = (order.status == WorkOrder.Status.DISPATCHED and
                                any(item["operation"] == "start" for item in
                                    services.allowed_actions(order, request.membership)))
             order.has_active_assignment = hasattr(order, "assignment")
-            order.assignable_technicians = eligible_technicians(order) if (order.can_assign or order.can_reschedule) else []
+            if order.can_assign or order.can_reschedule:
+                if site_pk not in eligible_by_site:
+                    eligible_by_site[site_pk] = list(eligible_technicians(order))
+                order.assignable_technicians = eligible_by_site[site_pk]
+            else:
+                order.assignable_technicians = []
             order.schedule_warnings = schedule_warnings(order)
             order.due_display = (timezone.localtime(order.due_at, _site_zone(order.site)).strftime("%d %b %Y, %H:%M")
                                  if order.due_at else "—")
@@ -689,17 +707,26 @@ class WorkOrderCreateView(TenantPermissionMixin, View):
 
     @staticmethod
     def _context(request, form):
+        source_rows = getattr(form, "_source_rows", None)
+        if source_rows is None:
+            source_rows = list(form.fields["source_request"].queryset.select_related("reported_by__user"))
         sources = {str(sr.pk): {"kind": ("REQUEST" if sr.kind == "SERVICE_REQUEST" else "INCIDENT"),
                     "site": str(sr.site_id), "asset": str(sr.asset_id), "title": sr.title,
                     "description": sr.description,
                     "severity": getattr(sr, "severity", ""),
                     "requester": (sr.reported_by.user.full_name or sr.reported_by.user.email)}
-                   for sr in form.fields["source_request"].queryset.select_related("reported_by__user")}
+                   for sr in source_rows}
+        has_sites = getattr(form, "_has_sites", None)
+        if has_sites is None:
+            has_sites = form.fields["site"].queryset.exists()
+        has_assets = getattr(form, "_has_assets", None)
+        if has_assets is None:
+            has_assets = form.fields["asset"].queryset.exists()
         return {"form": form, "title": "Create work order", "submit": "Save Draft",
                 "source_metadata": sources,
-                "has_sites": form.fields["site"].queryset.exists(),
-                "has_assets": form.fields["asset"].queryset.exists(),
-                "has_source_requests": form.fields["source_request"].queryset.exists(),
+                "has_sites": has_sites,
+                "has_assets": has_assets,
+                "has_source_requests": bool(source_rows),
                 "can_create_site": rbac.has_permission_anywhere(request.membership, "site.create"),
                 "can_create_asset": rbac.has_permission_anywhere(request.membership, "asset.create"),
                 "can_create_incident": rbac.has_permission_anywhere(request.membership, "incident.create")}
