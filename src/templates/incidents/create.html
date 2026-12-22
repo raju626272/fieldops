@@ -7,26 +7,13 @@
 
 <div class="row g-4">
   <div class="col-lg-8">
-    <section class="alert alert-warning border-warning shadow-sm mb-4 {% if not detected_duplicates %}d-none{% endif %}" id="duplicateAlert" role="status" aria-live="polite" aria-atomic="false">
-      <div class="d-flex align-items-center mb-2">
-        {% icon 'alert-triangle' 20 cls='me-2 text-warning flex-shrink-0' %}
-        <h2 class="h5 mb-0 fw-bold">Possible duplicate found</h2>
-      </div>
-      <p class="mb-3 text-secondary" id="duplicateSummary">
-        {% if detected_duplicates %}{{ detected_duplicates|length }} open report{{ detected_duplicates|length|pluralize }} match this asset, type, and report text. Review the details before continuing.{% else %}An open report matches this asset, type, and report text. Review it before continuing.{% endif %}
-      </p>
+    <section class="alert alert-warning border-warning shadow-sm mb-4 {% if not detected_duplicates %}d-none{% endif %}" id="duplicateAlert" data-cancel-url="{{ cancel_url }}" role="status" aria-live="polite" aria-atomic="false">
+      <div id="duplicateHeader">{% if detected_duplicates %}<div class="d-flex align-items-center mb-2">{% icon 'alert-triangle' 20 cls='me-2 text-warning flex-shrink-0' %}<h2 class="h5 mb-0 fw-bold">Possible duplicate found</h2></div>{% endif %}</div>
+      <p class="mb-3 text-secondary" id="duplicateSummary">{% if detected_duplicates %}{{ detected_duplicates|length }} open report{{ detected_duplicates|length|pluralize }} match this asset, type, and report text. Review the details before continuing.{% endif %}</p>
       <div id="duplicateCards">
         {% for dup in detected_duplicates %}{% include "incidents/_duplicate_card.html" %}{% endfor %}
       </div>
-      <div class="mt-3 p-3 bg-light rounded border">
-        <div class="d-flex flex-wrap gap-2 align-items-center">
-          <button type="button" class="btn btn-warning" id="enableOverrideButton">
-            Create separate incident
-          </button>
-          <a class="btn btn-outline-secondary" href="{{ cancel_url }}">Cancel report</a>
-          <span class="small text-secondary">To link this report, choose “Link this report” on the matching incident.</span>
-        </div>
-      </div>
+      <div id="duplicateActions">{% if detected_duplicates %}<div class="mt-3 p-3 bg-light rounded border"><div class="d-flex flex-wrap gap-2 align-items-center"><button type="button" class="btn btn-warning" id="enableOverrideButton">Create separate incident</button><a class="btn btn-outline-secondary" href="{{ cancel_url }}">Cancel report</a><span class="small text-secondary">To link this report, choose “Link this report” on the matching incident.</span></div></div>{% endif %}</div>
     </section>
 
     <div class="fx-card"><div class="fx-card-body">
@@ -98,10 +85,11 @@ document.addEventListener('DOMContentLoaded', function() {
   var descInput = document.getElementById('id_description');
   var titleInput = document.getElementById('id_title');
   var alertEl = document.getElementById('duplicateAlert');
+  var headerEl = document.getElementById('duplicateHeader');
   var summaryEl = document.getElementById('duplicateSummary');
   var cardsEl = document.getElementById('duplicateCards');
+  var actionsEl = document.getElementById('duplicateActions');
   var form = document.getElementById('incidentReportForm');
-  var overrideButton = document.getElementById('enableOverrideButton');
   var submitButton = document.getElementById('submitBtn');
   var overrideField = document.getElementById('id_override_duplicate');
   var reasonInput = document.getElementById('id_override_reason');
@@ -199,11 +187,51 @@ document.addEventListener('DOMContentLoaded', function() {
     return article;
   }
 
-  function showDuplicates(duplicates) {
+  function renderAlertChrome(headingText) {
+    if (headerEl && !headerEl.hasChildNodes()) {
+      var wrap = document.createElement('div');
+      wrap.className = 'd-flex align-items-center mb-2';
+      var heading = document.createElement('h2');
+      heading.className = 'h5 mb-0 fw-bold';
+      heading.textContent = headingText || 'Duplicate alert';
+      wrap.appendChild(heading);
+      headerEl.appendChild(wrap);
+    }
+    if (actionsEl && !actionsEl.hasChildNodes()) {
+      var box = document.createElement('div');
+      box.className = 'mt-3 p-3 bg-light rounded border';
+      var row = document.createElement('div');
+      row.className = 'd-flex flex-wrap gap-2 align-items-center';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-warning';
+      btn.id = 'enableOverrideButton';
+      btn.textContent = 'Create separate incident';
+      var cancelLink = document.createElement('a');
+      cancelLink.className = 'btn btn-outline-secondary';
+      cancelLink.href = (alertEl && alertEl.dataset.cancelUrl) || '/app/incidents/';
+      cancelLink.textContent = 'Cancel report';
+      var hint = document.createElement('span');
+      hint.className = 'small text-secondary';
+      hint.textContent = 'To link this report, choose \u201cLink this report\u201d on the matching incident.';
+      row.append(btn, cancelLink, hint);
+      box.appendChild(row);
+      actionsEl.appendChild(box);
+    }
+  }
+
+  function showDuplicates(duplicates, headingText) {
     cardsEl.replaceChildren();
-    duplicates.forEach(function(incident) { cardsEl.appendChild(makeCard(incident)); });
-    summaryEl.textContent = duplicates.length + ' open report' + (duplicates.length === 1 ? '' : 's') +
-      ' match this asset, type, and report text. Review the details before continuing.';
+    if (duplicates.length > 0) {
+      renderAlertChrome(headingText);
+      duplicates.forEach(function(incident) { cardsEl.appendChild(makeCard(incident)); });
+      summaryEl.textContent = duplicates.length + ' open report' + (duplicates.length === 1 ? '' : 's') +
+        ' match this asset, type, and report text. Review the details before continuing.';
+    } else {
+      if (headerEl) headerEl.replaceChildren();
+      if (actionsEl) actionsEl.replaceChildren();
+      summaryEl.textContent = '';
+    }
     alertEl.classList.toggle('d-none', duplicates.length === 0);
     if (overrideField && overrideField.value !== 'True') {
       if (submitButton) submitButton.disabled = duplicates.length > 0;
@@ -235,7 +263,7 @@ document.addEventListener('DOMContentLoaded', function() {
       .then(function(data) {
         if (thisRequest === requestNumber) {
           serverHasDuplicates = false;
-          showDuplicates(data.duplicate_found && data.duplicates ? data.duplicates : []);
+          showDuplicates(data.duplicate_found && data.duplicates ? data.duplicates : [], data.alert_heading);
         }
       }).catch(function() { /* The backend repeats this check when the report is submitted. */ });
   }
@@ -288,7 +316,13 @@ document.addEventListener('DOMContentLoaded', function() {
     validateDescAlpha();
   }
 
-  if (overrideButton) overrideButton.addEventListener('click', enableOverrideMode);
+  if (alertEl) {
+    alertEl.addEventListener('click', function(event) {
+      if (event.target && event.target.closest('#enableOverrideButton')) {
+        enableOverrideMode();
+      }
+    });
+  }
 
   // Client validation on submit
   if (form) {

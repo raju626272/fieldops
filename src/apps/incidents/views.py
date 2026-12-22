@@ -151,10 +151,13 @@ class RequestCheckDuplicateView(IncidentBase):
             description=request.GET.get("description", ""),
             title=request.GET.get("title", ""),
         )
-        return JsonResponse({
+        payload = {
             "duplicate_found": len(duplicates) > 0,
             "duplicates": duplicates,
-        })
+        }
+        if duplicates:
+            payload["alert_heading"] = "Possible duplicate found"
+        return JsonResponse(payload)
 
 
 class RequestCreateView(IncidentBase):
