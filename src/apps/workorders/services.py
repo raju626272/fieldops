@@ -117,6 +117,22 @@ def _lock_wo(work_order):
     ).get(pk=work_order.pk)
 
 
+def _resolve_actor_membership(wo, membership, actor):
+    if membership is None and actor is not None:
+        return Membership.objects.filter(
+            organization=wo.organization,
+            user=actor,
+            status=Membership.Status.ACTIVE,
+        ).first()
+    return membership
+
+
+def _notify_sla_after_transition(wo, before: dict, target_status, changes: dict, actor, request) -> None:
+    _sla().on_work_order_changed(wo, (before or {}).get("status", ""), target_status, actor=actor)
+    if "priority" in changes and (before or {}).get("priority") != wo.priority:
+        _sla().on_work_order_updated(wo, (before or {}).get("priority"), actor=actor, request=request)
+
+
 @transaction.atomic
 def transition_work_order(work_order, target_status, *, membership, actor, permission, action,
                           changes=None, reason="", metadata=None, request=None, expected_version=None,
@@ -127,8 +143,7 @@ def transition_work_order(work_order, target_status, *, membership, actor, permi
     status, version, event, and audit persistence to this function.
     """
     wo = work_order if _locked else _lock_wo(work_order)
-    if membership is None and actor is not None:
-        membership = Membership.objects.filter(organization=wo.organization, user=actor, status=Membership.Status.ACTIVE).first()
+    membership = _resolve_actor_membership(wo, membership, actor)
     if not _authorized and (actor is not None or membership is not None):
         _need(membership, permission, wo.site)
     if expected_version is not None and int(expected_version) != wo.version:
@@ -150,9 +165,7 @@ def transition_work_order(work_order, target_status, *, membership, actor, permi
         del wo._workflow_transition_write
     _record(wo, actor=actor, action=action, before=before, notes=reason,
             metadata=metadata, request=request, bump_version=False)
-    _sla().on_work_order_changed(wo, (before or {}).get("status", ""), target_status, actor=actor)
-    if "priority" in (changes or {}) and (before or {}).get("priority") != wo.priority:
-        _sla().on_work_order_updated(wo, (before or {}).get("priority"), actor=actor, request=request)
+    _notify_sla_after_transition(wo, before, target_status, changes, actor, request)
     return wo
 
 

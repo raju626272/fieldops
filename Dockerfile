@@ -5,7 +5,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
 WORKDIR /app
 
 COPY requirements.lock ./
-RUN pip install -r requirements.lock
+RUN pip install --only-binary :all: -r requirements.lock
 
 COPY manage.py pyproject.toml ./
 COPY src ./src
@@ -14,7 +14,7 @@ COPY scripts ./scripts
 # Build-time only: collectstatic needs a key, never persisted in the image environment.
 RUN DJANGO_SECRET_KEY=build-only DATABASE_URL=postgres://u:p@localhost/db python manage.py collectstatic --noinput
 
-RUN useradd --system --uid 10001 --home /app app && mkdir -p /app/media /app/.gunicorn && chown -R app /app/media /app/staticfiles /app/.gunicorn
+RUN useradd --system --uid 10001 --home /app app && mkdir -p /app/media /app/.gunicorn /app/.celery && chmod 700 /app/.celery && chown -R app /app/media /app/staticfiles /app/.gunicorn /app/.celery
 USER app
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \

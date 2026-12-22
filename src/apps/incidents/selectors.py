@@ -124,6 +124,38 @@ def comments_for(membership, org, sr: ServiceRequest):
     return qs
 
 
+def _wo_source_targets(wo, by_id_lookup: dict, by_num_lookup: dict, sr_source_types: tuple) -> list:
+    targets = []
+    if wo.source_request_id in by_id_lookup:
+        targets.append(by_id_lookup[wo.source_request_id])
+    if wo.source_id in by_id_lookup:
+        targets.append(by_id_lookup[wo.source_id])
+    if wo.source_type in sr_source_types and wo.source_reference in by_num_lookup:
+        targets.append(by_num_lookup[wo.source_reference])
+    return targets
+
+
+def _index_work_orders(wos, sr_list, sr_source_types: tuple) -> tuple[dict, dict]:
+    from collections import defaultdict
+
+    by_sr_id = defaultdict(list)
+    by_sr_num = defaultdict(list)
+    seen_by_sr = defaultdict(set)
+    by_id_lookup = {sr.pk: sr for sr in sr_list}
+    by_num_lookup = {sr.number: sr for sr in sr_list}
+
+    for wo in wos:
+        is_ref_source = wo.source_type in sr_source_types
+        for sr in _wo_source_targets(wo, by_id_lookup, by_num_lookup, sr_source_types):
+            if wo.pk in seen_by_sr[sr.pk]:
+                continue
+            seen_by_sr[sr.pk].add(wo.pk)
+            by_sr_id[sr.pk].append(wo)
+            if is_ref_source and wo.source_reference == sr.number:
+                by_sr_num[sr.pk].append(wo)
+    return by_sr_id, by_sr_num
+
+
 def attach_linked_work_orders(org, requests) -> dict:
     """Batch-fetch linked WorkOrders for a page of ServiceRequests in a single query.
 
@@ -136,10 +168,9 @@ def attach_linked_work_orders(org, requests) -> dict:
             sr.linked_work_order = None
         return {}
 
-    from collections import defaultdict
-
     from apps.workorders.models import WorkOrder
 
+    sr_source_types = (WorkOrder.SourceType.REQUEST, WorkOrder.SourceType.INCIDENT)
     sr_ids = [sr.pk for sr in sr_list]
     sr_numbers = [sr.number for sr in sr_list]
     wos = list(
@@ -147,54 +178,22 @@ def attach_linked_work_orders(org, requests) -> dict:
         .filter(
             Q(source_request_id__in=sr_ids)
             | Q(source_id__in=sr_ids)
-            | Q(
-                source_reference__in=sr_numbers,
-                source_type__in=(WorkOrder.SourceType.REQUEST, WorkOrder.SourceType.INCIDENT),
-            )
+            | Q(source_reference__in=sr_numbers, source_type__in=sr_source_types)
         )
         .select_related("assigned_to__user")
         .order_by("created_at")
     )
 
-    by_sr_id = defaultdict(list)
-    by_sr_num = defaultdict(list)
-    seen_by_sr = defaultdict(set)
-    by_id_lookup = {sr.pk: sr for sr in sr_list}
-    by_num_lookup = {sr.number: sr for sr in sr_list}
-
-    for wo in wos:
-        targets = []
-        if wo.source_request_id and wo.source_request_id in by_id_lookup:
-            targets.append(by_id_lookup[wo.source_request_id])
-        if wo.source_id and wo.source_id in by_id_lookup:
-            targets.append(by_id_lookup[wo.source_id])
-        if (
-            wo.source_reference
-            and wo.source_type in (WorkOrder.SourceType.REQUEST, WorkOrder.SourceType.INCIDENT)
-            and wo.source_reference in by_num_lookup
-        ):
-            targets.append(by_num_lookup[wo.source_reference])
-        for sr in targets:
-            if wo.pk not in seen_by_sr[sr.pk]:
-                seen_by_sr[sr.pk].add(wo.pk)
-                by_sr_id[sr.pk].append(wo)
-                if (
-                    wo.source_reference == sr.number
-                    and wo.source_type in (WorkOrder.SourceType.REQUEST, WorkOrder.SourceType.INCIDENT)
-                ):
-                    by_sr_num[sr.pk].append(wo)
-
+    by_sr_id, by_sr_num = _index_work_orders(wos, sr_list, sr_source_types)
+    terminal_statuses = (WorkOrder.Status.CANCELLED, WorkOrder.Status.CLOSED)
     work_orders_payload = {}
     for sr in sr_list:
         matched = by_sr_id.get(sr.pk, [])
-        live = next(
-            (w for w in matched if w.status not in (WorkOrder.Status.CANCELLED, WorkOrder.Status.CLOSED)),
-            None,
-        )
-        sr.linked_work_order = live if live is not None else (matched[-1] if matched else None)
-        serial_list = by_sr_num.get(sr.pk, [])
+        live = next((w for w in matched if w.status not in terminal_statuses), None)
+        fallback = matched[-1] if matched else None
+        sr.linked_work_order = live if live is not None else fallback
         work_orders_payload[sr.pk] = [
             {"id": str(w.pk), "number": w.order_number, "status": w.status}
-            for w in serial_list
+            for w in by_sr_num.get(sr.pk, [])
         ]
     return work_orders_payload

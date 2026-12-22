@@ -2311,7 +2311,6 @@
    ========================================================================== */
 footer.fx-pub-footer,
 .fx-pub-footer {
-  background-color: #071426 !important;
   background: #071426 !important;
   color: #cbd5e1;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
@@ -3733,8 +3732,6 @@ a.fx-footer-location-link:focus-visible {
 /* Mega menu open state */
 
 .fx-page-home .fx-pub-header.has-mega-open {
-  background-color: #071426 !important;
-
   background: #071426 !important;
 
   border-bottom: none !important;
@@ -6982,8 +6979,6 @@ a.fx-footer-location-link:focus-visible {
 
 footer.fx-pub-footer,
 .fx-pub-footer {
-  background-color: #071426 !important;
-
   background: #071426 !important;
 
   color: #cbd5e1;

@@ -24,7 +24,8 @@ import urllib.request
 from http.cookiejar import CookieJar
 from pathlib import Path
 
-DEFAULT_MATRIX = Path(__file__).resolve().parents[1] / "tests" / "rbac" / "rbac_expected_matrix.csv"
+REPO_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_MATRIX = REPO_ROOT / "tests" / "rbac" / "rbac_expected_matrix.csv"
 
 ROLE_ENV_KEYS = {
     "Platform Super Admin": "FIELDOPS_PLATFORM_ADMIN_EMAIL",
@@ -70,10 +71,33 @@ def _http_call(opener, method: str, url: str, *, data=None, headers=None, timeou
         return exc.code, exc.headers, body
 
 
+def _resolve_safe_file(
+    raw_path: str,
+    *,
+    allowed_roots: tuple[Path, ...],
+    allowed_suffixes: tuple[str, ...],
+) -> Path:
+    if not raw_path or "\x00" in raw_path:
+        raise ValueError(f"Invalid file path: {raw_path!r}")
+    candidate = Path(raw_path).expanduser().resolve()
+    if candidate.suffix.lower() not in allowed_suffixes:
+        raise ValueError(f"Unsupported file extension for {candidate.name!r}; expected {allowed_suffixes}.")
+    if not any(candidate.is_relative_to(root.resolve()) for root in allowed_roots):
+        raise ValueError(f"Path {candidate} is outside allowed directories.")
+    if not candidate.is_file():
+        raise FileNotFoundError(f"File not found: {candidate}")
+    return candidate
+
+
 def _load_creds(creds_file: str | None) -> dict[str, tuple[str, str]]:
     file_map: dict = {}
     if creds_file:
-        file_map = json.loads(Path(creds_file).read_text(encoding="utf-8"))
+        safe_creds_path = _resolve_safe_file(
+            creds_file,
+            allowed_roots=(REPO_ROOT, Path.cwd()),
+            allowed_suffixes=(".json",),
+        )
+        file_map = json.loads(safe_creds_path.read_text(encoding="utf-8"))
     shared_pw = os.environ.get("FIELDOPS_RBAC_PASSWORD") or file_map.get("default_password", "")
     out: dict[str, tuple[str, str]] = {}
     for role_label, email_var in ROLE_ENV_KEYS.items():
@@ -177,7 +201,13 @@ def main() -> int:
         api_sessions[role_label] = _login_jwt(base_url, email, pw)
         time.sleep(args.delay)
 
-    rows = list(csv.DictReader(Path(args.matrix).open(encoding="utf-8")))
+    matrix_path = _resolve_safe_file(
+        args.matrix,
+        allowed_roots=(REPO_ROOT, Path.cwd()),
+        allowed_suffixes=(".csv",),
+    )
+    with matrix_path.open(encoding="utf-8") as matrix_fh:
+        rows = list(csv.DictReader(matrix_fh))
     failures = 0
     total = 0
     print(f"{'TC_ID':<10} {'ROLE':<28} {'KIND':<5} {'EXPECT':<7} {'HTTP':<5} {'VERDICT'}")

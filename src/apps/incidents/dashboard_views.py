@@ -204,7 +204,6 @@ def _dashboard_context(request, *, platform=False):
         work_orders=Count("pk", distinct=True),
         overdue_work_orders=Count("pk", filter=Q(due_at__lt=now), distinct=True),
     )
-
     is_client_req_only = not platform and "client_requester" in role_keys and not has_incidents
     req_qs = (
         (requests if is_client_req_only else active_requests)
@@ -229,21 +228,21 @@ def _dashboard_context(request, *, platform=False):
         open_breaches_probe = list(
             breaches.filter(status=SLABreach.Status.OPEN).select_related("tracking__request", "site").order_by("-breached_at")[:11]
         )
-        sla_breaches_count = (
-            len(open_breaches_probe)
-            if len(open_breaches_probe) <= 10
-            else breaches.filter(status=SLABreach.Status.OPEN).count()
-        )
+        if len(open_breaches_probe) <= 10:
+            sla_breaches_count = len(open_breaches_probe)
+        else:
+            sla_breaches_count = breaches.filter(status=SLABreach.Status.OPEN).count()
         open_breaches = open_breaches_probe[:10]
+
+        at_risk_probe = list(sla_risk.select_related("request", "site").order_by("response_due_at", "resolution_due_at")[:11])
+        if len(at_risk_probe) <= 10:
+            sla_risk_count = len(at_risk_probe)
+        else:
+            sla_risk_count = sla_risk.count()
+        at_risk = at_risk_probe[:10]
     else:
         open_breaches = []
         sla_breaches_count = 0
-
-    if can["sla"]:
-        at_risk_probe = list(sla_risk.select_related("request", "site").order_by("response_due_at", "resolution_due_at")[:11])
-        sla_risk_count = len(at_risk_probe) if len(at_risk_probe) <= 10 else sla_risk.count()
-        at_risk = at_risk_probe[:10]
-    else:
         at_risk = []
         sla_risk_count = 0
 

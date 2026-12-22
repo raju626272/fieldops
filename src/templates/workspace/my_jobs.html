@@ -222,7 +222,9 @@ Technician Workspace{% endblock %} {% block content %}
         <div class="col-12 col-md-4">
           <form method="get" class="d-flex gap-2">
             <input type="hidden" name="status" value="{{ status_filter }}" />
+            <label for="my_jobs_search" class="visually-hidden">Search orders, assets, sites</label>
             <input
+              id="my_jobs_search"
               type="search"
               name="q"
               value="{{ search }}"

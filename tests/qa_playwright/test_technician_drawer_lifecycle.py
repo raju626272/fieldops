@@ -83,7 +83,8 @@ def test_drawer_repeat_clicks(page: Page, base_url: str, login_as):
     print("State after 2nd click:", state3)
     assert "show" in state3["outerClasses"]
     assert state3["backdrop"] is True
-    assert state3["innerTitle"] and state3["innerTitle"].strip() in job_h1_text
+    assert state3["innerTitle"]
+    assert state3["innerTitle"].strip() in job_h1_text
 
     # Close again
     print("Closing 2nd time...")
@@ -107,7 +108,8 @@ def test_drawer_repeat_clicks(page: Page, base_url: str, login_as):
     print("State after 3rd click:", state4)
     assert "show" in state4["outerClasses"]
     assert state4["backdrop"] is True
-    assert state4["innerTitle"] and state4["innerTitle"].strip() in job_h1_text
+    assert state4["innerTitle"]
+    assert state4["innerTitle"].strip() in job_h1_text
     # Fourth: Close by clicking outside (backdrop)
     print("Closing 3rd time by clicking outside (backdrop)...")
     page.mouse.click(100, 100)
@@ -130,7 +132,8 @@ def test_drawer_repeat_clicks(page: Page, base_url: str, login_as):
     print("State after 4th click:", state5)
     assert "show" in state5["outerClasses"]
     assert state5["backdrop"] is True
-    assert state5["innerTitle"] and state5["innerTitle"].strip() in job_h1_text
+    assert state5["innerTitle"]
+    assert state5["innerTitle"].strip() in job_h1_text
 
     # Fifth: Test submitting an action inside the drawer (Log Travel)
     print("\n--- TESTING ACTION INSIDE DRAWER (Log Travel) ---")

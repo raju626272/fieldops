@@ -44,7 +44,8 @@
     background: #ffffff !important;
     color: #000000 !important;
   }
-  #label-sheet svg {
+  #label-sheet svg,
+  #label-sheet img {
     max-width: 100% !important;
     height: auto !important;
   }
@@ -70,8 +71,8 @@
     <div class="fw-semibold fs-5">{{ asset.asset_tag }}</div>
     <div>{{ asset.name }}</div>
     <div class="small text-body-secondary mb-2">{{ asset.site.code }}{% if asset.zone %} · {{ asset.zone.name }}{% endif %}</div>
-    {% if qr %}<div class="mx-auto" style="max-width:240px" aria-label="QR code for {{ asset.asset_tag }}">{{ qr_svg|safe }}</div>{% endif %}
-    {% if barcode %}<div class="mx-auto mt-3" style="max-width:320px" aria-label="Barcode for {{ asset.asset_tag }}">{{ barcode_svg|safe }}</div>{% endif %}
+    {% if qr %}<div class="mx-auto" style="max-width:240px" aria-label="QR code for {{ asset.asset_tag }}"><img class="img-fluid" src="{% url 'identification:image' asset.pk 'QR' 'svg' %}" alt="QR code for {{ asset.asset_tag }}"></div>{% endif %}
+    {% if barcode %}<div class="mx-auto mt-3" style="max-width:320px" aria-label="Barcode for {{ asset.asset_tag }}"><img class="img-fluid" src="{% url 'identification:image' asset.pk 'BARCODE' 'svg' %}" alt="Barcode for {{ asset.asset_tag }}"></div>{% endif %}
     <div class="small text-body-secondary mt-2">Scan with FieldOps Nexus. Sign-in is required.</div>
   </div>
 </div>

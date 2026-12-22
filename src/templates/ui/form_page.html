@@ -40,6 +40,33 @@
 {% block scripts %}
   {% block form_scripts %}{% endblock %}
   <script nonce="{{ csp_nonce }}">
+    function getPartNameError(rawVal, requireValue) {
+      const val = (rawVal || "").trim();
+      if (!val) {
+        return requireValue ? "Name is required." : "";
+      }
+      if (/[<>]|javascript:|onerror=|onload=/i.test(val)) {
+        return "Name cannot contain HTML tags or script injection patterns.";
+      }
+      if (!/\p{L}/u.test(val)) {
+        return "Name must contain only alphabetical characters and cannot contain numbers.";
+      }
+      return "";
+    }
+
+    function getUnitError(rawVal, requiredMsg) {
+      const val = (rawVal || "").trim();
+      if (!val) {
+        return requiredMsg ? "Unit is required." : "";
+      }
+      if (!/[\p{L}\p{N}]/u.test(val)) {
+        return "Unit must contain letters or numbers.";
+      }
+      if (/[^\p{L}\p{N}\-./_\s]/u.test(val)) {
+        return "Unit can contain only letters, numbers, and standard separators (-, ., /, _).";
+      }
+      return "";
+    }
   document.addEventListener("DOMContentLoaded", function () {
     const partNumberEl = document.getElementById("id_part_number");
     const nameEl = document.getElementById("id_name");
@@ -85,20 +112,6 @@
       }
     }
 
-    function getPartNameError(rawVal, requireValue) {
-      const val = (rawVal || "").trim();
-      if (!val) {
-        return requireValue ? "Name is required." : "";
-      }
-      if (/<[^>]*>|[<>]|javascript:|onerror=|onload=/i.test(val)) {
-        return "Name cannot contain HTML tags or script injection patterns.";
-      }
-      if (!/[\p{L}]/u.test(val)) {
-        return "Name must contain only alphabetical characters and cannot contain numbers.";
-      }
-      return "";
-    }
-
     if (nameEl && partNumberEl) {
       function validateName() {
         setLiveError(nameEl, getPartNameError(nameEl.value, false));
@@ -126,20 +139,6 @@
       partNumberEl.addEventListener("change", validatePartNumber);
     }
 
-    function getUnitError(rawVal, requiredMsg) {
-      const val = (rawVal || "").trim();
-      if (!val) {
-        return requiredMsg ? "Unit is required." : "";
-      }
-      if (!/[\p{L}\p{N}]/u.test(val)) {
-        return "Unit must contain letters or numbers.";
-      }
-      if (/[^\p{L}\p{N}\-./_\s]/u.test(val)) {
-        return "Unit can contain only letters, numbers, and standard separators (-, ., /, _).";
-      }
-      return "";
-    }
-
     // Unit validation aligned with PartForm.clean_unit (alphanumeric + standard separators)
     if (unitEl && partNumberEl) {
       function validateUnit() {
@@ -150,7 +149,7 @@
       unitEl.addEventListener("input", validateUnit);
       unitEl.addEventListener("change", validateUnit);
       if (unitEl.value) {
-        validateUnit(false);
+        validateUnit();
       }
     }
 

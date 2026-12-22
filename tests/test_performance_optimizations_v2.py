@@ -524,7 +524,8 @@ class TestArgon2PasswordHasher:
         # Valid login succeeds and transparently upgrades stored password to Argon2id.
         ok = client.post("/api/v1/auth/token/", {"email": user.email, "password": PASSWORD}, format="json")
         assert ok.status_code == 200, ok.data
-        assert "access" in ok.data and "refresh" in ok.data
+        assert "access" in ok.data
+        assert "refresh" in ok.data
         user.refresh_from_db()
         assert user.password.startswith("argon2$argon2id$v=19$m=19456,t=2,p=1$")
 
@@ -788,7 +789,8 @@ class TestCapacityAndArgon2ConcurrencyControls:
     def test_render_start_build_children_respects_env_and_defaults(self):
         script_path = Path(base_settings.BASE_DIR).parent / "scripts" / "render_start.py"
         spec = importlib.util.spec_from_file_location("render_start", script_path)
-        assert spec and spec.loader
+        assert spec
+        assert spec.loader
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
 
@@ -1139,13 +1141,16 @@ class TestApiReadCache:
         r_ob_sites = c_owner_b.get("/api/v1/sites/")
         assert r_ob_sites.status_code == 200
         ob_codes = {s["code"] for s in r_ob_sites.json()["results"]}
-        assert "B1" in ob_codes and "A1" not in ob_codes and "A2" not in ob_codes
+        assert "B1" in ob_codes
+        assert "A1" not in ob_codes
+        assert "A2" not in ob_codes
 
         # Same-tenant per-membership scoping: site-restricted tech sees ONLY site A1
         r_sc_sites = c_scoped.get("/api/v1/sites/")
         assert r_sc_sites.status_code == 200
         sc_codes = {s["code"] for s in r_sc_sites.json()["results"]}
-        assert "A1" in sc_codes and "A2" not in sc_codes
+        assert "A1" in sc_codes
+        assert "A2" not in sc_codes
 
         # Client persona exclusion: 403 enforced BEFORE cache lookup even though owner_a warmed /work-orders/
         assert c_owner_a.get("/api/v1/work-orders/").status_code == 200
@@ -1312,7 +1317,8 @@ class TestRenderPollingAndLoginOptimizations:
         monkeypatch.delenv("CELERY_OUTBOX_POLL_SECONDS", raising=False)
 
         spec = importlib.util.spec_from_file_location("test_render_base_cfg", base_path)
-        assert spec and spec.loader
+        assert spec
+        assert spec.loader
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
 

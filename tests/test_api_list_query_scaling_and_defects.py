@@ -235,7 +235,8 @@ def test_checklist_templates_and_members_constant_queries_rt_def004(p3, make_mem
         r_ts = api.get("/api/v1/checklist-templates/")
     with CaptureQueriesContext(connection) as q_mem_small:
         r_ms = api.get("/api/v1/members/")
-    assert r_ts.status_code == 200 and r_ms.status_code == 200
+    assert r_ts.status_code == 200
+    assert r_ms.status_code == 200
 
     for i in range(2, 10):
         t = checklist_services.create_template(org, name=f"Tmpl Perf {i}", actor=owner_a)
@@ -246,7 +247,8 @@ def test_checklist_templates_and_members_constant_queries_rt_def004(p3, make_mem
         r_tl = api.get("/api/v1/checklist-templates/")
     with CaptureQueriesContext(connection) as q_mem_large:
         r_ml = api.get("/api/v1/members/")
-    assert r_tl.status_code == 200 and r_ml.status_code == 200
+    assert r_tl.status_code == 200
+    assert r_ml.status_code == 200
 
     assert len(_non_savepoint_queries(q_tmpl_large)) == len(_non_savepoint_queries(q_tmpl_small))
     assert len(_non_savepoint_queries(q_mem_large)) == len(_non_savepoint_queries(q_mem_small))
@@ -314,7 +316,8 @@ def test_agreements_and_expiring_list_constant_queries(org_a, site_a1, owner_a, 
         r_list_2 = api.get("/api/v1/agreements/")
     with CaptureQueriesContext(connection) as q_exp_2:
         r_exp_2 = api.get("/api/v1/agreements/expiring/")
-    assert r_list_2.status_code == 200 and r_exp_2.status_code == 200
+    assert r_list_2.status_code == 200
+    assert r_exp_2.status_code == 200
 
     for i in range(2, 10):
         _seed(i)
@@ -323,7 +326,8 @@ def test_agreements_and_expiring_list_constant_queries(org_a, site_a1, owner_a, 
         r_list_10 = api.get("/api/v1/agreements/")
     with CaptureQueriesContext(connection) as q_exp_10:
         r_exp_10 = api.get("/api/v1/agreements/expiring/")
-    assert r_list_10.status_code == 200 and r_exp_10.status_code == 200
+    assert r_list_10.status_code == 200
+    assert r_exp_10.status_code == 200
 
     assert len(_non_savepoint_queries(q_list_10)) == len(_non_savepoint_queries(q_list_2))
     assert len(_non_savepoint_queries(q_exp_10)) == len(_non_savepoint_queries(q_exp_2))
@@ -381,7 +385,8 @@ def test_sla_trackings_and_maintenance_schedules_constant_queries(sla_, as_user)
         r_sla_2 = api.get("/api/v1/sla-trackings/")
     with CaptureQueriesContext(connection) as q_pm_2:
         r_pm_2 = api.get("/api/v1/maintenance-schedules/")
-    assert r_sla_2.status_code == 200 and r_pm_2.status_code == 200
+    assert r_sla_2.status_code == 200
+    assert r_pm_2.status_code == 200
 
     for i in range(2, 10):
         _seed(i)
@@ -390,7 +395,8 @@ def test_sla_trackings_and_maintenance_schedules_constant_queries(sla_, as_user)
         r_sla_10 = api.get("/api/v1/sla-trackings/")
     with CaptureQueriesContext(connection) as q_pm_10:
         r_pm_10 = api.get("/api/v1/maintenance-schedules/")
-    assert r_sla_10.status_code == 200 and r_pm_10.status_code == 200
+    assert r_sla_10.status_code == 200
+    assert r_pm_10.status_code == 200
 
     assert len(_non_savepoint_queries(q_sla_10)) == len(_non_savepoint_queries(q_sla_2))
     assert len(_non_savepoint_queries(q_pm_10)) == len(_non_savepoint_queries(q_pm_2))

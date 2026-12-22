@@ -140,8 +140,6 @@ class BoundedTokenObtainPairSerializer(TokenObtainPairSerializer):
                 if statuses and Membership.Status.ACTIVE not in statuses:
                     from rest_framework import exceptions
                     raise exceptions.AuthenticationFailed("User account is inactive or suspended.")
-            elif user and getattr(user, "is_platform_admin", False):
-                pass
             if getattr(settings, "AXES_ENABLED", True) and http_request and getattr(self, "user", None):
                 try:
                     from django.contrib.auth.signals import user_logged_in

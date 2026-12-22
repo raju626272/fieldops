@@ -442,6 +442,14 @@ def is_owner(membership) -> bool:
     return bool(MembershipRole.objects.filter(membership=membership, role__is_owner=True, site__isnull=True).exists())
 
 
+STORES_ROLE_NAMES = frozenset({
+    "Stores Manager",
+    "Stores / Inventory",
+    "Stores",
+    "Stores / Inventory Manager",
+})
+
+
 def is_stores_manager(membership) -> bool:
     """Checks whether the membership is assigned the Stores / Inventory role."""
     if membership is None:
@@ -456,13 +464,13 @@ def is_stores_manager(membership) -> bool:
     ):
         bundle = rbac_cache.get_membership_rbac_bundle(membership)
         return "stores_manager" in bundle["role_keys"] or bool(
-            bundle["role_names"] & {"Stores Manager", "Stores / Inventory", "Stores", "Stores / Inventory Manager"}
+            bundle["role_names"] & STORES_ROLE_NAMES
         )
     return (
         MembershipRole.objects.filter(membership=membership, role__system_key="stores_manager").exists()
         or MembershipRole.objects.filter(
             membership=membership,
-            role__name__in={"Stores Manager", "Stores / Inventory", "Stores", "Stores / Inventory Manager"},
+            role__name__in=STORES_ROLE_NAMES,
         ).exists()
     )
 
@@ -680,7 +688,7 @@ def update_role(role: Role, *, name: str, description: str, permission_codes: li
         aliases_map = {
             "admin": {"Super Admin", "Owner/Super Admin", "Owner / Super Admin", "Owner/Superadmin"},
             "technician": {"Technician", "Field Technician", "Lead Field Technician"},
-            "stores_manager": {"Stores Manager", "Stores / Inventory", "Stores", "Stores / Inventory Manager"},
+            "stores_manager": STORES_ROLE_NAMES,
             "auditor": {"Auditor", "Auditor / Report Consumer", "Auditor / Compliance", "Compliance", "Compliance & Audit Officer"},
             "owner": {"Organization Owner", "Super Admin", "Super Admin / Organization Owner", "Owner/Super Admin", "Owner / Super Admin", "Owner/Superadmin"},
             "supervisor": {"Supervisor", "Maintenance Supervisor"},

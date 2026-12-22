@@ -71,6 +71,7 @@ def test_rt_def_02_max_active_jobs_enforced_without_email_or_title_bypass(
 
     wo2 = _create_planned_wo(org_a, site_a1, asset, planner, second_title, t2)
 
+    t2_end = t2 + timedelta(hours=1)
     with pytest.raises(ValidationFailed) as exc_info:
         wo_services.assign_work_order(
             wo2,
@@ -78,7 +79,7 @@ def test_rt_def_02_max_active_jobs_enforced_without_email_or_title_bypass(
             actor=planner.user,
             assignee_id=tech.pk,
             scheduled_start=t2,
-            scheduled_end=t2 + timedelta(hours=1),
+            scheduled_end=t2_end,
         )
     assert exc_info.value.code == "technician_max_jobs_exceeded"
 

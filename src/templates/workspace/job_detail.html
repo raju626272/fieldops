@@ -367,7 +367,7 @@
               class="row g-2 align-items-end">
               {% csrf_token %}
               <div class="col-12 col-md-4">
-                <label class="form-label small fw-semibold text-secondary mb-1">Target Meter *</label>
+                <label class="form-label small fw-semibold text-secondary mb-1" for="id_meter_select">Target Meter *</label>
                 <select name="meter_id" class="form-select form-select-sm" required id="id_meter_select">
                   {% for m in meters %}
                   <option value="{{ m.id }}">
@@ -377,13 +377,13 @@
                 </select>
               </div>
               <div class="col-12 col-md-3">
-                <label class="form-label small fw-semibold text-secondary mb-1">Reading Value *</label>
+                <label class="form-label small fw-semibold text-secondary mb-1" for="id_meter_value">Reading Value *</label>
                 <input type="number" step="0.01" min="0" name="value"
                   class="form-control form-control-sm font-monospace" placeholder="e.g. 1250.5" required
                   id="id_meter_value">
               </div>
               <div class="col-12 col-md-3">
-                <label class="form-label small fw-semibold text-secondary mb-1">Notes / Remarks</label>
+                <label class="form-label small fw-semibold text-secondary mb-1" for="id_meter_notes">Notes / Remarks</label>
                 <input type="text" name="notes" class="form-control form-control-sm"
                   placeholder="e.g. Regular shift check" id="id_meter_notes">
               </div>
@@ -462,13 +462,13 @@
             class="mb-4 p-3 bg-light rounded border">
             {% csrf_token %}
             <div class="mb-2">
-              <label class="form-label small fw-semibold">Select Photo or Evidence File *</label>
-              <input type="file" name="evidence_file" class="form-control form-control-sm" required
+              <label class="form-label small fw-semibold" for="id_evidence_file">Select Photo or Evidence File *</label>
+              <input id="id_evidence_file" type="file" name="evidence_file" class="form-control form-control-sm" required
                 accept="image/*,.pdf,.doc,.docx,.txt">
             </div>
             <div class="mb-3">
-              <label class="form-label small fw-semibold">Description / Note</label>
-              <input type="text" name="description" class="form-control form-control-sm"
+              <label class="form-label small fw-semibold" for="id_evidence_description">Description / Note</label>
+              <input id="id_evidence_description" type="text" name="description" class="form-control form-control-sm"
                 placeholder="e.g. As-found condition, completed repair, sensor reading">
             </div>
             <button type="submit" class="btn btn-sm btn-primary w-100">
@@ -542,24 +542,24 @@
             {% csrf_token %}
             <div class="row g-2 mb-2">
               <div class="col-6">
-                <label class="form-label small fw-semibold">Duration (Hours) *</label>
-                <input type="number" step="any" min="0.01" max="24" name="duration_hours"
+                <label class="form-label small fw-semibold" for="id_travel_duration_hours">Duration (Hours) *</label>
+                <input id="id_travel_duration_hours" type="number" step="any" min="0.01" max="24" name="duration_hours"
                   class="form-control form-control-sm" required placeholder="e.g. 1.5">
               </div>
               <div class="col-6">
-                <label class="form-label small fw-semibold">Distance (km)</label>
-                <input type="number" step="any" min="0" name="distance_km" class="form-control form-control-sm"
+                <label class="form-label small fw-semibold" for="id_travel_distance_km">Distance (km)</label>
+                <input id="id_travel_distance_km" type="number" step="any" min="0" name="distance_km" class="form-control form-control-sm"
                   placeholder="e.g. 35">
               </div>
             </div>
             <div class="mb-2">
-              <label class="form-label small fw-semibold">Route / Highway</label>
-              <input type="text" name="route_details" class="form-control form-control-sm"
+              <label class="form-label small fw-semibold" for="id_travel_route_details">Route / Highway</label>
+              <input id="id_travel_route_details" type="text" name="route_details" class="form-control form-control-sm"
                 placeholder="e.g. Service Van #04 via Expressway">
             </div>
             <div class="mb-3">
-              <label class="form-label small fw-semibold">Transit Notes</label>
-              <input type="text" name="notes" class="form-control form-control-sm"
+              <label class="form-label small fw-semibold" for="id_travel_notes">Transit Notes</label>
+              <input id="id_travel_notes" type="text" name="notes" class="form-control form-control-sm"
                 placeholder="e.g. Rain delay, bridge transit">
             </div>
             <button type="submit" class="btn btn-sm btn-outline-primary w-100">
@@ -898,25 +898,25 @@
           <form method="post" action="{% url 'workspace:material' work_order.pk %}" class="mb-4">
             {% csrf_token %}
             <div class="mb-2">
-              <label class="form-label small fw-semibold">Item / Part Name *</label>
-              <input type="text" name="item_name" class="form-control form-control-sm" required
+              <label class="form-label small fw-semibold" for="id_material_item_name">Item / Part Name *</label>
+              <input id="id_material_item_name" type="text" name="item_name" class="form-control form-control-sm" required
                 placeholder="e.g. High Pressure O-Ring 25mm">
             </div>
             <div class="row g-2 mb-2">
               <div class="col-6">
-                <label class="form-label small fw-semibold">Quantity *</label>
-                <input type="number" step="1" min="1" name="quantity" class="form-control form-control-sm" required
+                <label class="form-label small fw-semibold" for="id_material_quantity">Quantity *</label>
+                <input id="id_material_quantity" type="number" step="1" min="1" name="quantity" class="form-control form-control-sm" required
                   placeholder="e.g. 2">
               </div>
               <div class="col-6">
-                <label class="form-label small fw-semibold">Unit</label>
-                <input type="text" name="unit" class="form-control form-control-sm" placeholder="ea, m, L, kg"
+                <label class="form-label small fw-semibold" for="id_material_unit">Unit</label>
+                <input id="id_material_unit" type="text" name="unit" class="form-control form-control-sm" placeholder="ea, m, L, kg"
                   value="ea">
               </div>
             </div>
             <div class="mb-3">
-              <label class="form-label small fw-semibold">Usage Notes / Reference</label>
-              <input type="text" name="notes" class="form-control form-control-sm"
+              <label class="form-label small fw-semibold" for="id_material_notes">Usage Notes / Reference</label>
+              <input id="id_material_notes" type="text" name="notes" class="form-control form-control-sm"
                 placeholder="e.g. Part #PRT-8821 from service van">
             </div>
             <button type="submit" class="btn btn-sm btn-outline-primary w-100">
@@ -967,8 +967,8 @@
           <p class="text-secondary small">Putting the job on hold pauses execution time tracking. A reason is mandatory.
           </p>
           <div class="mb-3">
-            <label class="form-label small fw-bold">Hold Reason *</label>
-            <textarea name="reason" class="form-control" rows="3" required
+            <label class="form-label small fw-bold" for="id_pause_reason">Hold Reason *</label>
+            <textarea id="id_pause_reason" name="reason" class="form-control" rows="3" required
               placeholder="e.g. Awaiting spare parts clearance from warehouse"></textarea>
           </div>
         </div>
@@ -1009,8 +1009,8 @@
 
           <p class="text-secondary small">Submit final resolution summary. Minimum 10 characters required.</p>
           <div class="mb-3">
-            <label class="form-label small fw-bold">Resolution Summary *</label>
-            <textarea name="resolution_notes" class="form-control" rows="4" minlength="10" required
+            <label class="form-label small fw-bold" for="id_complete_resolution_notes">Resolution Summary *</label>
+            <textarea id="id_complete_resolution_notes" name="resolution_notes" class="form-control" rows="4" minlength="10" required
               placeholder="Describe the corrective action taken, testing performed, and operational outcome..."></textarea>
           </div>
         </div>
@@ -1161,7 +1161,7 @@
 
       if (qtyInput) {
         qtyInput.max = maxVal;
-        if (!qtyInput.value || parseFloat(qtyInput.value) > parseFloat(maxVal)) {
+        if (!qtyInput.value || Number.parseFloat(qtyInput.value) > Number.parseFloat(maxVal)) {
           qtyInput.value = maxVal;
         }
       }
@@ -1202,7 +1202,7 @@
 
       if (returnQtyInput) {
         returnQtyInput.max = maxVal;
-        if (!returnQtyInput.value || parseFloat(returnQtyInput.value) > parseFloat(maxVal)) {
+        if (!returnQtyInput.value || Number.parseFloat(returnQtyInput.value) > Number.parseFloat(maxVal)) {
           returnQtyInput.value = maxVal;
         }
       }
@@ -1253,8 +1253,8 @@
       function validateHoursField() {
         if (!hoursInput) return true;
         var raw = (hoursInput.value || '').trim();
-        var val = parseFloat(raw);
-        if (!raw || isNaN(val) || val < 0.05 || val > 24) {
+        var val = Number.parseFloat(raw);
+        if (!raw || Number.isNaN(val) || val < 0.05 || val > 24) {
           setFieldValidation(hoursInput, hoursError, 'Hours Worked must be between 0.05 and 24.');
           return false;
         }

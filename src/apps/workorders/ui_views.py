@@ -45,6 +45,7 @@ from .forms import (
 from .models import WorkOrder, WorkOrderAssignment
 
 logger = logging.getLogger(__name__)
+PERM_WO_VIEW_ASSIGNED = "work_order.view_assigned"
 
 
 def _site_zone(site):
@@ -62,7 +63,7 @@ def _orders(request):
     if not rbac.has_permission_anywhere(m, "work_order.view"):
         qs = qs.filter(assigned_to=m)
     view_scope = rbac.site_scope(m, "work_order.view")
-    assigned_scope = rbac.site_scope(m, "work_order.view_assigned")
+    assigned_scope = rbac.site_scope(m, PERM_WO_VIEW_ASSIGNED)
     if view_scope.all_sites or assigned_scope.all_sites:
         return qs
     return qs.filter(site_id__in=(view_scope.site_ids | assigned_scope.site_ids))
@@ -71,7 +72,7 @@ def _orders(request):
 def _can_view(membership, wo):
     if rbac.has_permission(membership, "work_order.view", wo.site):
         return True
-    if rbac.has_permission(membership, "work_order.view_assigned", wo.site):
+    if rbac.has_permission(membership, PERM_WO_VIEW_ASSIGNED, wo.site):
         if wo.assigned_to_id == membership.pk:
             return True
         if wo.source_request_id and rbac.has_permission(membership, "incident.view", wo.site):
@@ -106,7 +107,7 @@ class WorkOrderListView(TenantPermissionMixin, View):
 
     def dispatch(self, request, *args, **kwargs):
         m = getattr(request, "membership", None)
-        self.required_permission = "work_order.view" if m and rbac.has_permission_anywhere(m, "work_order.view") else "work_order.view_assigned"
+        self.required_permission = "work_order.view" if m and rbac.has_permission_anywhere(m, "work_order.view") else PERM_WO_VIEW_ASSIGNED
         return super().dispatch(request, *args, **kwargs)
 
     def get(self, request):
@@ -223,7 +224,7 @@ class WorkOrderListView(TenantPermissionMixin, View):
 
 
 class MyJobsView(TenantPermissionMixin, View):
-    required_permission = "work_order.view_assigned"
+    required_permission = PERM_WO_VIEW_ASSIGNED
     template_name = "workorder/mine.html"
 
     def get(self, request):
@@ -265,7 +266,7 @@ class ScheduleBoardView(TenantPermissionMixin, View):
 
     def dispatch(self, request, *args, **kwargs):
         m = getattr(request, "membership", None)
-        self.required_permission = "work_order.view" if m and rbac.has_permission_anywhere(m, "work_order.view") else "work_order.view_assigned"
+        self.required_permission = "work_order.view" if m and rbac.has_permission_anywhere(m, "work_order.view") else PERM_WO_VIEW_ASSIGNED
         return super().dispatch(request, *args, **kwargs)
 
     def get(self, request):
@@ -274,7 +275,7 @@ class ScheduleBoardView(TenantPermissionMixin, View):
         from apps.sites.models import Site
         visible_site_list = [site for site in Site.objects.for_organization(request.organization)
                              if rbac.has_permission(request.membership, "work_order.view", site) or
-                             rbac.has_permission(request.membership, "work_order.view_assigned", site)]
+                             rbac.has_permission(request.membership, PERM_WO_VIEW_ASSIGNED, site)]
         site_ids = [site.pk for site in visible_site_list]
         board_statuses = [WorkOrder.Status.PLANNED, WorkOrder.Status.ASSIGNED,
                           WorkOrder.Status.DISPATCHED, WorkOrder.Status.IN_PROGRESS, WorkOrder.Status.ON_HOLD]
@@ -830,7 +831,7 @@ class WorkOrderEditView(TenantPermissionMixin, View):
 class WorkOrderDetailView(TenantPermissionMixin, View):
     def dispatch(self, request, *args, **kwargs):
         m = getattr(request, "membership", None)
-        self.required_permission = "work_order.view" if m and rbac.has_permission_anywhere(m, "work_order.view") else "work_order.view_assigned"
+        self.required_permission = "work_order.view" if m and rbac.has_permission_anywhere(m, "work_order.view") else PERM_WO_VIEW_ASSIGNED
         response = super().dispatch(request, *args, **kwargs)
         return response
 
@@ -994,14 +995,14 @@ def _work_order_tab_context(wo, membership, tab):
 class WorkOrderChecklistExecuteView(TenantPermissionMixin, View):
     """Initiates or resumes M08 checklist execution for a work order."""
 
-    required_permission = "work_order.view_assigned"
+    required_permission = PERM_WO_VIEW_ASSIGNED
 
     def dispatch(self, request, *args, **kwargs):
         m = getattr(request, "membership", None)
         self.required_permission = (
             "work_order.view"
             if m and rbac.has_permission_anywhere(m, "work_order.view")
-            else "work_order.view_assigned"
+            else PERM_WO_VIEW_ASSIGNED
         )
         return super().dispatch(request, *args, **kwargs)
 
@@ -1108,7 +1109,7 @@ class WorkOrderTabView(TenantPermissionMixin, View):
 
     def dispatch(self, request, *args, **kwargs):
         m = getattr(request, "membership", None)
-        self.required_permission = "work_order.view" if m and rbac.has_permission_anywhere(m, "work_order.view") else "work_order.view_assigned"
+        self.required_permission = "work_order.view" if m and rbac.has_permission_anywhere(m, "work_order.view") else PERM_WO_VIEW_ASSIGNED
         return super().dispatch(request, *args, **kwargs)
 
     def get(self, request, pk, tab):

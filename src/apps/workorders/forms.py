@@ -16,6 +16,59 @@ from apps.ui.forms import BootstrapFormMixin, validate_work_text
 from .assignment_rules import eligible_technicians
 from .models import WorkOrder
 
+DATETIME_LOCAL_FMT = "%Y-%m-%dT%H:%M"
+ERR_PLANNED_START_PAST = "Planned start date cannot be in the past."
+
+
+def _validate_planned_schedule(form, cleaned, *, end_after_start_msg: str) -> None:
+    """Validate planned_start, planned_end, due_at, and estimated_hours against the work order."""
+    start, end, due = cleaned.get("planned_start"), cleaned.get("planned_end"), cleaned.get("due_at")
+    work_order = getattr(form, "work_order", None)
+    if start:
+        today = timezone.localdate()
+        start_local = timezone.localtime(start) if timezone.is_aware(start) else start
+        start_date = start_local.date()
+
+        source_req = getattr(work_order, "source_request", None) if work_order else None
+        is_incident = bool(
+            work_order
+            and (
+                work_order.source_type == WorkOrder.SourceType.INCIDENT
+                or (source_req and getattr(source_req, "kind", "") == "INCIDENT")
+            )
+        )
+
+        if is_incident and source_req:
+            inc_dt = source_req.occurred_at or source_req.created_at
+            if inc_dt:
+                inc_local = timezone.localtime(inc_dt) if timezone.is_aware(inc_dt) else inc_dt
+                inc_date = inc_local.date()
+                p_start, i_dt = start, inc_dt
+                if timezone.is_aware(p_start) and timezone.is_naive(i_dt):
+                    i_dt = timezone.make_aware(i_dt)
+                elif timezone.is_naive(p_start) and timezone.is_aware(i_dt):
+                    p_start = timezone.make_aware(p_start)
+                if p_start < i_dt - timedelta(minutes=1) or start_date < inc_date:
+                    form.add_error("planned_start", "Planned start cannot be earlier than the incident logged date.")
+                elif start_date < today and start_date != inc_date:
+                    form.add_error("planned_start", ERR_PLANNED_START_PAST)
+        elif work_order and start_date < today:
+            form.add_error("planned_start", ERR_PLANNED_START_PAST)
+
+    if start and end and end <= start:
+        form.add_error("planned_end", end_after_start_msg)
+    if due and end and due < end:
+        form.add_error("due_at", "Due date must be on or after planned end.")
+    if due and start and due <= start:
+        form.add_error("due_at", "Due date must be later than planned start.")
+    hours = cleaned.get("estimated_hours")
+    if hours is not None and hours <= 0:
+        form.add_error("estimated_hours", "Estimated hours must be greater than zero.")
+    elif start and end and end > start and hours is not None:
+        available_hours = Decimal(str((end - start).total_seconds())) / Decimal("3600")
+        if hours > available_hours:
+            form.add_error("estimated_hours", "Estimated hours cannot exceed the planned start-to-end window.")
+
 
 class DataAttributeSelect(forms.Select):
     """Select widget that exposes safe foreign-key metadata for form ergonomics only."""
@@ -199,7 +252,7 @@ def _configure_schedule_widget_bounds(form, work_order) -> None:
         else:
             form.initial["planned_start"] = now_local
     min_dt = incident_dt if incident_dt else timezone.now()
-    min_str = timezone.localtime(min_dt).strftime("%Y-%m-%dT%H:%M")
+    min_str = timezone.localtime(min_dt).strftime(DATETIME_LOCAL_FMT)
     form.fields["planned_start"].widget.attrs.setdefault("min", min_str)
     form.fields["planned_end"].widget.attrs.setdefault("min", min_str)
     form.fields["due_at"].widget.attrs.setdefault("min", min_str)
@@ -218,12 +271,12 @@ class EditWorkOrderForm(BootstrapFormMixin, forms.Form):
     description = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 3}))
     work_type = forms.ChoiceField(choices=[("", "Not set"), *WorkOrder.WorkType.choices], required=False)
     priority = forms.ChoiceField(choices=[("", "Not set"), *WorkOrder.Priority.choices], required=False)
-    planned_start = forms.DateTimeField(required=False, input_formats=["%Y-%m-%dT%H:%M"],
-                                        widget=forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}))
-    planned_end = forms.DateTimeField(required=False, input_formats=["%Y-%m-%dT%H:%M"],
-                                      widget=forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}))
-    due_at = forms.DateTimeField(required=False, input_formats=["%Y-%m-%dT%H:%M"],
-                                 widget=forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}))
+    planned_start = forms.DateTimeField(required=False, input_formats=[DATETIME_LOCAL_FMT],
+                                        widget=forms.DateTimeInput(format=DATETIME_LOCAL_FMT, attrs={"type": "datetime-local"}))
+    planned_end = forms.DateTimeField(required=False, input_formats=[DATETIME_LOCAL_FMT],
+                                      widget=forms.DateTimeInput(format=DATETIME_LOCAL_FMT, attrs={"type": "datetime-local"}))
+    due_at = forms.DateTimeField(required=False, input_formats=[DATETIME_LOCAL_FMT],
+                                 widget=forms.DateTimeInput(format=DATETIME_LOCAL_FMT, attrs={"type": "datetime-local"}))
     estimated_hours = forms.DecimalField(max_digits=6, decimal_places=2, min_value=0.01, required=False)
 
     def __init__(self, *args, membership, work_order, **kwargs):
@@ -303,54 +356,7 @@ class EditWorkOrderForm(BootstrapFormMixin, forms.Form):
             self.add_error("asset", "Invalid asset for the selected site.")
         if component and asset and component.parent_id != asset.pk:
             self.add_error("component", "Invalid component for the selected asset.")
-        start, end, due = cleaned.get("planned_start"), cleaned.get("planned_end"), cleaned.get("due_at")
-        if start:
-            today = timezone.localdate()
-            start_local = timezone.localtime(start) if timezone.is_aware(start) else start
-            start_date = start_local.date()
-
-            source_req = getattr(self.work_order, "source_request", None) if self.work_order else None
-            is_incident = (
-                self.work_order
-                and (
-                    self.work_order.source_type == WorkOrder.SourceType.INCIDENT
-                    or (source_req and getattr(source_req, "kind", "") == "INCIDENT")
-                )
-            )
-
-            if is_incident and source_req:
-                inc_dt = source_req.occurred_at or source_req.created_at
-                if inc_dt:
-                    inc_local = timezone.localtime(inc_dt) if timezone.is_aware(inc_dt) else inc_dt
-                    inc_date = inc_local.date()
-                    p_start = start
-                    i_dt = inc_dt
-                    if timezone.is_aware(p_start) and timezone.is_naive(i_dt):
-                        i_dt = timezone.make_aware(i_dt)
-                    elif timezone.is_naive(p_start) and timezone.is_aware(i_dt):
-                        p_start = timezone.make_aware(p_start)
-                    if p_start < i_dt - timedelta(minutes=1):
-                        self.add_error("planned_start", "Planned start cannot be earlier than the incident logged date.")
-                    elif start_date < inc_date:
-                        self.add_error("planned_start", "Planned start cannot be earlier than the incident logged date.")
-                    elif start_date < today and start_date != inc_date:
-                        self.add_error("planned_start", "Planned start date cannot be in the past.")
-            elif self.work_order and start_date < today:
-                self.add_error("planned_start", "Planned start date cannot be in the past.")
-
-        if start and end and end <= start:
-            self.add_error("planned_end", "Planned end must be after planned start.")
-        if due and end and due < end:
-            self.add_error("due_at", "Due date must be on or after planned end.")
-        if due and start and due <= start:
-            self.add_error("due_at", "Due date must be later than planned start.")
-        hours = cleaned.get("estimated_hours")
-        if hours is not None and hours <= 0:
-            self.add_error("estimated_hours", "Estimated hours must be greater than zero.")
-        elif start and end and end > start and hours is not None:
-            available_hours = Decimal(str((end - start).total_seconds())) / Decimal("3600")
-            if hours > available_hours:
-                self.add_error("estimated_hours", "Estimated hours cannot exceed the planned start-to-end window.")
+        _validate_planned_schedule(self, cleaned, end_after_start_msg="Planned end must be after planned start.")
         return cleaned
 
     def clean_description(self):
@@ -365,18 +371,18 @@ class PlanForm(BootstrapFormMixin, forms.Form):
         error_messages={"required": "Choose a work type before planning this work order."})
     priority = forms.ChoiceField(choices=[("", "Choose a priority"), *WorkOrder.Priority.choices], initial="",
         error_messages={"required": "Choose a priority before planning this work order."})
-    planned_start = forms.DateTimeField(label="Planned start", input_formats=["%Y-%m-%dT%H:%M"],
+    planned_start = forms.DateTimeField(label="Planned start", input_formats=[DATETIME_LOCAL_FMT],
         error_messages={"required": "Enter the planned start date and time.",
                         "invalid": "Enter a valid planned start date and time."},
-        widget=forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}))
-    planned_end = forms.DateTimeField(label="Planned end", input_formats=["%Y-%m-%dT%H:%M"],
+        widget=forms.DateTimeInput(format=DATETIME_LOCAL_FMT, attrs={"type": "datetime-local"}))
+    planned_end = forms.DateTimeField(label="Planned end", input_formats=[DATETIME_LOCAL_FMT],
         error_messages={"required": "Enter the planned end date and time.",
                         "invalid": "Enter a valid planned end date and time."},
-        widget=forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}))
-    due_at = forms.DateTimeField(label="Due at", input_formats=["%Y-%m-%dT%H:%M"],
+        widget=forms.DateTimeInput(format=DATETIME_LOCAL_FMT, attrs={"type": "datetime-local"}))
+    due_at = forms.DateTimeField(label="Due at", input_formats=[DATETIME_LOCAL_FMT],
         error_messages={"required": "Enter the due date and time before planning this work order.",
                         "invalid": "Enter a valid due date and time."},
-        widget=forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}))
+        widget=forms.DateTimeInput(format=DATETIME_LOCAL_FMT, attrs={"type": "datetime-local"}))
     estimated_hours = forms.DecimalField(max_digits=6, decimal_places=2, min_value=0.01,
         error_messages={"required": "Enter estimated hours.", "invalid": "Enter estimated hours as a number.",
                         "min_value": "Estimated hours must be greater than zero."},
@@ -423,65 +429,17 @@ class PlanForm(BootstrapFormMixin, forms.Form):
         if self.work_order and not cleaned.get("priority") and self.work_order.priority:
             cleaned["priority"] = self.work_order.priority
             self.errors.pop("priority", None)
-        start, end, due = (cleaned.get("planned_start"), cleaned.get("planned_end"), cleaned.get("due_at"))
-
-        if start:
-            today = timezone.localdate()
-            start_local = timezone.localtime(start) if timezone.is_aware(start) else start
-            start_date = start_local.date()
-
-            source_req = getattr(self.work_order, "source_request", None) if self.work_order else None
-            is_incident = (
-                self.work_order
-                and (
-                    self.work_order.source_type == WorkOrder.SourceType.INCIDENT
-                    or (source_req and getattr(source_req, "kind", "") == "INCIDENT")
-                )
-            )
-
-            if is_incident and source_req:
-                inc_dt = source_req.occurred_at or source_req.created_at
-                if inc_dt:
-                    inc_local = timezone.localtime(inc_dt) if timezone.is_aware(inc_dt) else inc_dt
-                    inc_date = inc_local.date()
-                    p_start = start
-                    i_dt = inc_dt
-                    if timezone.is_aware(p_start) and timezone.is_naive(i_dt):
-                        i_dt = timezone.make_aware(i_dt)
-                    elif timezone.is_naive(p_start) and timezone.is_aware(i_dt):
-                        p_start = timezone.make_aware(p_start)
-                    if p_start < i_dt - timedelta(minutes=1):
-                        self.add_error("planned_start", "Planned start cannot be earlier than the incident logged date.")
-                    elif start_date < inc_date:
-                        self.add_error("planned_start", "Planned start cannot be earlier than the incident logged date.")
-                    elif start_date < today and start_date != inc_date:
-                        self.add_error("planned_start", "Planned start date cannot be in the past.")
-            elif self.work_order and start_date < today:
-                self.add_error("planned_start", "Planned start date cannot be in the past.")
-
-        if start and end and end <= start:
-            self.add_error("planned_end", "Planned end must be later than planned start.")
-        if due and end and due < end:
-            self.add_error("due_at", "Due date must be on or after planned end.")
-        if due and start and due <= start:
-            self.add_error("due_at", "Due date must be later than planned start.")
-        hours = cleaned.get("estimated_hours")
-        if hours is not None and hours <= 0:
-            self.add_error("estimated_hours", "Estimated hours must be greater than zero.")
-        elif start and end and end > start and hours is not None:
-            available_hours = Decimal(str((end - start).total_seconds())) / Decimal("3600")
-            if hours > available_hours:
-                self.add_error("estimated_hours", "Estimated hours cannot exceed the planned start-to-end window.")
+        _validate_planned_schedule(self, cleaned, end_after_start_msg="Planned end must be later than planned start.")
         return cleaned
 
 
 class AssignForm(BootstrapFormMixin, forms.Form):
     assigned_to = forms.ModelChoiceField(queryset=Membership.objects.none(), label="Technician",
                                          empty_label="Select an available technician")
-    scheduled_start = forms.DateTimeField(label="Scheduled start", input_formats=["%Y-%m-%dT%H:%M"],
-        widget=forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}))
-    scheduled_end = forms.DateTimeField(label="Scheduled end", input_formats=["%Y-%m-%dT%H:%M"],
-        widget=forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}))
+    scheduled_start = forms.DateTimeField(label="Scheduled start", input_formats=[DATETIME_LOCAL_FMT],
+        widget=forms.DateTimeInput(format=DATETIME_LOCAL_FMT, attrs={"type": "datetime-local"}))
+    scheduled_end = forms.DateTimeField(label="Scheduled end", input_formats=[DATETIME_LOCAL_FMT],
+        widget=forms.DateTimeInput(format=DATETIME_LOCAL_FMT, attrs={"type": "datetime-local"}))
     expected_version = forms.IntegerField(widget=forms.HiddenInput)
 
     def __init__(self, *args, membership, site, work_order=None, **kwargs):
@@ -618,15 +576,15 @@ class LaborForm(BootstrapFormMixin, forms.Form):
     started_at = forms.DateTimeField(
         label="Start record date time",
         required=False,
-        input_formats=["%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"],
-        widget=forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}),
+        input_formats=[DATETIME_LOCAL_FMT, "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"],
+        widget=forms.DateTimeInput(format=DATETIME_LOCAL_FMT, attrs={"type": "datetime-local"}),
         help_text="Select when the labor work started."
     )
     ended_at = forms.DateTimeField(
         label="End record date time",
         required=False,
-        input_formats=["%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"],
-        widget=forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}),
+        input_formats=[DATETIME_LOCAL_FMT, "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"],
+        widget=forms.DateTimeInput(format=DATETIME_LOCAL_FMT, attrs={"type": "datetime-local"}),
         help_text="Select when the labor work completed."
     )
     description = forms.CharField(

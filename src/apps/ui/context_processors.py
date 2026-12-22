@@ -7,6 +7,15 @@ from apps.tenancy import selectors
 
 from .utils import is_client_membership
 
+PREFIX_PORTAL_ACCOUNTS = "/app/portal/accounts"
+LABEL_PORTAL_ACCOUNTS = "Portal Accounts"
+ROUTE_PORTAL_ACCOUNTS = "portal:accounts_list"
+SECTION_FIELD_EXECUTION = "Field Execution"
+PERM_INSPECTION_VIEW = "inspection.view"
+PREFIX_PLATFORM_OVERVIEW = "/platform/overview"
+ROUTE_PLATFORM_OVERVIEW = "platform_admin:overview"
+LABEL_MY_PROFILE = "My Profile"
+
 
 def _resolve_active(sections, req_path):
     """Marks the single most specific matching nav item as active."""
@@ -137,7 +146,7 @@ def _build_tenant_nav(membership, is_owner):
         ]
         if is_owner or rbac.has_permission_anywhere(membership, "portal.manage"):
             admin_items.append(
-                {"label": "Portal Accounts", "url": _safe_reverse("portal:accounts_list"), "icon": "people", "match_prefix": "/app/portal/accounts"}
+                {"label": LABEL_PORTAL_ACCOUNTS, "url": _safe_reverse(ROUTE_PORTAL_ACCOUNTS), "icon": "people", "match_prefix": PREFIX_PORTAL_ACCOUNTS}
             )
         sections["Administration"] = admin_items
 
@@ -180,16 +189,16 @@ def _build_tenant_nav(membership, is_owner):
         ]
 
     elif role_keys & {"technician", "field_technician"}:
-        sections["Field Execution"] = [
+        sections[SECTION_FIELD_EXECUTION] = [
             {"label": "My Assigned Jobs", "url": _safe_reverse("workspace:my_jobs"), "icon": "wrench", "match_prefix": "/app/workspace"},
             {"label": "All Work Orders", "url": _safe_reverse("workorders:list"), "icon": "clipboard-check", "match_prefix": "/app/work-orders"},
             {"label": "My Work Cockpit", "url": _safe_reverse("dashboards:my_work"), "icon": "activity", "match_prefix": "/app/dashboards/my-work"},
         ]
-        if rbac.has_permission_anywhere(membership, "inspection.view"):
-            sections["Field Execution"].append(
+        if rbac.has_permission_anywhere(membership, PERM_INSPECTION_VIEW):
+            sections[SECTION_FIELD_EXECUTION].append(
                 {"label": "My Inspections", "url": _safe_reverse("checklists:inspections"), "icon": "list-check", "match_prefix": "/app/inspections"}
             )
-        sections["Field Execution"].append(
+        sections[SECTION_FIELD_EXECUTION].append(
             {"label": "My Profile & Shift", "url": _safe_reverse("workspace:my_profile"), "icon": "user", "match_prefix": "/app/workspace/profile"}
         )
         field_tools = [
@@ -262,7 +271,7 @@ def _build_tenant_nav(membership, is_owner):
             ops_items.append({"label": "Work Orders", "url": _safe_reverse("workorders:list"), "icon": "clipboard-check", "match_prefix": "/app/work-orders"})
         if rbac.has_permission_anywhere(membership, "checklist.view"):
             ops_items.append({"label": "Checklists", "url": _safe_reverse("checklists:list"), "icon": "list-check", "match_prefix": "/app/checklists"})
-        if rbac.has_permission_anywhere(membership, "inspection.view"):
+        if rbac.has_permission_anywhere(membership, PERM_INSPECTION_VIEW):
             ops_items.append({"label": "Inspections", "url": _safe_reverse("checklists:inspections"), "icon": "clipboard", "match_prefix": "/app/inspections", "match_prefixes": ["/app/inspections", "/app/findings"]})
         if ops_items:
             sections["Operations"] = ops_items
@@ -311,7 +320,7 @@ def _build_tenant_nav(membership, is_owner):
             ops_items.append({"label": "Incident Dashboard", "url": _safe_reverse("incidents:dashboard"), "icon": "activity", "match_prefix": "/app/incidents/dashboard"})
         if rbac.has_permission_anywhere(membership, "work_order.view"):
             ops_items.append({"label": "Work Orders", "url": _safe_reverse("workorders:list"), "icon": "clipboard-check", "match_prefix": "/app/work-orders"})
-        if rbac.has_permission_anywhere(membership, "inspection.view"):
+        if rbac.has_permission_anywhere(membership, PERM_INSPECTION_VIEW):
             ops_items.append({"label": "Inspections", "url": _safe_reverse("checklists:inspections"), "icon": "clipboard", "match_prefix": "/app/inspections", "match_prefixes": ["/app/inspections", "/app/findings"]})
         if ops_items:
             sections["Operations"] = ops_items
@@ -341,7 +350,7 @@ def _build_tenant_nav(membership, is_owner):
             {"label": "Incidents & Requests", "url": _safe_reverse("incidents:list"), "icon": "bell", "match_prefix": "/app/incidents"},
             {"label": "Incident Dashboard", "url": _safe_reverse("incidents:dashboard"), "icon": "activity", "match_prefix": "/app/incidents/dashboard"},
             {"label": "SLA & Escalation", "url": _safe_reverse("sla:trackings"), "icon": "clock", "match_prefix": "/app/sla", "match_prefixes": ["/app/sla", "/app/sla/trackings", "/app/sla/profiles", "/app/sla/breaches", "/app/sla/process"]},
-            {"label": "Portal Accounts", "url": _safe_reverse("portal:accounts_list"), "icon": "people", "match_prefix": "/app/portal/accounts"},
+            {"label": LABEL_PORTAL_ACCOUNTS, "url": _safe_reverse(ROUTE_PORTAL_ACCOUNTS), "icon": "people", "match_prefix": PREFIX_PORTAL_ACCOUNTS},
         ]
         sections["Commercial"] = [
             {"label": "Warranties & contracts", "url": _safe_reverse("contracts:agreements"), "icon": "shield", "match_prefix": "/app/contracts/agreements", "match_prefixes": ["/app/contracts/agreements", "/app/contracts"]},
@@ -425,7 +434,7 @@ def _build_tenant_nav(membership, is_owner):
         if rbac.has_permission_anywhere(membership, "user.view") and rbac.has_permission_anywhere(membership, "work_order.view"):
             admin_items.append({"label": "Technicians & Shifts", "url": _safe_reverse("workspace:technician_list"), "icon": "people", "match_prefix": "/app/workspace/technicians", "match_prefixes": ["/app/workspace/technicians", "/app/workspace/shifts"]})
         if rbac.has_permission_anywhere(membership, "portal.manage"):
-            admin_items.append({"label": "Portal Accounts", "url": _safe_reverse("portal:accounts_list"), "icon": "people", "match_prefix": "/app/portal/accounts"})
+            admin_items.append({"label": LABEL_PORTAL_ACCOUNTS, "url": _safe_reverse(ROUTE_PORTAL_ACCOUNTS), "icon": "people", "match_prefix": PREFIX_PORTAL_ACCOUNTS})
         if admin_items:
             sections["Administration"] = admin_items
 
@@ -435,13 +444,13 @@ def _build_tenant_nav(membership, is_owner):
 def _build_breadcrumbs(request):
     """Generates structured breadcrumbs and back URL for sub-screens across all modules."""
     path = getattr(request, "path", "").rstrip("/")
-    if not path or path in ("/app", "/app/portal", "/platform", "/platform/overview"):
+    if not path or path in ("/app", "/app/portal", "/platform", PREFIX_PLATFORM_OVERVIEW):
         return [], None
 
     crumbs = []
     user = getattr(request, "user", None)
     if getattr(user, "is_platform_admin", False) and not getattr(request, "membership", None):
-        crumbs.append({"label": "Platform Overview", "url": _safe_reverse("platform_admin:overview")})
+        crumbs.append({"label": "Platform Overview", "url": _safe_reverse(ROUTE_PLATFORM_OVERVIEW)})
     elif getattr(request, "membership", None) and is_client_membership(request.membership):
         crumbs.append({"label": "Portal", "url": _safe_reverse("portal:dashboard")})
     else:
@@ -478,7 +487,7 @@ def _build_breadcrumbs(request):
         ("/app/workspace/technicians", "Technicians & Shifts", "workspace:technician_list"),
         ("/app/workspace/shifts", "Shifts", "workspace:shift_list"),
         ("/app/workspace/my-jobs", "My Jobs", "workspace:my_jobs"),
-        ("/app/workspace/profile", "My Profile", "workspace:my_profile"),
+        ("/app/workspace/profile", LABEL_MY_PROFILE, "workspace:my_profile"),
         ("/app/workspace", "Technician Workspace", "workspace:my_jobs"),
         ("/app/organization", "Organization", "tenancy:organization"),
         ("/app/users", "Users Directory", "tenancy:members"),
@@ -497,11 +506,11 @@ def _build_breadcrumbs(request):
         ("/app/portal/scan", "Scan QR", "portal:scan"),
         ("/app/portal", "Client Portal", "portal:dashboard"),
         ("/accounts/password-change", "Change Password", "accounts:password_change"),
-        ("/accounts/profile", "My Profile", "accounts:profile"),
+        ("/accounts/profile", LABEL_MY_PROFILE, "accounts:profile"),
         ("/platform/organizations", "Organizations", "platform_admin:organizations"),
         ("/platform/audit", "Platform Audit Trail", "platform_admin:audit"),
         ("/platform/incidents", "Incident Dashboard", "platform_admin:incident_dashboard"),
-        ("/platform/overview", "Platform Overview", "platform_admin:overview"),
+        (PREFIX_PLATFORM_OVERVIEW, "Platform Overview", ROUTE_PLATFORM_OVERVIEW),
     ]
 
     matched_mod = None
@@ -517,7 +526,7 @@ def _build_breadcrumbs(request):
             if prefix == "/accounts/password-change":
                 profile_url = _safe_reverse("accounts:profile")
                 if profile_url:
-                    crumbs.append({"label": "My Profile", "url": profile_url})
+                    crumbs.append({"label": LABEL_MY_PROFILE, "url": profile_url})
             crumbs.append({"label": label, "url": None})
         else:
             crumbs.append({"label": label, "url": url})
@@ -601,7 +610,7 @@ def shell(request):
     if getattr(user, "is_platform_admin", False):
         sections = {
             "Platform Governance": [
-                {"label": "Overview", "url": _safe_reverse("platform_admin:overview"), "icon": "grid", "match_prefix": "/platform/overview", "match_prefixes": ["/platform/overview", "/app"]},
+                {"label": "Overview", "url": _safe_reverse(ROUTE_PLATFORM_OVERVIEW), "icon": "grid", "match_prefix": PREFIX_PLATFORM_OVERVIEW, "match_prefixes": [PREFIX_PLATFORM_OVERVIEW, "/app"]},
                 {"label": "Organizations", "url": _safe_reverse("platform_admin:organizations"), "icon": "building", "match_prefix": "/platform/organizations"},
                 {"label": "Platform Audit Trail", "url": _safe_reverse("platform_admin:audit"), "icon": "shield", "match_prefix": "/platform/audit"},
             ]

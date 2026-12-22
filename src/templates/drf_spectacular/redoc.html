@@ -1,5 +1,5 @@
 {% load static %}<!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
     {% block head %}
     <title>{{ title|default:"Redoc" }}</title>
@@ -13,11 +13,12 @@
   <body>
     {% block body %}
     {% if settings %}
-    <div id="redoc-container"></div>
+    <div id="redoc-container" data-settings="{{ settings }}"></div>
     <script nonce="{{ request.csp_nonce|default:csp_nonce }}" src="{% static 'lib/redoc/redoc.standalone.js' %}"></script>
     <script nonce="{{ request.csp_nonce|default:csp_nonce }}">
-      const redocSettings = {{ settings|safe }};
-      Redoc.init("{{ schema_url|escapejs }}", redocSettings, document.getElementById('redoc-container'))
+      const redocContainer = document.getElementById('redoc-container');
+      const redocSettings = JSON.parse(redocContainer.dataset.settings);
+      Redoc.init("{{ schema_url|escapejs }}", redocSettings, redocContainer)
     </script>
     {% else %}
     <redoc spec-url="{{ schema_url }}"></redoc>

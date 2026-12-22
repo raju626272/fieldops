@@ -12,6 +12,9 @@ PENDING = "PENDING"
 IN_PROGRESS = "IN_PROGRESS"
 COMPLETED = "COMPLETED"
 FAILED = "FAILED"
+MSG_NO_CHECKLIST = "No checklist is required."
+MSG_CHECKLIST_VALIDATED = "Checklist validated."
+MSG_CHECKLIST_REQUIRED = "Checklist completion is required before completing this work order."
 
 # Work-type policy is M06 configuration until it is supplied by M08.
 WORK_TYPE_REQUIREMENTS = {
@@ -90,11 +93,11 @@ def create_checklist_reference(work_order):
 
 def get_checklist_status(work_order):
     if not work_order.checklist_required:
-        return ChecklistResult(False, NOT_REQUIRED, True, message="No checklist is required.")
+        return ChecklistResult(False, NOT_REQUIRED, True, message=MSG_NO_CHECKLIST)
     # 1. Direct provider result (for external providers and boundary mock tests)
     if (work_order.checklist_status == COMPLETED and work_order.checklist_instance_ref
             and work_order.checklist_validation_state == "VALID"):
-        return ChecklistResult(True, COMPLETED, True, message="Checklist validated.")
+        return ChecklistResult(True, COMPLETED, True, message=MSG_CHECKLIST_VALIDATED)
 
     # 2. Check persisted M08 checklist engine (authoritative whenever installed unless external provider ref is pending)
     try:
@@ -134,7 +137,7 @@ def get_checklist_status(work_order):
                             work_order.save(update_fields=["checklist_instance_ref", "checklist_status",
                                                            "checklist_validation_state", "checklist_completed_at",
                                                            "checklist_validated_at", "updated_at"])
-                        return ChecklistResult(True, COMPLETED, True, message="Checklist validated.")
+                        return ChecklistResult(True, COMPLETED, True, message=MSG_CHECKLIST_VALIDATED)
                     else:
                         return ChecklistResult(True, FAILED, False, message="Checklist has unresolved issues: " + "; ".join(blockers))
                 elif insp.status == IN_PROGRESS:
@@ -145,7 +148,7 @@ def get_checklist_status(work_order):
             elif not work_order.checklist_instance_ref:
                 blockers = m08_checklist_blockers(work_order, inspections=inspections)
                 if not blockers:
-                    return ChecklistResult(False, NOT_REQUIRED, True, message="No checklist is required.")
+                    return ChecklistResult(False, NOT_REQUIRED, True, message=MSG_NO_CHECKLIST)
                 return ChecklistResult(
                     True,
                     PENDING,
@@ -251,13 +254,148 @@ def _get_cached_org_templates(org):
     return templates
 
 
-def get_checklist_summaries(org, work_orders) -> dict:
-    """Batch read-only checklist summaries for a page of work orders in O(1) queries (zero writes)."""
+def _resolve_fast_checklist_summary(wo):
+    if not wo.checklist_required:
+        return _format_summary(wo, ChecklistResult(False, NOT_REQUIRED, True, message=MSG_NO_CHECKLIST))
+    if (
+        wo.checklist_status == COMPLETED
+        and wo.checklist_instance_ref
+        and wo.checklist_validation_state == "VALID"
+    ):
+        return _format_summary(wo, ChecklistResult(True, COMPLETED, True, message=MSG_CHECKLIST_VALIDATED))
+    return None
+
+
+def _load_inspections_by_wo(org, unresolved_ids: list) -> dict:
     from collections import defaultdict
+
+    from apps.checklists.models import Inspection
+
+    inspections_by_wo = defaultdict(list)
+    for insp in (
+        Inspection.objects.for_organization(org)
+        .filter(work_order_id__in=unresolved_ids)
+        .select_related("template")
+        .only(
+            "id",
+            "work_order_id",
+            "status",
+            "started_at",
+            "template__id",
+            "template__key",
+            "template__name",
+            "template__is_required",
+            "template__status",
+        )
+        .order_by("-started_at")
+    ):
+        inspections_by_wo[insp.work_order_id].append(insp)
+    return inspections_by_wo
+
+
+def _load_pm_checklist_keys(org, unresolved: list, active_templates: list) -> dict:
     from uuid import UUID
 
     from django.apps import apps
 
+    pm_wos = [w for w in unresolved if getattr(w, "source_type", "") in ("PREVENTIVE_MAINTENANCE", "PM")]
+    if not (pm_wos and active_templates and apps.is_installed("apps.maintenance")):
+        return {}
+    from apps.maintenance.models import MaintenanceCycle
+
+    raw_pm = dict(
+        MaintenanceCycle.objects.for_organization(org)
+        .filter(work_order__in=pm_wos)
+        .exclude(schedule__plan__checklist_key="")
+        .values_list("work_order_id", "schedule__plan__checklist_key")
+    )
+    pm_keys = {}
+    for wo_id, raw_key in raw_pm.items():
+        try:
+            pm_keys[wo_id] = str(UUID(str(raw_key)))
+        except (ValueError, TypeError, AttributeError):
+            continue
+    return pm_keys
+
+
+def _missing_template_blocker(template, wo_insps: list) -> str | None:
+    if any(i.template.key == template.key and i.status == COMPLETED for i in wo_insps):
+        return None
+    has_any = any(i.template.key == template.key for i in wo_insps)
+    suffix = "is not completed." if has_any else "has not been started."
+    return f"Required checklist '{template.name}' {suffix}"
+
+
+def _collect_wo_checklist_blockers(wo, wo_insps: list, active_templates: list, pm_key: str | None, active_status: str) -> list:
+    req_templates = [
+        t for t in active_templates
+        if (t.is_required and t.work_type in ("", wo.work_type))
+        or (pm_key and str(t.key) == pm_key)
+    ]
+    blockers = [
+        msg
+        for t in req_templates
+        if (msg := _missing_template_blocker(t, wo_insps)) is not None
+    ]
+    blockers.extend(
+        f"Required checklist '{i.template.name}' is not completed."
+        for i in wo_insps
+        if i.status != COMPLETED and i.template.is_required and i.template.status != active_status
+    )
+    return list(dict.fromkeys(blockers))
+
+
+def _summarize_wo_from_inspections(wo, insp, blockers: list, instance_refs: dict) -> dict | None:
+    if insp is None:
+        if not blockers:
+            return _format_summary(wo, ChecklistResult(False, NOT_REQUIRED, True, message=MSG_NO_CHECKLIST))
+        res = ChecklistResult(
+            True, PENDING, False,
+            message=f"{MSG_CHECKLIST_REQUIRED[:-1]}: {'; '.join(blockers)}",
+        )
+        return _format_summary(wo, res)
+
+    instance_ref = wo.checklist_instance_ref or str(insp.pk)
+    instance_refs[wo.pk] = instance_ref
+    if insp.status == COMPLETED:
+        if not blockers:
+            res = ChecklistResult(True, COMPLETED, True, message=MSG_CHECKLIST_VALIDATED)
+            return _format_summary(wo, res, instance_ref=instance_ref, validation_state="VALID")
+        res = ChecklistResult(True, FAILED, False, message="Checklist has unresolved issues: " + "; ".join(blockers))
+        return _format_summary(wo, res, instance_ref=instance_ref)
+    if insp.status == IN_PROGRESS:
+        res = ChecklistResult(True, IN_PROGRESS, False, message=MSG_CHECKLIST_REQUIRED)
+        return _format_summary(wo, res, instance_ref=instance_ref)
+    return None
+
+
+def _populate_m08_summaries(org, unresolved: list, out: dict, instance_refs: dict) -> set:
+    from django.apps import apps
+
+    m08_handled: set = set()
+    if not apps.is_installed("apps.checklists"):
+        return m08_handled
+    from apps.checklists.workflow import ACTIVE
+
+    org_templates = _get_cached_org_templates(org)
+    active_templates = [t for t in org_templates if t.status == ACTIVE]
+    inspections_by_wo = _load_inspections_by_wo(org, [wo.pk for wo in unresolved]) if org_templates else {}
+    pm_keys = _load_pm_checklist_keys(org, unresolved, active_templates)
+
+    for wo in unresolved:
+        wo_insps = inspections_by_wo.get(wo.pk, [])
+        if not wo_insps and wo.checklist_instance_ref and not active_templates:
+            continue
+        blockers = _collect_wo_checklist_blockers(wo, wo_insps, active_templates, pm_keys.get(wo.pk), ACTIVE)
+        summary = _summarize_wo_from_inspections(wo, wo_insps[0] if wo_insps else None, blockers, instance_refs)
+        if summary is not None:
+            out[wo.pk] = summary
+            m08_handled.add(wo.pk)
+    return m08_handled
+
+
+def get_checklist_summaries(org, work_orders) -> dict:
+    """Batch read-only checklist summaries for a page of work orders in O(1) queries (zero writes)."""
     wos = list(work_orders)
     if not wos:
         return {}
@@ -265,141 +403,27 @@ def get_checklist_summaries(org, work_orders) -> dict:
     out = {}
     unresolved = []
     for wo in wos:
-        if not wo.checklist_required:
-            out[wo.pk] = _format_summary(
-                wo, ChecklistResult(False, NOT_REQUIRED, True, message="No checklist is required.")
-            )
-        elif (
-            wo.checklist_status == COMPLETED
-            and wo.checklist_instance_ref
-            and wo.checklist_validation_state == "VALID"
-        ):
-            out[wo.pk] = _format_summary(
-                wo, ChecklistResult(True, COMPLETED, True, message="Checklist validated.")
-            )
+        fast = _resolve_fast_checklist_summary(wo)
+        if fast is not None:
+            out[wo.pk] = fast
         else:
             unresolved.append(wo)
 
     if not unresolved:
         return out
 
-    m08_handled: set = set()
     instance_refs: dict = {}
     try:
-        if apps.is_installed("apps.checklists"):
-            from apps.checklists.models import Inspection
-            from apps.checklists.workflow import ACTIVE
-
-            unresolved_ids = [wo.pk for wo in unresolved]
-            org_templates = _get_cached_org_templates(org)
-            active_templates = [t for t in org_templates if t.status == ACTIVE]
-            inspections_by_wo = defaultdict(list)
-            if org_templates:
-                for insp in (
-                    Inspection.objects.for_organization(org)
-                    .filter(work_order_id__in=unresolved_ids)
-                    .select_related("template")
-                    .only(
-                        "id",
-                        "work_order_id",
-                        "status",
-                        "started_at",
-                        "template__id",
-                        "template__key",
-                        "template__name",
-                        "template__is_required",
-                        "template__status",
-                    )
-                    .order_by("-started_at")
-                ):
-                    inspections_by_wo[insp.work_order_id].append(insp)
-
-            pm_wos = [w for w in unresolved if getattr(w, "source_type", "") in ("PREVENTIVE_MAINTENANCE", "PM")]
-            pm_keys = {}
-            if pm_wos and active_templates and apps.is_installed("apps.maintenance"):
-                from apps.maintenance.models import MaintenanceCycle
-
-                raw_pm = dict(
-                    MaintenanceCycle.objects.for_organization(org)
-                    .filter(work_order__in=pm_wos)
-                    .exclude(schedule__plan__checklist_key="")
-                    .values_list("work_order_id", "schedule__plan__checklist_key")
-                )
-                for wo_id, raw_key in raw_pm.items():
-                    try:
-                        pm_keys[wo_id] = str(UUID(str(raw_key)))
-                    except (ValueError, TypeError, AttributeError):
-                        continue
-
-            for wo in unresolved:
-                wo_insps = inspections_by_wo.get(wo.pk, [])
-                if not wo_insps and wo.checklist_instance_ref and not active_templates:
-                    continue
-                pm_key = pm_keys.get(wo.pk)
-                req_templates = [
-                    t for t in active_templates
-                    if (t.is_required and t.work_type in ("", wo.work_type))
-                    or (pm_key and str(t.key) == pm_key)
-                ]
-                blockers = []
-                for t in req_templates:
-                    done = [i for i in wo_insps if i.template.key == t.key and i.status == COMPLETED]
-                    if not done:
-                        running = [i for i in wo_insps if i.template.key == t.key]
-                        blockers.append(
-                            f"Required checklist '{t.name}' is not completed."
-                            if running
-                            else f"Required checklist '{t.name}' has not been started."
-                        )
-                for i in wo_insps:
-                    if i.status != COMPLETED and i.template.is_required and i.template.status != ACTIVE:
-                        blockers.append(f"Required checklist '{i.template.name}' is not completed.")
-                blockers = list(dict.fromkeys(blockers))
-
-                insp = wo_insps[0] if wo_insps else None
-                if insp:
-                    instance_refs[wo.pk] = wo.checklist_instance_ref or str(insp.pk)
-                    if insp.status == COMPLETED:
-                        if not blockers:
-                            res = ChecklistResult(True, COMPLETED, True, message="Checklist validated.")
-                            out[wo.pk] = _format_summary(
-                                wo, res, instance_ref=instance_refs[wo.pk], validation_state="VALID"
-                            )
-                        else:
-                            res = ChecklistResult(
-                                True, FAILED, False,
-                                message="Checklist has unresolved issues: " + "; ".join(blockers),
-                            )
-                            out[wo.pk] = _format_summary(wo, res, instance_ref=instance_refs[wo.pk])
-                        m08_handled.add(wo.pk)
-                    elif insp.status == IN_PROGRESS:
-                        res = ChecklistResult(
-                            True, IN_PROGRESS, False,
-                            message="Checklist completion is required before completing this work order.",
-                        )
-                        out[wo.pk] = _format_summary(wo, res, instance_ref=instance_refs[wo.pk])
-                        m08_handled.add(wo.pk)
-                else:
-                    if not blockers:
-                        res = ChecklistResult(False, NOT_REQUIRED, True, message="No checklist is required.")
-                    else:
-                        res = ChecklistResult(
-                            True, PENDING, False,
-                            message=f"Checklist completion is required before completing this work order: {'; '.join(blockers)}",
-                        )
-                    out[wo.pk] = _format_summary(wo, res)
-                    m08_handled.add(wo.pk)
+        m08_handled = _populate_m08_summaries(org, unresolved, out, instance_refs)
     except Exception:
-        pass
+        m08_handled = set()
 
+    valid_statuses = {PENDING, IN_PROGRESS, FAILED, COMPLETED}
     for wo in unresolved:
         if wo.pk in m08_handled:
             continue
-        st = wo.checklist_status if wo.checklist_status in {PENDING, IN_PROGRESS, FAILED, COMPLETED} else PENDING
-        res = ChecklistResult(
-            True, st, False,
-            message="Checklist completion is required before completing this work order.",
-        )
+        st = wo.checklist_status if wo.checklist_status in valid_statuses else PENDING
+        res = ChecklistResult(True, st, False, message=MSG_CHECKLIST_REQUIRED)
         out[wo.pk] = _format_summary(wo, res, instance_ref=instance_refs.get(wo.pk))
 
     return out

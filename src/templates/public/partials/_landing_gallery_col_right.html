@@ -1,0 +1,43 @@
+{% load static %}
+<div class="fx-gallery-card"{% if aria_hidden %} aria-hidden="true"{% endif %}>
+  <div class="fx-gallery-card-img-wrap">
+    <img src="{% static 'images/workflow-asset-management.webp' %}" alt="Asset Management" class="fx-gallery-card-img" />
+    <div class="fx-gallery-telemetry-pill">
+      <span class="fx-telemetry-title">Asset Health 92%</span>
+      <span class="fx-telemetry-sub"><span class="fx-telemetry-dot"></span> Operational</span>
+    </div>
+  </div>
+  <div class="mt-2">
+    <div class="text-warning small text-uppercase fw-bold font-monospace" style="font-size: 9.5px">ASSET MANAGEMENT</div>
+    <h4 class="text-white fw-bold mb-1" style="font-size: 14px">Complete Asset Visibility</h4>
+    <p class="text-white-50 small mb-0" style="font-size: 11.5px">Monitor asset health, uptime and maintenance history</p>
+  </div>
+</div>
+<div class="fx-gallery-card"{% if aria_hidden %} aria-hidden="true"{% endif %}>
+  <div class="fx-gallery-card-img-wrap">
+    <img src="{% static 'images/workflow-inventory-management.webp' %}" alt="Inventory Management" class="fx-gallery-card-img" />
+    <div class="fx-gallery-telemetry-pill">
+      <span class="fx-telemetry-title" data-fx-counter="124" data-fx-prefix="Spare Parts: ">Spare Parts: 124</span>
+      <span class="fx-telemetry-sub"><span class="fx-telemetry-dot"></span> In Stock</span>
+    </div>
+  </div>
+  <div class="mt-2">
+    <div class="text-warning small text-uppercase fw-bold font-monospace" style="font-size: 9.5px">INVENTORY MANAGEMENT</div>
+    <h4 class="text-white fw-bold mb-1" style="font-size: 14px">Spare Parts &amp; Stock Control</h4>
+    <p class="text-white-50 small mb-0" style="font-size: 11.5px">Track inventory ledger and material consumption</p>
+  </div>
+</div>
+<div class="fx-gallery-card"{% if aria_hidden %} aria-hidden="true"{% endif %}>
+  <div class="fx-gallery-card-img-wrap">
+    <img src="{% static 'images/workflow-insights.webp' %}" alt="Operational Insights" class="fx-gallery-card-img" />
+    <div class="fx-gallery-telemetry-pill">
+      <span class="fx-telemetry-title">System Uptime</span>
+      <span class="fx-telemetry-sub"><span class="fx-telemetry-dot"></span> <span data-fx-counter="98.2" data-fx-decimals="1" data-fx-suffix="% Live">98.2% Live</span></span>
+    </div>
+  </div>
+  <div class="mt-2">
+    <div class="text-warning small text-uppercase fw-bold font-monospace" style="font-size: 9.5px">OPERATIONAL INSIGHTS</div>
+    <h4 class="text-white fw-bold mb-1" style="font-size: 14px">Real-Time Analytics</h4>
+    <p class="text-white-50 small mb-0" style="font-size: 11.5px">Data-driven decisions for continuous improvement</p>
+  </div>
+</div>

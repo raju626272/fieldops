@@ -23,13 +23,20 @@ class RoleTemplate:
 # Bump whenever system role templates or permissions change so /health/live/ & migrations track parity
 MATRIX_VERSION = "2026.12.21-rbac-v2"
 
+PERM_AUDIT_VIEW = "audit.view"
+PERM_MAINTENANCE_VIEW = "maintenance.view"
+PERM_INVENTORY_VIEW = "inventory.view"
+PERM_WAREHOUSE_VIEW = "inventory.warehouse.view"
+PERM_PART_VIEW = "inventory.part.view"
+PERM_INCIDENT_ATTACH = "incident.attach"
+
 
 # The 10 Primary System Role Templates as defined by PRD §3.2 (plus top-level Organization Owner)
 TEMPLATES: tuple[RoleTemplate, ...] = (
     RoleTemplate("owner", "Organization Owner", "Full control of the organization and all modules.", ("*",), is_owner=True),
     RoleTemplate(
         "admin", "Owner/Superadmin", "System configuration, users, roles, sites, policies, and audit visibility.",
-        ("organization.*", "user.*", "role.*", "site.*", "zone.*", "calendar.*", "audit.view", "report.view", "report.create", "qr.*",
+        ("organization.*", "user.*", "role.*", "site.*", "zone.*", "calendar.*", PERM_AUDIT_VIEW, "report.view", "report.create", "qr.*",
          "*.view", "incident.triage", "incident.approve", "work_order.create", "portal.manage"),
         excludes=("portal.request.*",),
     ),
@@ -44,39 +51,39 @@ TEMPLATES: tuple[RoleTemplate, ...] = (
     RoleTemplate(
         "asset_manager", "Asset Manager", "Asset master, hierarchy, status lifecycle, and asset documentation.",
         ("asset.*", "site.view", "zone.view", "zone.create", "zone.update",
-         "incident.view", "calendar.view", "maintenance.view", "contract.*", "qr.*", "work_order.view",
-         "inventory.view", "inventory.warehouse.view", "inventory.part.view", "report.view"),
+         "incident.view", "calendar.view", PERM_MAINTENANCE_VIEW, "contract.*", "qr.*", "work_order.view",
+         PERM_INVENTORY_VIEW, PERM_WAREHOUSE_VIEW, PERM_PART_VIEW, "report.view"),
     ),
     RoleTemplate(
         "maintenance_planner", "Maintenance Planner", "Maintenance plans, recurrence schedules, job generation, and WO planning.",
         ("asset.view", "asset.history.view", "site.view", "zone.view", "calendar.view", "maintenance.*", "incident.view",
          "work_order.view", "work_order.create", "work_order.plan", "work_order.assign",
          "work_order.dispatch", "work_order.update", "work_order.cancel", "work_order.attach", "checklist.view",
-         "checklist.manage", "inspection.view", "inventory.view", "inventory.warehouse.view", "inventory.part.view", "inventory.request",
+         "checklist.manage", "inspection.view", PERM_INVENTORY_VIEW, PERM_WAREHOUSE_VIEW, PERM_PART_VIEW, "inventory.request",
          "sla.view", "qr.scan"),
     ),
     RoleTemplate(
         "service_dispatcher", "Service Dispatcher", "Assignment, dispatch, rescheduling, route coordination, and escalation.",
-        ("asset.view", "asset.category.view", "site.view", "zone.view", "calendar.view", "role.view", "user.view", "audit.view",
-         "incident.view", "incident.triage", "incident.approve", "incident.attach",
+        ("asset.view", "asset.category.view", "site.view", "zone.view", "calendar.view", "role.view", "user.view", PERM_AUDIT_VIEW,
+         "incident.view", "incident.triage", "incident.approve", PERM_INCIDENT_ATTACH,
          "work_order.view", "work_order.create", "work_order.assign", "work_order.dispatch", "work_order.plan",
-         "work_order.update", "work_order.attach", "maintenance.view", "contract.view", "checklist.view",
-         "inspection.view", "inventory.view", "inventory.warehouse.view", "inventory.part.view",
+         "work_order.update", "work_order.attach", PERM_MAINTENANCE_VIEW, "contract.view", "checklist.view",
+         "inspection.view", PERM_INVENTORY_VIEW, PERM_WAREHOUSE_VIEW, PERM_PART_VIEW,
          "sla.view", "sla.profile.view", "report.view", "qr.scan"),
     ),
     RoleTemplate(
         "technician", "Field Technician", "Assigned jobs, mobile checklist execution, photo evidence, labor time, and parts consumption.",
         ("asset.view", "asset.meter.record", "site.view", "zone.view", "incident.create", "incident.view_assigned",
          "work_order.view_assigned", "work_order.start", "work_order.hold", "work_order.complete", "work_order.record",
-         "work_order.attach", "incident.attach", "checklist.execute", "inspection.execute", "inventory.warehouse.view",
-         "inventory.request", "inventory.consume", "inventory.part.view", "qr.scan"),
+         "work_order.attach", PERM_INCIDENT_ATTACH, "checklist.execute", "inspection.execute", PERM_WAREHOUSE_VIEW,
+         "inventory.request", "inventory.consume", PERM_PART_VIEW, "qr.scan"),
     ),
     RoleTemplate(
         "supervisor", "Supervisor", "Work review, closure approval, exception handling, and operational oversight.",
         ("asset.view", "asset.history.view", "site.view", "zone.view", "incident.*", "work_order.view",
          "work_order.create", "work_order.plan", "work_order.update", "work_order.assign", "work_order.dispatch",
-         "work_order.review", "maintenance.view", "work_order.close", "work_order.hold", "work_order.record",
-         "work_order.attach", "checklist.*", "inspection.*", "inventory.view", "inventory.warehouse.view", "inventory.part.view",
+         "work_order.review", PERM_MAINTENANCE_VIEW, "work_order.close", "work_order.hold", "work_order.record",
+         "work_order.attach", "checklist.*", "inspection.*", PERM_INVENTORY_VIEW, PERM_WAREHOUSE_VIEW, PERM_PART_VIEW,
          "sla.view", "sla.acknowledge", "report.view", "qr.scan"),
         excludes=("inspection.execute", "checklist.execute", "inventory.request"),
     ),
@@ -87,17 +94,17 @@ TEMPLATES: tuple[RoleTemplate, ...] = (
     ),
     RoleTemplate(
         "service_manager", "Service Manager", "SLA policy, breach review, contract/AMC operations, and dashboard monitoring.",
-        ("incident.*", "sla.*", "contract.*", "portal.manage", "work_order.view", "maintenance.view",
-         "inventory.view", "inventory.warehouse.view", "inventory.part.view", "asset.view", "site.view", "report.view"),
+        ("incident.*", "sla.*", "contract.*", "portal.manage", "work_order.view", PERM_MAINTENANCE_VIEW,
+         PERM_INVENTORY_VIEW, PERM_WAREHOUSE_VIEW, PERM_PART_VIEW, "asset.view", "site.view", "report.view"),
     ),
     RoleTemplate(
         "client_requester", "Client / Requester", "Raise service request and view restricted status/closure confirmation.",
         ("portal.request.create", "portal.request.view", "portal.request.confirm", "incident.report_owned",
-         "incident.view_assigned", "incident.view_owned", "incident.attach", "incident.confirm", "qr.scan"),
+         "incident.view_assigned", "incident.view_owned", PERM_INCIDENT_ATTACH, "incident.confirm", "qr.scan"),
     ),
     RoleTemplate(
         "auditor", "Auditor / Compliance", "Read-only asset and service history, audit logs, and compliance evidence.",
-        ("*.view", "audit.view", "audit.export", "report.view"),
+        ("*.view", PERM_AUDIT_VIEW, "audit.export", "report.view"),
         excludes=("portal.request.*", "role.view", "user.view", "asset.category.view"),
     ),
 )

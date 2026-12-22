@@ -282,8 +282,6 @@ class PlanSerializer(serializers.Serializer):
             raise serializers.ValidationError({"planned_end": "Planned end must be later than planned start."})
         if attrs["due_at"] < attrs["planned_end"]:
             raise serializers.ValidationError({"due_at": "Due date must be on or after planned end."})
-        if attrs["due_at"] <= attrs["planned_start"]:
-            raise serializers.ValidationError({"due_at": "Due date must be later than planned start."})
         hours = attrs.get("estimated_hours")
         if hours is not None and hours <= 0:
             raise serializers.ValidationError({"estimated_hours": "Estimated hours must be greater than zero."})

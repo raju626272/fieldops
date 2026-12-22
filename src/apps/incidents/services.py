@@ -836,6 +836,12 @@ def _notify_comment(sr: ServiceRequest, comment: ServiceRequestComment, *, actor
         )
 
 
+def _user_display_snapshot(user) -> str:
+    if not user:
+        return ""
+    return getattr(user, "display_name", None) or getattr(user, "get_full_name", lambda: None)() or getattr(user, "email", "")
+
+
 @transaction.atomic
 def add_comment(
     sr: ServiceRequest,
@@ -864,21 +870,18 @@ def add_comment(
     sanitized_body = html.escape(body)
 
     # Permission check for internal notes: Clients are strictly forbidden from creating internal notes
-    is_client = bool(membership and is_client_membership(membership))
-    if is_client and is_internal:
+    if membership and is_client_membership(membership) and is_internal:
         raise ValidationFailed("Clients cannot create internal staff notes.", code="client_internal_note_forbidden")
 
     # Author display name snapshot
-    author_name = ""
-    if actor and getattr(actor, "is_authenticated", False):
-        author_name = getattr(actor, "display_name", None) or getattr(actor, "get_full_name", lambda: None)() or getattr(actor, "email", "")
-    elif membership and getattr(membership, "user", None):
-        author_name = getattr(membership.user, "display_name", None) or getattr(membership.user, "get_full_name", lambda: None)() or getattr(membership.user, "email", "")
+    is_auth_actor = bool(actor and getattr(actor, "is_authenticated", False))
+    author_user = actor if is_auth_actor else getattr(membership, "user", None)
+    author_name = _user_display_snapshot(author_user)
 
     comment = ServiceRequestComment(
         organization=sr.organization,
         request=sr,
-        author=actor if (actor and getattr(actor, "is_authenticated", False)) else None,
+        author=actor if is_auth_actor else None,
         author_membership=membership,
         author_name=author_name or "Anonymous",
         body=sanitized_body,

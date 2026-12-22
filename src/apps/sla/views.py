@@ -11,6 +11,7 @@ from django.core.paginator import Paginator
 from django.db import transaction
 from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 
 from apps.assets.models import Asset, AssetCategory
@@ -60,8 +61,20 @@ def _fail(request, exc):
 
 
 def _safe_next(request, default):
-    nxt = request.POST.get("next") or ""
-    return nxt if nxt.startswith("/app/") and not nxt.startswith("//") else default
+    nxt = (request.POST.get("next") or "").strip()
+    if (
+        nxt
+        and nxt.startswith("/app/")
+        and not nxt.startswith("//")
+        and "\\" not in nxt
+        and url_has_allowed_host_and_scheme(
+            nxt,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        )
+    ):
+        return nxt
+    return default
 
 
 def _format_form_errors(form, default_msg="Please check required values.") -> str:
@@ -234,7 +247,7 @@ class ProcessNowView(SlaBase):
             f"{res['warnings']} warning alert(s), {res['breaches']} SLA breach(es), "
             f"{res['escalations']} escalation(s), {res.get('notifications', 0)} notification(s) handled."
         )
-        next_url = _safe_next(request, request.POST.get("next") or "/app/sla/trackings/")
+        next_url = _safe_next(request, "/app/sla/trackings/")
         return redirect(next_url)
 
 

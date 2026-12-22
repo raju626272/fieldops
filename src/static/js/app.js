@@ -10,15 +10,66 @@
     if (ph) ph.style.display = "inline-block";
   }, true);
 
+  // Confirmation dialog helpers (kept shallow for readability and low cognitive complexity)
+  function getConfirmSubmitter(btn, target) {
+    if (btn.tagName !== "FORM") return null;
+    var submitter = target.closest("button[type='submit'], input[type='submit'], button:not([type])");
+    return (submitter && submitter.form === btn) ? submitter : null;
+  }
+
+  function setupConfirmTypeGuard(typeWrap, typeLabel, typeInput, okBtn, expectedType) {
+    if (!(typeWrap && typeInput && okBtn)) return null;
+    if (!expectedType) {
+      typeWrap.hidden = true;
+      typeInput.value = "";
+      okBtn.disabled = false;
+      return null;
+    }
+    typeWrap.hidden = false;
+    if (typeLabel) typeLabel.textContent = 'Type "' + expectedType + '" to confirm:';
+    typeInput.value = "";
+    typeInput.placeholder = expectedType;
+    okBtn.disabled = true;
+    var handler = function () {
+      okBtn.disabled = typeInput.value.trim() !== expectedType;
+    };
+    typeInput.addEventListener("input", handler);
+    return handler;
+  }
+
+  function submitConfirmedTarget(btn, submitter) {
+    btn.dataset.confirmed = "1";
+    if (btn.tagName === "FORM") {
+      if (typeof btn.requestSubmit === "function") {
+        btn.requestSubmit(submitter && submitter.form === btn ? submitter : undefined);
+      } else {
+        btn.submit();
+      }
+      return;
+    }
+    if (btn.form && btn.form.requestSubmit) {
+      btn.form.requestSubmit(btn);
+      return;
+    }
+    btn.click();
+  }
+
+  function resetConfirmDialogUI(typeWrap, typeInput, okBtn, onTypeInput) {
+    if (typeInput && onTypeInput) typeInput.removeEventListener("input", onTypeInput);
+    if (typeWrap) typeWrap.hidden = true;
+    if (typeInput) typeInput.value = "";
+    if (okBtn) {
+      okBtn.disabled = false;
+      okBtn.textContent = "Confirm";
+    }
+  }
+
   // Confirmation dialogs: <button data-confirm="Message" ...> or <form data-confirm="Message">
   document.addEventListener("click", function (ev) {
     var btn = ev.target.closest("[data-confirm]");
     if (!btn || btn.dataset.confirmed === "1") return;
-    var submitter = null;
-    if (btn.tagName === "FORM") {
-      submitter = ev.target.closest("button[type='submit'], input[type='submit'], button:not([type])");
-      if (!submitter || submitter.form !== btn) return;
-    }
+    var submitter = getConfirmSubmitter(btn, ev.target);
+    if (btn.tagName === "FORM" && !submitter) return;
     ev.preventDefault();
     var dlg = document.getElementById("fx-confirm");
     if (!dlg) return;
@@ -32,48 +83,14 @@
     document.getElementById("fx-confirm-text").textContent = btn.dataset.confirm;
     if (okBtn) okBtn.textContent = btn.dataset.confirmOkLabel || "Confirm";
 
-    var onTypeInput = null;
-    if (typeWrap && typeInput && okBtn) {
-      if (expectedType) {
-        typeWrap.hidden = false;
-        if (typeLabel) typeLabel.textContent = 'Type "' + expectedType + '" to confirm:';
-        typeInput.value = "";
-        typeInput.placeholder = expectedType;
-        okBtn.disabled = true;
-        onTypeInput = function () {
-          okBtn.disabled = typeInput.value.trim() !== expectedType;
-        };
-        typeInput.addEventListener("input", onTypeInput);
-      } else {
-        typeWrap.hidden = true;
-        typeInput.value = "";
-        okBtn.disabled = false;
-      }
-    }
+    var onTypeInput = setupConfirmTypeGuard(typeWrap, typeLabel, typeInput, okBtn, expectedType);
 
     dlg.returnValue = "";
     dlg.addEventListener("close", function onClose() {
       dlg.removeEventListener("close", onClose);
-      if (typeInput && onTypeInput) typeInput.removeEventListener("input", onTypeInput);
-      if (typeWrap) typeWrap.hidden = true;
-      if (typeInput) typeInput.value = "";
-      if (okBtn) {
-        okBtn.disabled = false;
-        okBtn.textContent = "Confirm";
-      }
+      resetConfirmDialogUI(typeWrap, typeInput, okBtn, onTypeInput);
       if (dlg.returnValue === "ok") {
-        btn.dataset.confirmed = "1";
-        if (btn.tagName === "FORM") {
-          if (typeof btn.requestSubmit === "function") {
-            btn.requestSubmit(submitter && submitter.form === btn ? submitter : undefined);
-          } else {
-            btn.submit();
-          }
-        } else if (btn.form && btn.form.requestSubmit) {
-          btn.form.requestSubmit(btn);
-        } else {
-          btn.click();
-        }
+        submitConfirmedTarget(btn, submitter);
       }
     });
     dlg.showModal();
@@ -106,8 +123,8 @@ document.addEventListener("click", function (e) {
   if (nav) { var l = document.getElementById("fx-layout"); if (l) l.classList.toggle("fx-nav-open"); return; }
   if (e.target.closest("[data-fx-print]")) { window.print(); return; }
   var drill = e.target.closest("[data-drilldown-url]");
-  if (drill && drill.getAttribute("data-drilldown-url")) {
-    window.location.href = drill.getAttribute("data-drilldown-url");
+  if (drill && drill.dataset.drilldownUrl) {
+    window.location.href = drill.dataset.drilldownUrl;
     return;
   }
 });
@@ -123,9 +140,9 @@ document.addEventListener("keydown", function (e) {
   }
   if (e.key === "Enter" || e.key === " ") {
     var drill = e.target.closest("[data-drilldown-url]");
-    if (drill && drill.getAttribute("data-drilldown-url") && !e.target.closest("a, button, input, select, textarea")) {
+    if (drill && drill.dataset.drilldownUrl && !e.target.closest("a, button, input, select, textarea")) {
       e.preventDefault();
-      window.location.href = drill.getAttribute("data-drilldown-url");
+      window.location.href = drill.dataset.drilldownUrl;
       return;
     }
     var modalTrigger = e.target.closest("[role='button'][data-bs-toggle='modal']");
@@ -209,14 +226,14 @@ window.fxSyncToastStack = function (container) {
     window.fxDismissToast(excess);
   }
   for (var i = 0; i < active.length; i++) {
-    active[i].setAttribute("data-toast-index", String(active.length - 1 - i));
+    active[i].dataset.toastIndex = String(active.length - 1 - i);
   }
 };
 
 window.fxDismissToast = function (item) {
-  if (!item || item.getAttribute("data-dismissing") === "1") return;
-  item.setAttribute("data-dismissing", "1");
-  item.removeAttribute("data-toast-index");
+  if (!item || item.dataset.dismissing === "1") return;
+  item.dataset.dismissing = "1";
+  delete item.dataset.toastIndex;
   var parent = item.closest(".fx-toast-container");
   if (parent) window.fxSyncToastStack(parent);
   item.style.transition = "opacity 0.14s ease-in, transform 0.14s ease-in";
@@ -231,15 +248,15 @@ window.fxDismissToast = function (item) {
 };
 
 window.initToastElement = function (el) {
-  if (!el || el.getAttribute("data-dismiss-queued") === "1") return;
-  el.setAttribute("data-dismiss-queued", "1");
-  var timeoutMs = parseInt(el.getAttribute("data-auto-dismiss") || "4000", 10);
+  if (!el || el.dataset.dismissQueued === "1") return;
+  el.dataset.dismissQueued = "1";
+  var timeoutMs = Number.parseInt(el.dataset.autoDismiss || "4000", 10);
   var timer = null;
   var remaining = timeoutMs;
   var start = Date.now();
 
   function startTimer() {
-    if (el.getAttribute("data-dismissing") === "1") return;
+    if (el.dataset.dismissing === "1") return;
     if (timer) clearTimeout(timer);
     start = Date.now();
     timer = setTimeout(function () {
@@ -285,9 +302,8 @@ window.initToastElement = function (el) {
   if (container) window.fxSyncToastStack(container);
 };
 
-window.fxToast = function (message, type) {
+window.fxToast = function (message, type = "success") {
   if (!message) return;
-  type = type || "success";
   if (type === "error") type = "danger";
   if (type !== "danger" && type !== "warning" && type !== "info" && type !== "success") {
     type = "success";
@@ -318,7 +334,7 @@ window.fxToast = function (message, type) {
   var toast = document.createElement("div");
   toast.className = "alert alert-" + type + " fx-toast-message alert-dismissible fade show d-flex align-items-center justify-content-between py-2 px-3 shadow-sm";
   toast.setAttribute("role", "alert");
-  toast.setAttribute("data-auto-dismiss", timeoutMs.toString());
+  toast.dataset.autoDismiss = timeoutMs.toString();
 
   toast.innerHTML = '<div class="d-flex align-items-center gap-2 flex-grow-1">' +
     iconHtml +
@@ -510,7 +526,7 @@ document.addEventListener("DOMContentLoaded", function () {
         var orig = btn.innerHTML;
         btn.innerHTML = "✓ Copied";
         setTimeout(function () { btn.innerHTML = orig; }, 1500);
-      });
+      }).catch(function () {});
     }
   });
 
@@ -615,7 +631,7 @@ document.addEventListener("DOMContentLoaded", function () {
       delete target._fxMutatingSave;
       if (target.id !== "fx-search-results" && !target.classList.contains("modal-content")) {
         target.classList.remove("fx-save-pulse");
-        void target.offsetWidth;
+        target.getBoundingClientRect();
         target.classList.add("fx-save-pulse");
         setTimeout(function () { target.classList.remove("fx-save-pulse"); }, 600);
       }
@@ -821,8 +837,17 @@ window.fxNormalizePhoneInput = function (raw) {
     }
 
     if (field.type === "email" && field.value) {
-      var emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(field.value.trim())) {
+      var trimmedEmail = field.value.trim();
+      var atIdx = trimmedEmail.indexOf("@");
+      var dotIdx = atIdx > 0 ? trimmedEmail.indexOf(".", atIdx + 2) : -1;
+      var hasValidEmail = (
+        atIdx > 0 &&
+        atIdx === trimmedEmail.lastIndexOf("@") &&
+        dotIdx !== -1 &&
+        dotIdx < trimmedEmail.length - 1 &&
+        !/\s/.test(trimmedEmail)
+      );
+      if (!hasValidEmail) {
         return "Please enter a valid email address format.";
       }
     }
@@ -907,7 +932,7 @@ window.fxNormalizePhoneInput = function (raw) {
   }
 
   function validateField(field) {
-    if (field.disabled || field.type === "hidden" || field.type === "submit" || field.type === "button" || field.getAttribute("data-fx-adder-open") === "true") {
+    if (field.disabled || field.type === "hidden" || field.type === "submit" || field.type === "button" || field.dataset.fxAdderOpen === "true") {
       return true;
     }
 
@@ -929,10 +954,10 @@ window.fxNormalizePhoneInput = function (raw) {
       if (!/^[0-9+\s()-]+$/.test(telVal)) {
         isValid = false;
         customMsg = "Phone must contain only numbers (e.g. 9876543210 or +91 98765 43210).";
-      } else if (telVal.startsWith("+91") && digitsOnly.slice(2).length !== 10) {
-        isValid = false;
-        customMsg = "Phone number must be exactly 10 digits (e.g. 9876543210 or +91 98765 43210).";
-      } else if (!telVal.startsWith("+") && digitsOnly.length !== 10) {
+      } else if (
+        (telVal.startsWith("+91") && digitsOnly.slice(2).length !== 10) ||
+        (!telVal.startsWith("+") && digitsOnly.length !== 10)
+      ) {
         isValid = false;
         customMsg = "Phone number must be exactly 10 digits (e.g. 9876543210 or +91 98765 43210).";
       } else if (telVal.startsWith("+") && (digitsOnly.length < 7 || digitsOnly.length > 15)) {
@@ -984,7 +1009,9 @@ window.fxNormalizePhoneInput = function (raw) {
     }
 
     if (isValid && field.dataset && field.dataset.liveValidate === "true" && field.value.trim()) {
-      if (/<[^>]*>|javascript:/i.test(field.value)) {
+      var ltIdx = field.value.indexOf("<");
+      var hasHtmlOrScript = (ltIdx !== -1 && field.value.indexOf(">", ltIdx + 1) !== -1) || /javascript:/i.test(field.value);
+      if (hasHtmlOrScript) {
         isValid = false;
         customMsg = getFieldLabel(field) + " cannot contain HTML tags or script patterns.";
       }
@@ -1066,7 +1093,7 @@ window.fxNormalizePhoneInput = function (raw) {
         return;
       }
       var actionUrl = (form.getAttribute("action") || "").toLowerCase();
-      var skipSpin = form.getAttribute("target") === "_blank" || form.hasAttribute("data-no-spinner") || actionUrl.indexOf("export") !== -1 || actionUrl.indexOf("download") !== -1;
+      var skipSpin = form.getAttribute("target") === "_blank" || "noSpinner" in form.dataset || actionUrl.indexOf("export") !== -1 || actionUrl.indexOf("download") !== -1;
       if (skipSpin) return;
       var activeBtn = (e.submitter && e.submitter.form === form) ? e.submitter : form.querySelector("button[type='submit'], input[type='submit']");
       form.dataset.submitting = "true";
@@ -1350,7 +1377,8 @@ window.fxNormalizePhoneInput = function (raw) {
     if (!val) return { ok: false, error: fieldLabel + " is required." };
     if (val.length < 2) return { ok: false, error: fieldLabel + " must be at least 2 characters." };
     if (val.length > 100) return { ok: false, error: fieldLabel + " must not exceed 100 characters." };
-    if (/<[^>]*>/.test(val)) return { ok: false, error: fieldLabel + " cannot contain HTML tags." };
+    var geoLtIdx = val.indexOf("<");
+    if (geoLtIdx !== -1 && val.indexOf(">", geoLtIdx + 1) !== -1) return { ok: false, error: fieldLabel + " cannot contain HTML tags." };
     if (/\d/.test(val)) return { ok: false, error: fieldLabel + " must contain only alphabetical characters and cannot contain numbers." };
     if (!/[A-Za-z\u00C0-\u024F]/.test(val) || /[^A-Za-z\u00C0-\u024F\s.,'\u2019()\-\u2013\u2014&/]/.test(val)) {
       return { ok: false, error: fieldLabel + " must contain alphabetical text and standard punctuation only." };
@@ -1366,15 +1394,59 @@ window.fxNormalizePhoneInput = function (raw) {
     return null;
   }
 
+  function mergeGeoCountries(targetList, items) {
+    if (!Array.isArray(items)) return;
+    items.forEach(function (item) {
+      if (!item || !item.code) return;
+      var code = String(item.code).trim().toUpperCase();
+      var name = String(item.name || code).trim();
+      var existing = targetList.find(function (entry) { return entry.code === code; }) || null;
+      if (!existing) {
+        targetList.push({ code: code, name: name });
+      } else if (existing.name === existing.code && name !== code) {
+        existing.name = name;
+      }
+    });
+  }
+
+  function mergeGeoBuckets(targetMap, sourceMap, normalizeKey) {
+    if (!sourceMap || typeof sourceMap !== "object") return;
+    Object.keys(sourceMap).forEach(function (rawKey) {
+      var key = normalizeKey ? normalizeKey(rawKey) : String(rawKey).trim();
+      targetMap[key] = targetMap[key] || [];
+      (sourceMap[rawKey] || []).forEach(function (entry) {
+        var val = String(entry || "").trim();
+        if (val && !findCaseInsensitiveMatch(targetMap[key], val)) {
+          targetMap[key].push(val);
+        }
+      });
+    });
+  }
+
+  function mergeInlineGeoJson(data, rawJson) {
+    try {
+      var parsed = JSON.parse(rawJson);
+      mergeGeoCountries(data.countries, parsed.countries);
+      mergeGeoBuckets(data.states, parsed.states, function (k) { return String(k).trim().toUpperCase(); });
+      mergeGeoBuckets(data.cities, parsed.cities, null);
+      if (parsed.default_timezones) Object.assign(data.default_timezones, parsed.default_timezones);
+      if (parsed.phone_prefixes) Object.assign(data.phone_prefixes, parsed.phone_prefixes);
+      if (parsed.india_pin_prefixes) Object.assign(data.india_pin_prefixes, parsed.india_pin_prefixes);
+      if (parsed.city_pincodes) Object.assign(data.city_pincodes, parsed.city_pincodes);
+    } catch (err) {
+      // Ignore malformed inline JSON and fall back to bundled defaults
+    }
+  }
+
   function loadSiteGeoData(form, countryEl) {
     var data = {
       countries: [],
       states: {},
       cities: {},
-      default_timezones: Object.assign({}, geoTimezones),
-      phone_prefixes: Object.assign({}, geoPrefixes),
-      india_pin_prefixes: Object.assign({}, indiaStatePin),
-      city_pincodes: Object.assign({}, cityPincodes)
+      default_timezones: { ...geoTimezones },
+      phone_prefixes: { ...geoPrefixes },
+      india_pin_prefixes: { ...indiaStatePin },
+      city_pincodes: { ...cityPincodes }
     };
     Object.keys(geoStates).forEach(function (c) {
       data.states[c] = geoStates[c].slice();
@@ -1394,58 +1466,7 @@ window.fxNormalizePhoneInput = function (raw) {
 
     var scriptEl = (form && form.querySelector("#fx-site-geo-data")) || document.getElementById("fx-site-geo-data");
     if (scriptEl && scriptEl.textContent) {
-      try {
-        var parsed = JSON.parse(scriptEl.textContent);
-        if (Array.isArray(parsed.countries)) {
-          parsed.countries.forEach(function (item) {
-            if (!item || !item.code) return;
-            var code = String(item.code).trim().toUpperCase();
-            var name = String(item.name || code).trim();
-            var existing = null;
-            for (var i = 0; i < data.countries.length; i++) {
-              if (data.countries[i].code === code) {
-                existing = data.countries[i];
-                break;
-              }
-            }
-            if (!existing) {
-              data.countries.push({ code: code, name: name });
-            } else if (existing.name === existing.code && name !== code) {
-              existing.name = name;
-            }
-          });
-        }
-        if (parsed.states && typeof parsed.states === "object") {
-          Object.keys(parsed.states).forEach(function (cKey) {
-            var code = String(cKey).trim().toUpperCase();
-            data.states[code] = data.states[code] || [];
-            (parsed.states[cKey] || []).forEach(function (stName) {
-              var st = String(stName || "").trim();
-              if (st && !findCaseInsensitiveMatch(data.states[code], st)) {
-                data.states[code].push(st);
-              }
-            });
-          });
-        }
-        if (parsed.cities && typeof parsed.cities === "object") {
-          Object.keys(parsed.cities).forEach(function (stKey) {
-            var st = String(stKey).trim();
-            data.cities[st] = data.cities[st] || [];
-            (parsed.cities[stKey] || []).forEach(function (cityName) {
-              var ct = String(cityName || "").trim();
-              if (ct && !findCaseInsensitiveMatch(data.cities[st], ct)) {
-                data.cities[st].push(ct);
-              }
-            });
-          });
-        }
-        if (parsed.default_timezones) Object.assign(data.default_timezones, parsed.default_timezones);
-        if (parsed.phone_prefixes) Object.assign(data.phone_prefixes, parsed.phone_prefixes);
-        if (parsed.india_pin_prefixes) Object.assign(data.india_pin_prefixes, parsed.india_pin_prefixes);
-        if (parsed.city_pincodes) Object.assign(data.city_pincodes, parsed.city_pincodes);
-      } catch (err) {
-        // Ignore malformed inline JSON and fall back to bundled defaults
-      }
+      mergeInlineGeoJson(data, scriptEl.textContent);
     }
     return data;
   }
@@ -1467,12 +1488,165 @@ window.fxNormalizePhoneInput = function (raw) {
     return matches;
   }
 
+  function bindGeoAdderInputEvents(inp, adder, restoreEl, getRestoreVal, confirmFn) {
+    inp.addEventListener("input", function () {
+      adder.setError("");
+    });
+    inp.addEventListener("keydown", function (evt) {
+      if (evt.key === "Enter") {
+        evt.preventDefault();
+        evt.stopPropagation();
+        confirmFn();
+      } else if (evt.key === "Escape") {
+        evt.preventDefault();
+        evt.stopPropagation();
+        adder.reset();
+        adder.setError("");
+        adder.panel.classList.add("d-none");
+        if (restoreEl) {
+          delete restoreEl.dataset.fxAdderOpen;
+          if (restoreEl.value === ADD_CUSTOM_VALUE) {
+            restoreEl.value = getRestoreVal() || "";
+          }
+          restoreEl.focus();
+        }
+      }
+    });
+  }
+
+  function findIndiaPinMatch(siteGeo, pin, currentState) {
+    var candidateCities = Object.keys(siteGeo.city_pincodes).filter(function (cName) {
+      return siteGeo.city_pincodes[cName] === pin;
+    });
+    var stateNames = Object.keys(siteGeo.cities);
+    for (var sIdx = 0; sIdx < stateNames.length; sIdx++) {
+      var stName = stateNames[sIdx];
+      var cityList = siteGeo.cities[stName] || [];
+      for (var cIdx = 0; cIdx < candidateCities.length; cIdx++) {
+        var cName = candidateCities[cIdx];
+        if (cityList.indexOf(cName) !== -1 && (!currentState || currentState === stName)) {
+          return { state: stName, city: cName };
+        }
+      }
+    }
+    var prefix = pin.substring(0, 2);
+    var stateMatches = Object.keys(siteGeo.india_pin_prefixes).filter(function (st) {
+      return siteGeo.india_pin_prefixes[st].prefixes.indexOf(prefix) !== -1;
+    });
+    if (stateMatches.length === 1) {
+      return { state: stateMatches[0], city: "" };
+    }
+    return { state: "", city: "" };
+  }
+
+  function setTriggerVisibility(adder, visible) {
+    if (!adder) return;
+    adder.triggerBtn.classList.toggle("d-none", !visible);
+  }
+
+  function getSiteNameError(rawName, requireValue) {
+    var name = (rawName || "").trim();
+    if (!name) {
+      return requireValue ? "Site name is required." : "";
+    }
+    if (name.length < 2) {
+      return "Site name must be at least 2 characters.";
+    }
+    if (/[<>]|javascript:|onerror=|onload=/i.test(name)) {
+      return "Site name cannot contain HTML tags or script injection patterns.";
+    }
+    if (!/\p{L}/u.test(name)) {
+      return "Site name must contain only alphabetical characters and cannot contain numbers.";
+    }
+    return "";
+  }
+
+  function appendOption(selectEl, value, label, isSelected) {
+    var opt = document.createElement("option");
+    opt.value = value;
+    opt.textContent = label;
+    if (isSelected) opt.selected = true;
+    selectEl.appendChild(opt);
+    return opt;
+  }
+
+  function createCustomAdder(selectEl, kind, triggerText, buildBody) {
+    if (!selectEl || !selectEl.parentElement) return null;
+    var controls = document.createElement("div");
+    controls.className = "fx-geo-controls mt-1";
+    controls.dataset.geoControls = kind;
+
+    var triggerBtn = document.createElement("button");
+    triggerBtn.type = "button";
+    triggerBtn.className = "btn btn-link btn-sm p-0 text-decoration-none fx-geo-add-btn";
+    triggerBtn.dataset.geoAdd = kind;
+    triggerBtn.textContent = triggerText;
+
+    var panel = document.createElement("div");
+    panel.className = "fx-geo-adder d-none mt-2 p-2 border rounded bg-light-subtle";
+    panel.dataset.geoPanel = kind;
+
+    var errorEl = document.createElement("div");
+    errorEl.className = "small mt-1 d-none fx-geo-error";
+    errorEl.style.color = "var(--bs-danger, #dc3545)";
+    errorEl.setAttribute("role", "alert");
+
+    var actionsRow = document.createElement("div");
+    actionsRow.className = "d-flex flex-wrap align-items-center gap-2 mt-2";
+
+    var confirmBtn = document.createElement("button");
+    confirmBtn.type = "button";
+    confirmBtn.className = "btn btn-sm btn-primary";
+    confirmBtn.dataset.geoConfirm = kind;
+    confirmBtn.textContent = "Add";
+
+    var cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "btn btn-sm btn-outline-secondary";
+    cancelBtn.dataset.geoCancel = kind;
+    cancelBtn.textContent = "Cancel";
+
+    actionsRow.appendChild(confirmBtn);
+    actionsRow.appendChild(cancelBtn);
+
+    var body = buildBody();
+    panel.appendChild(body.el);
+    panel.appendChild(actionsRow);
+    panel.appendChild(errorEl);
+
+    controls.appendChild(triggerBtn);
+    controls.appendChild(panel);
+    selectEl.after(controls);
+
+    return {
+      controls: controls,
+      triggerBtn: triggerBtn,
+      panel: panel,
+      errorEl: errorEl,
+      confirmBtn: confirmBtn,
+      cancelBtn: cancelBtn,
+      inputs: body.inputs,
+      hasValue: body.hasValue,
+      reset: body.reset,
+      isOpen: function () { return !panel.classList.contains("d-none"); },
+      setError: function (msg) {
+        if (msg) {
+          errorEl.textContent = msg;
+          errorEl.classList.remove("d-none");
+        } else {
+          errorEl.textContent = "";
+          errorEl.classList.add("d-none");
+        }
+      }
+    };
+  }
+
   function initSiteForm(root) {
     var siteForms = findSiteForms(root);
     if (!siteForms.length) return;
     siteForms.forEach(function (form) {
-      if (!form || form.getAttribute("data-site-validation-initialized") === "true") return;
-      form.setAttribute("data-site-validation-initialized", "true");
+      if (!form || form.dataset.siteValidationInitialized === "true") return;
+      form.dataset.siteValidationInitialized = "true";
 
       var countryEl = form.querySelector("#id_country");
       var stateEl = form.querySelector("#id_state_region");
@@ -1499,23 +1673,6 @@ window.fxNormalizePhoneInput = function (raw) {
         this.setSelectionRange(start, end);
         if (this.value.trim()) clearFieldError(this);
       });
-    }
-
-    function getSiteNameError(rawName, requireValue) {
-      var name = (rawName || "").trim();
-      if (!name) {
-        return requireValue ? "Site name is required." : "";
-      }
-      if (name.length < 2) {
-        return "Site name must be at least 2 characters.";
-      }
-      if (/<[^>]*>|[<>]|javascript:|onerror=|onload=/i.test(name)) {
-        return "Site name cannot contain HTML tags or script injection patterns.";
-      }
-      if (!/[\p{L}]/u.test(name)) {
-        return "Site name must contain only alphabetical characters and cannot contain numbers.";
-      }
-      return "";
     }
 
     function validateNameField() {
@@ -1618,15 +1775,6 @@ window.fxNormalizePhoneInput = function (raw) {
       });
     }
 
-    function appendOption(selectEl, value, label, isSelected) {
-      var opt = document.createElement("option");
-      opt.value = value;
-      opt.textContent = label;
-      if (isSelected) opt.selected = true;
-      selectEl.appendChild(opt);
-      return opt;
-    }
-
     function updateCountries(selectedCountry) {
       var currentVal = (selectedCountry !== undefined ? selectedCountry : countryEl.value || "").trim().toUpperCase();
       if (currentVal === ADD_CUSTOM_VALUE) currentVal = "";
@@ -1699,77 +1847,6 @@ window.fxNormalizePhoneInput = function (raw) {
       if (state && state !== ADD_CUSTOM_VALUE) {
         appendOption(cityEl, ADD_CUSTOM_VALUE, "+ Add City...", false);
       }
-    }
-
-    function createCustomAdder(selectEl, kind, triggerText, buildBody) {
-      if (!selectEl || !selectEl.parentElement) return null;
-      var controls = document.createElement("div");
-      controls.className = "fx-geo-controls mt-1";
-      controls.setAttribute("data-geo-controls", kind);
-
-      var triggerBtn = document.createElement("button");
-      triggerBtn.type = "button";
-      triggerBtn.className = "btn btn-link btn-sm p-0 text-decoration-none fx-geo-add-btn";
-      triggerBtn.setAttribute("data-geo-add", kind);
-      triggerBtn.textContent = triggerText;
-
-      var panel = document.createElement("div");
-      panel.className = "fx-geo-adder d-none mt-2 p-2 border rounded bg-light-subtle";
-      panel.setAttribute("data-geo-panel", kind);
-
-      var errorEl = document.createElement("div");
-      errorEl.className = "small mt-1 d-none fx-geo-error";
-      errorEl.style.color = "var(--bs-danger, #dc3545)";
-      errorEl.setAttribute("role", "alert");
-
-      var actionsRow = document.createElement("div");
-      actionsRow.className = "d-flex flex-wrap align-items-center gap-2 mt-2";
-
-      var confirmBtn = document.createElement("button");
-      confirmBtn.type = "button";
-      confirmBtn.className = "btn btn-sm btn-primary";
-      confirmBtn.setAttribute("data-geo-confirm", kind);
-      confirmBtn.textContent = "Add";
-
-      var cancelBtn = document.createElement("button");
-      cancelBtn.type = "button";
-      cancelBtn.className = "btn btn-sm btn-outline-secondary";
-      cancelBtn.setAttribute("data-geo-cancel", kind);
-      cancelBtn.textContent = "Cancel";
-
-      actionsRow.appendChild(confirmBtn);
-      actionsRow.appendChild(cancelBtn);
-
-      var body = buildBody();
-      panel.appendChild(body.el);
-      panel.appendChild(actionsRow);
-      panel.appendChild(errorEl);
-
-      controls.appendChild(triggerBtn);
-      controls.appendChild(panel);
-      selectEl.insertAdjacentElement("afterend", controls);
-
-      return {
-        controls: controls,
-        triggerBtn: triggerBtn,
-        panel: panel,
-        errorEl: errorEl,
-        confirmBtn: confirmBtn,
-        cancelBtn: cancelBtn,
-        inputs: body.inputs,
-        hasValue: body.hasValue,
-        reset: body.reset,
-        isOpen: function () { return !panel.classList.contains("d-none"); },
-        setError: function (msg) {
-          if (msg) {
-            errorEl.textContent = msg;
-            errorEl.classList.remove("d-none");
-          } else {
-            errorEl.textContent = "";
-            errorEl.classList.add("d-none");
-          }
-        }
-      };
     }
 
     var isoCodeManuallyEdited = false;
@@ -1860,27 +1937,9 @@ window.fxNormalizePhoneInput = function (raw) {
       var stateVal = (stateEl.value || "").trim();
       if (stateVal === ADD_CUSTOM_VALUE) stateVal = "";
 
-      if (countryAdder) {
-        if (countryAdder.isOpen()) {
-          countryAdder.triggerBtn.classList.add("d-none");
-        } else {
-          countryAdder.triggerBtn.classList.remove("d-none");
-        }
-      }
-      if (stateAdder) {
-        if (countryVal && !stateAdder.isOpen()) {
-          stateAdder.triggerBtn.classList.remove("d-none");
-        } else {
-          stateAdder.triggerBtn.classList.add("d-none");
-        }
-      }
-      if (cityAdder) {
-        if (countryVal && stateVal && !cityAdder.isOpen()) {
-          cityAdder.triggerBtn.classList.remove("d-none");
-        } else {
-          cityAdder.triggerBtn.classList.add("d-none");
-        }
-      }
+      setTriggerVisibility(countryAdder, Boolean(countryAdder && !countryAdder.isOpen()));
+      setTriggerVisibility(stateAdder, Boolean(stateAdder && countryVal && !stateAdder.isOpen()));
+      setTriggerVisibility(cityAdder, Boolean(cityAdder && countryVal && stateVal && !cityAdder.isOpen()));
     }
 
     function closeAdder(adder, restoreEl, restoreVal) {
@@ -1889,7 +1948,7 @@ window.fxNormalizePhoneInput = function (raw) {
       adder.setError("");
       adder.panel.classList.add("d-none");
       if (restoreEl) {
-        restoreEl.removeAttribute("data-fx-adder-open");
+        delete restoreEl.dataset.fxAdderOpen;
         if (restoreVal !== undefined && restoreEl.value === ADD_CUSTOM_VALUE) {
           restoreEl.value = restoreVal || "";
         }
@@ -1900,7 +1959,7 @@ window.fxNormalizePhoneInput = function (raw) {
     function openAdder(adder, sourceEl) {
       if (!adder) return;
       if (sourceEl) {
-        sourceEl.setAttribute("data-fx-adder-open", "true");
+        sourceEl.dataset.fxAdderOpen = "true";
         clearFieldError(sourceEl);
       }
       adder.setError("");
@@ -2036,20 +2095,8 @@ window.fxNormalizePhoneInput = function (raw) {
         restoreEl.focus();
       });
       adder.inputs.forEach(function (inp) {
-        inp.addEventListener("input", function () {
-          adder.setError("");
-        });
-        inp.addEventListener("keydown", function (evt) {
-          if (evt.key === "Enter") {
-            evt.preventDefault();
-            evt.stopPropagation();
-            confirmFn();
-          } else if (evt.key === "Escape") {
-            evt.preventDefault();
-            evt.stopPropagation();
-            closeAdder(adder, restoreEl, getRestoreVal());
-            restoreEl.focus();
-          }
+        bindGeoAdderInputEvents(inp, adder, restoreEl, getRestoreVal, function () {
+          confirmFn();
         });
       });
     }
@@ -2095,26 +2142,38 @@ window.fxNormalizePhoneInput = function (raw) {
       syncGeoTriggers();
     }
 
+    function normalizeGeoValue(raw) {
+      var val = (raw || "").trim();
+      return val === ADD_CUSTOM_VALUE ? "" : val;
+    }
+
+    function updateCountryPlaceholders(country) {
+      if (phoneEl) {
+        var prefix = siteGeo.phone_prefixes[country] || "+1";
+        phoneEl.placeholder = "e.g. " + prefix + " 98765 43210";
+      }
+      if (!postalEl) return;
+      var placeholderMap = {
+        IN: "e.g. 560001 (6-digit PIN code)",
+        US: "e.g. 90210 (5-digit ZIP code)"
+      };
+      postalEl.placeholder = placeholderMap[country] || "Postal / ZIP code";
+    }
+
     function onCountryChange(isInitial) {
-      var country = (countryEl.value || "").trim().toUpperCase();
-      if (country === ADD_CUSTOM_VALUE) country = "";
-      var currentState = isInitial ? (stateEl.value === ADD_CUSTOM_VALUE ? "" : stateEl.value) : "";
-      var currentCity = isInitial ? (cityEl.value === ADD_CUSTOM_VALUE ? "" : cityEl.value) : "";
+      var country = normalizeGeoValue(countryEl.value).toUpperCase();
+      var currentState = isInitial ? normalizeGeoValue(stateEl.value) : "";
+      var currentCity = isInitial ? normalizeGeoValue(cityEl.value) : "";
 
       updateStates(country, currentState);
-      if (!country) {
-        stateEl.value = "";
-      }
+      if (!country) stateEl.value = "";
 
-      var stateVal = (stateEl.value || currentState || "").trim();
-      if (stateVal === ADD_CUSTOM_VALUE) stateVal = "";
+      var stateVal = normalizeGeoValue(stateEl.value || currentState);
       lastValidState = stateVal;
 
       updateCities(stateVal, currentCity);
-      if (!stateVal) {
-        cityEl.value = "";
-      }
-      lastValidCity = (cityEl.value && cityEl.value !== ADD_CUSTOM_VALUE) ? cityEl.value : "";
+      if (!stateVal) cityEl.value = "";
+      lastValidCity = normalizeGeoValue(cityEl.value);
 
       updateHierarchyVisibility();
 
@@ -2122,21 +2181,7 @@ window.fxNormalizePhoneInput = function (raw) {
         tzEl.value = siteGeo.default_timezones[country];
         clearFieldError(tzEl);
       }
-
-      if (phoneEl) {
-        var prefix = siteGeo.phone_prefixes[country] || "+1";
-        phoneEl.placeholder = "e.g. " + prefix + " 98765 43210";
-      }
-
-      if (postalEl) {
-        if (country === "IN") {
-          postalEl.placeholder = "e.g. 560001 (6-digit PIN code)";
-        } else if (country === "US") {
-          postalEl.placeholder = "e.g. 90210 (5-digit ZIP code)";
-        } else {
-          postalEl.placeholder = "Postal / ZIP code";
-        }
-      }
+      updateCountryPlaceholders(country);
     }
 
     countryEl.addEventListener("change", function () {
@@ -2203,40 +2248,9 @@ window.fxNormalizePhoneInput = function (raw) {
 
     function autofillFromIndiaPin(pin) {
       if (!/^[1-9][0-9]{5}$/.test(pin)) return;
-      var matchedCity = "";
-      var matchedState = "";
-
-      // Exact city lookup from city_pincodes when unambiguous or matching current state
-      var candidateCities = [];
-      Object.keys(siteGeo.city_pincodes).forEach(function (cName) {
-        if (siteGeo.city_pincodes[cName] === pin) candidateCities.push(cName);
-      });
-      if (candidateCities.length > 0) {
-        Object.keys(siteGeo.cities).forEach(function (stName) {
-          candidateCities.forEach(function (cName) {
-            if (!matchedState && (siteGeo.cities[stName] || []).indexOf(cName) !== -1) {
-              if (!stateEl.value || stateEl.value === stName) {
-                matchedState = stName;
-                matchedCity = cName;
-              }
-            }
-          });
-        });
-      }
-
-      // Unique 2-digit circle prefix fallback (Tesler's law: infer state cleanly)
-      if (!matchedState) {
-        var prefix = pin.substring(0, 2);
-        var stateMatches = [];
-        Object.keys(siteGeo.india_pin_prefixes).forEach(function (stName) {
-          if (siteGeo.india_pin_prefixes[stName].prefixes.indexOf(prefix) !== -1) {
-            stateMatches.push(stName);
-          }
-        });
-        if (stateMatches.length === 1) {
-          matchedState = stateMatches[0];
-        }
-      }
+      var match = findIndiaPinMatch(siteGeo, pin, stateEl.value);
+      var matchedState = match.state;
+      var matchedCity = match.city;
 
       if (matchedState && !stateEl.value) {
         updateStates("IN", matchedState);
@@ -2464,6 +2478,33 @@ window.fxNormalizePhoneInput = function (raw) {
     });
   }
 
+  function validateSafeRequiredText(el, label, minLen, maxLen) {
+    if (!el) return true;
+    var val = (el.value || "").trim();
+    if (!val) {
+      setFieldError(el, label + " is required.");
+      return false;
+    }
+    if (val.length < minLen) {
+      setFieldError(el, label + " must be at least " + minLen + " characters.");
+      return false;
+    }
+    if (val.length > maxLen) {
+      setFieldError(el, label + " cannot exceed " + maxLen + " characters.");
+      return false;
+    }
+    if (/[<>]|javascript:/i.test(val)) {
+      setFieldError(el, label + " cannot contain HTML tags or script injection patterns.");
+      return false;
+    }
+    if (!/[a-zA-Z0-9]/.test(val)) {
+      setFieldError(el, label + " must include letters or numbers.");
+      return false;
+    }
+    clearFieldError(el);
+    return true;
+  }
+
   function initAssetForm(root) {
     var form = (root && (root.id === "asset-modal-form" || root.id === "asset-form"))
       ? root
@@ -2596,33 +2637,6 @@ window.fxNormalizePhoneInput = function (raw) {
       return true;
     }
 
-    function validateSafeRequiredText(el, label, minLen, maxLen) {
-      if (!el) return true;
-      var val = (el.value || "").trim();
-      if (!val) {
-        setFieldError(el, label + " is required.");
-        return false;
-      }
-      if (val.length < minLen) {
-        setFieldError(el, label + " must be at least " + minLen + " characters.");
-        return false;
-      }
-      if (val.length > maxLen) {
-        setFieldError(el, label + " cannot exceed " + maxLen + " characters.");
-        return false;
-      }
-      if (/<[^>]*>|[<>]|javascript:/i.test(val)) {
-        setFieldError(el, label + " cannot contain HTML tags or script injection patterns.");
-        return false;
-      }
-      if (!/[a-zA-Z0-9]/.test(val)) {
-        setFieldError(el, label + " must include letters or numbers.");
-        return false;
-      }
-      clearFieldError(el);
-      return true;
-    }
-
     function validateSerial() {
       if (!serialEl) return true;
       var val = (serialEl.value || "").trim();
@@ -2630,7 +2644,7 @@ window.fxNormalizePhoneInput = function (raw) {
         setFieldError(serialEl, "Serial number is required.");
         return false;
       }
-      if (!/^[A-Za-z0-9][A-Za-z0-9._\/-]{1,99}$/.test(val)) {
+      if (!/^[A-Za-z0-9][A-Za-z0-9._/-]{1,99}$/.test(val)) {
         setFieldError(serialEl, "Serial number must be 2-100 characters: letters, digits, '.', '_', '/' or '-'.");
         return false;
       }
@@ -2638,40 +2652,36 @@ window.fxNormalizePhoneInput = function (raw) {
       return true;
     }
 
+    function validateAssetDateField(el, label, showRequired, minDateEl, minDateError) {
+      if (!el) return true;
+      if (showRequired && !el.value) {
+        setFieldError(el, label + " is required.");
+        return false;
+      }
+      if (!el.value) return true;
+      var year = new Date(el.value).getFullYear();
+      if (Number.isNaN(year) || year < 1900) {
+        setFieldError(el, "Enter a valid " + label.toLowerCase() + " (year 1900 or later).");
+        return false;
+      }
+      if (minDateEl && minDateEl.value && new Date(el.value) < new Date(minDateEl.value)) {
+        setFieldError(el, minDateError);
+        return false;
+      }
+      clearFieldError(el);
+      return true;
+    }
+
     function validateDates(showRequired) {
-      var ok = true;
-      if (purchaseEl) {
-        if (showRequired && !purchaseEl.value) {
-          setFieldError(purchaseEl, "Purchase date is required.");
-          ok = false;
-        } else if (purchaseEl.value) {
-          var py = new Date(purchaseEl.value).getFullYear();
-          if (isNaN(py) || py < 1900) {
-            setFieldError(purchaseEl, "Enter a valid purchase date (year 1900 or later).");
-            ok = false;
-          } else {
-            clearFieldError(purchaseEl);
-          }
-        }
-      }
-      if (commEl) {
-        if (showRequired && !commEl.value) {
-          setFieldError(commEl, "Commissioning date is required.");
-          ok = false;
-        } else if (commEl.value) {
-          var cy = new Date(commEl.value).getFullYear();
-          if (isNaN(cy) || cy < 1900) {
-            setFieldError(commEl, "Enter a valid commissioning date (year 1900 or later).");
-            ok = false;
-          } else if (purchaseEl && purchaseEl.value && new Date(commEl.value) < new Date(purchaseEl.value)) {
-            setFieldError(commEl, "Commissioning date cannot be before the purchase date.");
-            ok = false;
-          } else {
-            clearFieldError(commEl);
-          }
-        }
-      }
-      return ok;
+      var purchaseOk = validateAssetDateField(purchaseEl, "Purchase date", showRequired, null, "");
+      var commOk = validateAssetDateField(
+        commEl,
+        "Commissioning date",
+        showRequired,
+        purchaseEl,
+        "Commissioning date cannot be before the purchase date."
+      );
+      return purchaseOk && commOk;
     }
 
     if (mfgEl) {
@@ -2802,7 +2812,7 @@ window.fxNormalizePhoneInput = function (raw) {
       }
       if (!validateSafeRequiredText(warrantyEl, "Warranty validation", 2, 200)) valid = false;
       if (descEl && descEl.value) {
-        if (/<[^>]*>|[<>]|javascript:/i.test(descEl.value)) {
+        if (/[<>]|javascript:/i.test(descEl.value)) {
           setFieldError(descEl, "Description cannot contain HTML tags or script injection patterns.");
           valid = false;
         } else if (/\d/.test(descEl.value)) {
@@ -3365,7 +3375,7 @@ window.fxNormalizePhoneInput = function (raw) {
     if (p.startsWith("/app/") || p.startsWith("/portal/")) {
       try {
         var lastLogout = localStorage.getItem(LOGOUT_STORAGE_KEY);
-        if (lastLogout && parseInt(lastLogout, 10) > (window.__fx_page_loaded_at || 0)) {
+        if (lastLogout && Number.parseInt(lastLogout, 10) > (window.__fx_page_loaded_at || 0)) {
           window.location.replace("/");
         }
       } catch (e) {}
@@ -3459,6 +3469,7 @@ window.fxNormalizePhoneInput = function (raw) {
         },
         body: bodyParams.toString(),
       })
+        .catch(function () {})
         .finally(function () {
           // Broadcast to other tabs AFTER the server has completed logout
           broadcastLogout();
@@ -3488,8 +3499,8 @@ window.fxNormalizePhoneInput = function (raw) {
     var rawAttr = (bodyEl && bodyEl.getAttribute("data-idle-timeout-ms")) ||
                   (layoutEl && layoutEl.getAttribute("data-idle-timeout-ms")) ||
                   "300000";
-    var rawIdleMs = parseInt(rawAttr, 10);
-    var idleTimeoutMs = (!isNaN(rawIdleMs) && rawIdleMs >= 5000) ? rawIdleMs : 300000;
+    var rawIdleMs = Number.parseInt(rawAttr, 10);
+    var idleTimeoutMs = (!Number.isNaN(rawIdleMs) && rawIdleMs >= 5000) ? rawIdleMs : 300000;
     var lastActivityAt = Date.now();
     var lastSyncedAt = 0;
     var idleLogoutTriggered = false;
@@ -3509,8 +3520,8 @@ window.fxNormalizePhoneInput = function (raw) {
     function getEffectiveLastActivity() {
       var latest = lastActivityAt;
       try {
-        var stored = parseInt(localStorage.getItem(IDLE_ACTIVITY_KEY) || "0", 10);
-        if (!isNaN(stored) && stored > latest) {
+        var stored = Number.parseInt(localStorage.getItem(IDLE_ACTIVITY_KEY) || "0", 10);
+        if (!Number.isNaN(stored) && stored > latest) {
           latest = stored;
         }
       } catch (e) {}
@@ -3561,7 +3572,7 @@ window.fxNormalizePhoneInput = function (raw) {
           "Content-Type": "application/x-www-form-urlencoded",
         },
         body: bodyParams.toString(),
-      }).finally(function () {
+      }).catch(function () {}).finally(function () {
         clearTimeout(fallbackTimer);
         try {
           localStorage.removeItem(IDLE_ACTIVITY_KEY);
@@ -3591,8 +3602,8 @@ window.fxNormalizePhoneInput = function (raw) {
 
     window.addEventListener("storage", function (e) {
       if (e.key === IDLE_ACTIVITY_KEY && e.newValue) {
-        var parsed = parseInt(e.newValue, 10);
-        if (!isNaN(parsed) && parsed > lastActivityAt) {
+        var parsed = Number.parseInt(e.newValue, 10);
+        if (!Number.isNaN(parsed) && parsed > lastActivityAt) {
           lastActivityAt = parsed;
         }
       }
