@@ -112,42 +112,55 @@ class RoleListView(TenantPermissionMixin, View):
         # Precompute owner counts to protect sole owner from removal
         owner_count = services.owner_memberships(org).count()
 
-        for m in page:
-            m.is_owner_member = services.is_owner(m)
-            assigned_roles = [mr.role for mr in m.membership_roles.all()]
-            m.active_role_ids = {mr.role_id for mr in m.membership_roles.all()}
+        # Build role permission lookup directly from the already-prefetched RolePermission rows
+        # (avoids 1 query per role in role_presets and 1 query per member in the loop below).
+        role_perm_map = {
+            r.pk: {rp.permission.code for rp in r.role_permissions.all()}
+            for r in all_roles
+        }
+        all_codes_set = set(catalog.all_codes())
+        all_codes_sorted = sorted(all_codes_set)
+
+        page_members = list(page.object_list)
+        # Precompute owner status + site/global permissions from already-prefetched membership_roles
+        # instead of issuing 3-4 RBAC queries per member row.
+        missing_role_ids = {
+            mr.role_id
+            for m in page_members
+            for mr in m.membership_roles.all()
+            if mr.role_id not in role_perm_map
+        }
+        if missing_role_ids:
+            for r_id, p_code in RolePermission.objects.filter(role_id__in=missing_role_ids).values_list(
+                "role_id", "permission__code"
+            ):
+                role_perm_map.setdefault(r_id, set()).add(p_code)
+
+        for m in page_members:
+            mrs = list(m.membership_roles.all())
+            assigned_roles = [mr.role for mr in mrs]
+            m.is_owner_member = any(r.is_owner or r.system_key == "owner" for r in assigned_roles)
+            m.active_role_ids = {mr.role_id for mr in mrs}
             m.active_role_ids_str = {str(rid) for rid in m.active_role_ids}
-            m.primary_site_id = next(
-                (mr.site_id for mr in m.membership_roles.all() if mr.site_id),
-                None,
-            )
+            m.primary_site_id = next((mr.site_id for mr in mrs if mr.site_id), None)
             # If member is an owner and there's only 1 owner, owner role cannot be removed
             m.can_remove_owner = not (m.is_owner_member and owner_count <= 1)
 
-            if m.is_owner_member or any(r.is_owner for r in assigned_roles):
-                m.granted_permissions = set(catalog.all_codes())
+            if m.is_owner_member:
+                m.granted_permissions = set(all_codes_set)
             else:
-                granted = set(
-                    RolePermission.objects.filter(role__in=assigned_roles).values_list(
-                        "permission__code", flat=True
-                    )
-                )
-                if m.is_active:
-                    granted.update(services.membership_permissions(m))
-                    for perms in services.site_permissions(m).values():
-                        granted.update(perms)
+                granted = set()
+                for rid in m.active_role_ids:
+                    granted.update(role_perm_map.get(rid, ()))
                 m.granted_permissions = catalog.expand(granted)
 
         # Build permission matrix grouped by module
         matrix = _build_perm_matrix()
 
-        # Prepare role presets for modal dropdown
+        # Prepare role presets for modal dropdown (reuse prefetched role_perm_map; zero extra queries)
         role_presets = []
         for r in all_roles:
-            if r.is_owner:
-                codes = sorted(catalog.all_codes())
-            else:
-                codes = sorted(r.role_permissions.values_list("permission__code", flat=True))
+            codes = all_codes_sorted if r.is_owner else sorted(role_perm_map.get(r.pk, ()))
             role_presets.append({
                 "pk": str(r.pk),
                 "name": r.name,

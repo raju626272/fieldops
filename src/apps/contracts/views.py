@@ -8,6 +8,7 @@ import logging
 
 from django.contrib import messages
 from django.core.paginator import Paginator
+from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -22,6 +23,7 @@ from apps.sites import selectors as site_selectors
 from apps.sites.views import form_page, need, or404
 from apps.sla.models import SLAProfile
 from apps.ui.mixins import TenantPermissionMixin
+from apps.ui.pagination import KnownCountPaginator
 from apps.workorders import selectors as wo_selectors
 
 from . import exports, selectors, services
@@ -59,11 +61,17 @@ class AgreementListView(CBase):
         today = datetime.date.today()
         try:
             base_agreements = selectors.agreements_for(m, org)
-            all_agreements = list(base_agreements)
-            total_agreements = len(all_agreements)
-            active_agreements = sum(1 for a in all_agreements if a.state(today) == "ACTIVE")
-            expired_agreements = sum(1 for a in all_agreements if a.state(today) == "EXPIRED")
-            upcoming_agreements = sum(1 for a in all_agreements if a.state(today) == "UPCOMING")
+            # Single SQL aggregate replaces loading every agreement + exclusion + covered asset into Python
+            kpi = base_agreements.select_related(None).prefetch_related(None).aggregate(
+                total=Count("id"),
+                active=Count("id", filter=Q(is_active=True, start_date__lte=today, end_date__gte=today)),
+                expired=Count("id", filter=Q(is_active=True, end_date__lt=today)),
+                upcoming=Count("id", filter=Q(is_active=True, start_date__gt=today)),
+            )
+            total_agreements = kpi["total"] or 0
+            active_agreements = kpi["active"] or 0
+            expired_agreements = kpi["expired"] or 0
+            upcoming_agreements = kpi["upcoming"] or 0
             qs = selectors.filter_agreements(base_agreements, request.GET)
         except Exception as exc:
             logger.exception("Error loading warranty agreements: %s", exc)
@@ -79,7 +87,9 @@ class AgreementListView(CBase):
             return exports.export_agreements_csv(qs, org)
 
         try:
-            page = _paged(request, qs)
+            has_filters = any(request.GET.get(k) for k in ("q", "kind", "site", "provider", "asset", "state"))
+            known_total = total_agreements if not has_filters else None
+            page = KnownCountPaginator(qs, 20, total_count=known_total).get_page(request.GET.get("page"))
             for a in page:
                 try:
                     a.current_state = a.state(today)
@@ -372,14 +382,22 @@ class ExpiryView(CBase):
         except ValueError:
             days = 90
         today = datetime.date.today()
-        rows = list(selectors.expiring(m, org, days, today).prefetch_related("covered_assets"))
+        rows = list(selectors.expiring(m, org, days, today))
         if request.GET.get("export") == "csv" or request.GET.get("format") == "csv" or request.GET.get("download") in ("1", "csv", "true"):
             return exports.export_expiry_csv(rows, org, days)
         lapsed = list(selectors.agreements_for(m, org).filter(is_active=True, end_date__lt=today)
                       .order_by("-end_date")[:25])
+        renewed_ids = (
+            set(
+                CoverageAgreement.objects.for_organization(org)
+                .filter(renewed_from__in=rows)
+                .values_list("renewed_from_id", flat=True)
+            )
+            if rows else set()
+        )
         for a in rows:
             a.days_left = (a.end_date - today).days
-            a.renewed = CoverageAgreement.objects.for_organization(org).filter(renewed_from=a).exists()
+            a.renewed = a.pk in renewed_ids
         return render(request, "contracts/expiry.html", {"rows": rows, "lapsed": lapsed, "days": days,
                                                          "windows": (30, 60, 90, 180, 365),
                                                          "can_update": rbac.has_permission_anywhere(

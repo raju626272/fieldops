@@ -2,7 +2,6 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django import forms
-from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from apps.assets.models import Asset, AssetComponent
@@ -115,16 +114,24 @@ class CreateWorkOrderForm(BootstrapFormMixin, forms.Form):
     def __init__(self, *args, membership, **kwargs):
         super().__init__(*args, **kwargs)
         self.organization = membership.organization
-        sites = Site.objects.for_organization(membership.organization).filter(status=Site.Status.ACTIVE)
-        allowed = [s.pk for s in sites
-                   if rbac.has_permission(membership, "work_order.create", s)]
-        sites = sites.filter(pk__in=allowed)
-        self.fields["site"].queryset = sites.order_by("name")
+        all_sites = list(
+            Site.objects.for_organization(membership.organization)
+            .filter(status=Site.Status.ACTIVE)
+            .order_by("name")
+        )
+        allowed_sites = [s for s in all_sites if rbac.has_permission(membership, "work_order.create", s)]
+        site_ids = [s.pk for s in allowed_sites]
+        sites = Site.objects.for_organization(membership.organization).filter(pk__in=site_ids).order_by("name")
+        self.fields["site"].queryset = sites
+        site_choices = [("", self.fields["site"].empty_label)] + [(str(s.pk), str(s)) for s in allowed_sites]
         site_widget_attrs = self.fields["site"].widget.attrs.copy()
-        self.fields["site"].widget = DataAttributeSelect(attrs=site_widget_attrs,
-            choices=self.fields["site"].choices, option_data={
-            str(site.pk): {"data-site-id": str(site.pk)} for site in sites})
-        site_ids = list(sites.values_list("pk", flat=True))
+        self.fields["site"].widget = DataAttributeSelect(
+            attrs=site_widget_attrs,
+            choices=site_choices,
+            option_data={str(site.pk): {"data-site-id": str(site.pk)} for site in allowed_sites},
+        )
+        self._has_sites = bool(allowed_sites)
+
         linked_references = WorkOrder.objects.for_organization(membership.organization).exclude(
             source_reference=""
         ).exclude(
@@ -143,34 +150,49 @@ class CreateWorkOrderForm(BootstrapFormMixin, forms.Form):
             number__in=linked_references
         ).exclude(
             pk__in=linked_source_ids
-        ).select_related("site", "asset").order_by("-created_at")
+        ).select_related("site", "asset", "reported_by__user").order_by("-created_at")
 
+        # Materialize once so choices, data-* attributes, and WorkOrderCreateView._context share one query
+        source_rows = list(source_qs)
+        self._source_rows = source_rows
         self.fields["source_request"].queryset = source_qs
         self.fields["source_request"].label_from_instance = lambda sr: f"{sr.number} · {sr.title}"
+        source_choices = [("", self.fields["source_request"].empty_label)] + [
+            (str(sr.pk), f"{sr.number} · {sr.title}") for sr in source_rows
+        ]
         source_widget_attrs = self.fields["source_request"].widget.attrs.copy()
-        self.fields["source_request"].widget = DataAttributeSelect(attrs=source_widget_attrs,
-            choices=self.fields["source_request"].choices, option_data={
-            str(sr.pk): {
-                "data-source-kind": ("REQUEST" if sr.kind == ServiceRequest.Kind.SERVICE_REQUEST else "INCIDENT"),
-                "data-site-id": str(sr.site_id),
-                "data-asset-id": str(sr.asset_id),
-                "data-severity": getattr(sr, "severity", ""),
-            } for sr in source_qs})
+        self.fields["source_request"].widget = DataAttributeSelect(
+            attrs=source_widget_attrs,
+            choices=source_choices,
+            option_data={
+                str(sr.pk): {
+                    "data-source-kind": ("REQUEST" if sr.kind == ServiceRequest.Kind.SERVICE_REQUEST else "INCIDENT"),
+                    "data-site-id": str(sr.site_id),
+                    "data-asset-id": str(sr.asset_id),
+                    "data-severity": getattr(sr, "severity", ""),
+                } for sr in source_rows
+            },
+        )
 
         site_value = self.data.get("site") if self.is_bound else self.initial.get("site")
-        try:
-            site_id = sites.get(pk=site_value).pk if site_value else None
-        except (Site.DoesNotExist, ValidationError, ValueError, TypeError):
-            site_id = None
+        site_id_set = {str(pk) for pk in site_ids}
+        site_id = site_value if (site_value and str(site_value) in site_id_set) else None
         assets = Asset.objects.for_organization(membership.organization).filter(
-            status=Asset.Status.ACTIVE, site__in=sites,
+            status=Asset.Status.ACTIVE, site_id__in=site_ids,
             **({"site_id": site_id} if site_id else {}),
         ).select_related("site").order_by("asset_tag")
+        asset_rows = list(assets)
+        self._has_assets = bool(asset_rows)
         self.fields["asset"].queryset = assets
+        asset_choices = [("", self.fields["asset"].empty_label)] + [
+            (str(a.pk), f"{a.asset_tag} · {a.name} · {a.site.code}") for a in asset_rows
+        ]
         asset_widget_attrs = self.fields["asset"].widget.attrs.copy()
-        self.fields["asset"].widget = DataAttributeSelect(attrs=asset_widget_attrs,
-            choices=self.fields["asset"].choices, option_data={
-            str(asset.pk): {"data-site-id": str(asset.site_id)} for asset in assets})
+        self.fields["asset"].widget = DataAttributeSelect(
+            attrs=asset_widget_attrs,
+            choices=asset_choices,
+            option_data={str(asset.pk): {"data-site-id": str(asset.site_id)} for asset in asset_rows},
+        )
         self.fields["asset"].label_from_instance = lambda asset: (
             f"{asset.asset_tag} · {asset.name} · {asset.site.code}")
 

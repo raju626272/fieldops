@@ -169,28 +169,34 @@ class RequestCreateView(IncidentBase):
             self.required_permission = "incident.report_owned"
         return super().dispatch(request, *args, **kwargs)
 
-    def _assets(self, request, wanted=None):
+    def _assets(self, request, wanted=None, *, is_client=None):
         # The asset must lie in the caller's site scope (asset.view + incident.create), so a report can never be
         # raised against an asset outside the reporter's sites.
         m, org = request.membership, request.organization
-        if selectors.is_owned_asset_reporter(m):
+        if is_client is None:
+            is_client = selectors.is_owned_asset_reporter(m)
+        if is_client:
             from apps.assets.models import Asset
 
             return Asset.objects.for_organization(org).filter(owner=m).exclude(
-                status__in=("RETIRED", "DISPOSED")).select_related("site").order_by("asset_tag")
+                status__in=("RETIRED", "DISPOSED")).select_related("site").only(
+                "id", "asset_tag", "name", "site_id", "site__code"
+            ).order_by("asset_tag")
         scope = rbac.site_scope(m, "incident.create")
-        qs = asset_selectors.assets_for(m, org, "asset.view")
-        return scope.filter(qs.distinct(), "site_id")
+        qs = asset_selectors.assets_for(m, org, "asset.view").select_related(None).select_related("site").only(
+            "id", "asset_tag", "name", "site_id", "site__code"
+        )
+        return scope.filter(qs, "site_id")
 
     def get(self, request):
         is_client = selectors.is_owned_asset_reporter(request.membership)
-        form = RequestForm(assets=self._assets(request, request.GET.get("asset")),
+        form = RequestForm(assets=self._assets(request, request.GET.get("asset"), is_client=is_client),
                            initial={"asset": request.GET.get("asset")},
                            is_client=is_client)
         return render(request, "incidents/create.html", {
             "title": "Report an incident / request",
             "form": form,
-            "owned_asset_reporter": selectors.is_owned_asset_reporter(request.membership),
+            "owned_asset_reporter": is_client,
             "cancel_url": "/app/incidents/",
             "crumbs": self.crumbs,
             "subtitle": "Describe what failed and its impact. A supervisor will triage it.",
