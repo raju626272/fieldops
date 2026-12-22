@@ -41,7 +41,21 @@ def organizations(request):
     if status_filter in dict(Organization.Status.choices):
         qs = qs.filter(status=status_filter)
 
-    page, preserved_params = paginate_dashboard_queryset(request, qs, page_param="page", per_page=25)
+    from django.db.models import Count, Q
+
+    org_counts = Organization.objects.aggregate(
+        total=Count("pk"),
+        active=Count("pk", filter=Q(status=Organization.Status.ACTIVE)),
+        suspended=Count("pk", filter=Q(status=Organization.Status.SUSPENDED)),
+    )
+    unfiltered = not q and not status_filter
+    page, preserved_params = paginate_dashboard_queryset(
+        request,
+        qs,
+        page_param="page",
+        per_page=25,
+        total_count=org_counts["total"] if unfiltered else None,
+    )
     from apps.tenancy.models import Membership
     owner_memberships = {
         m.organization_id: m
@@ -63,9 +77,9 @@ def organizations(request):
             "status_filter": status_filter,
             "filter_form": filter_form,
             "preserved_params": preserved_params,
-            "total_count": Organization.objects.count(),
-            "active_count": Organization.objects.filter(status=Organization.Status.ACTIVE).count(),
-            "suspended_count": Organization.objects.filter(status=Organization.Status.SUSPENDED).count(),
+            "total_count": org_counts["total"] or 0,
+            "active_count": org_counts["active"] or 0,
+            "suspended_count": org_counts["suspended"] or 0,
         },
     )
 

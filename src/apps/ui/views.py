@@ -15,7 +15,7 @@ from apps.tenancy import selectors
 from apps.tenancy.models import Membership
 
 from .forms import ClientOnboardingForm, DashboardFilterForm
-from .pagination import paginate_dashboard_queryset
+from .pagination import CachedPageSummary, paginate_dashboard_queryset
 from .public_catalog import (
     DETAIL_PAGES,
     MODULE_SLUGS,
@@ -513,12 +513,16 @@ ROLE_PERSONA_CONFIG = {
 @require_GET
 def home(request):
     """Org dashboard. Dynamically renders role-tailored metrics, shortcuts, and activity (PRD §3.2)."""
-    from django.db.models import F
+    import hashlib
+
+    from django.core.cache import cache
+    from django.db.models import Count, F
     from django.urls import reverse
 
-    from apps.assets.models import AssetComponent, AssetMeter
+    from apps.assets.models import AssetComponent
     from apps.checklists.models import ChecklistTemplate, Inspection
     from apps.contracts.models import CoverageAgreement
+    from apps.core import read_cache
     from apps.incidents.models import ServiceRequest
     from apps.inventory.models import (
         Part,
@@ -544,8 +548,9 @@ def home(request):
         return redirect("portal:dashboard")
 
     org = request.organization
-    perms = set(rbac.membership_permissions(request.membership))
-    for site_perms in rbac.site_permissions(request.membership).values():
+    rbac_bundle = rbac_cache.get_membership_rbac_bundle(request.membership)
+    perms = set(rbac_bundle["org_codes"])
+    for site_perms in rbac_bundle["site_perms"].values():
         perms.update(site_perms)
     client_allowed = {
         "incident.report_owned", "incident.view_owned", "incident.view_assigned",
@@ -554,7 +559,6 @@ def home(request):
     if perms and all(p.startswith("portal.request.") or p in client_allowed for p in perms):
         return redirect("portal:dashboard")
 
-    rbac_bundle = rbac_cache.get_membership_rbac_bundle(request.membership)
     role_keys = set(rbac_bundle["role_keys"])
     is_owner = bool(rbac_bundle["is_owner"])
     is_admin = "admin" in role_keys or (
@@ -589,6 +593,58 @@ def home(request):
                 persona_key = "operations_manager"
 
     persona = ROLE_PERSONA_CONFIG.get(persona_key, ROLE_PERSONA_CONFIG["operations_manager"])
+    named_personas = {
+        "owner",
+        "admin",
+        "asset_manager",
+        "maintenance_planner",
+        "service_dispatcher",
+        "technician",
+        "field_technician",
+        "supervisor",
+        "stores_manager",
+        "stores_inventory",
+        "service_manager",
+        "auditor",
+        "compliance",
+    }
+    uses_audit = (
+        persona_key in ("auditor", "compliance")
+        or (persona_key in ("owner", "admin") and rbac.has_permission_anywhere(request.membership, PERM_AUDIT_VIEW))
+        or (persona_key not in named_personas and rbac.has_permission_anywhere(request.membership, PERM_AUDIT_VIEW))
+    )
+
+    home_cache_key = None
+    if read_cache.is_enabled():
+        ver_keys = [
+            read_cache._org_biz_ver_key(org.pk),
+            rbac_cache._org_rbac_ver_key(org.pk),
+            rbac_cache._member_rbac_ver_key(request.membership.pk),
+            read_cache._global_user_ver_key(),
+            read_cache._global_perm_ver_key(),
+        ]
+        if uses_audit:
+            ver_keys.append(read_cache._org_audit_ver_key(org.pk))
+        try:
+            vers = rbac_cache._get_versions_many(ver_keys)
+            q_items = tuple(sorted((k, tuple(v)) for k, v in request.GET.lists())) if request.GET else ()
+            q_sig = hashlib.sha256(repr(q_items).encode("utf-8")).hexdigest()[:16] if q_items else "base"
+            audit_part = f":a{vers[ver_keys[-1]]}" if uses_audit else ""
+            home_cache_key = (
+                f"rc:ui:home:{org.pk}:{request.membership.pk}:{persona_key}:"
+                f"b{vers[ver_keys[0]]}:o{vers[ver_keys[1]]}:m{vers[ver_keys[2]]}:"
+                f"u{vers[ver_keys[3]]}:p{vers[ver_keys[4]]}{audit_part}:{q_sig}"
+            )
+            cached_ctx = cache.get(home_cache_key)
+            if isinstance(cached_ctx, dict):
+                render_ctx = dict(cached_ctx)
+                if persona_key not in named_personas:
+                    filter_form = DashboardFilterForm(request.GET)
+                    filter_form.is_valid()
+                    render_ctx["filter_form"] = filter_form
+                return render(request, "ui/home.html", render_ctx)
+        except Exception:
+            home_cache_key = None
 
     kpi_cards = []
     shortcuts = []
@@ -625,15 +681,20 @@ def home(request):
 
     TERMINAL_WO_STATUSES = [WorkOrder.Status.COMPLETED, WorkOrder.Status.CLOSED, WorkOrder.Status.CANCELLED]
 
-    if can_view_work_orders:
+    need_open_wo = persona_key not in named_personas
+    need_member_counts = persona_key in ("owner", "admin")
+    need_roles_count = persona_key in ("owner", "admin")
+    need_assets_count = persona_key in ("owner", "admin", "asset_manager") or persona_key not in named_personas
+    # service_dispatcher computes total_sites alongside its active_sites slice to avoid double-querying sites.
+    need_sites_count = persona_key in ("owner", "admin", "asset_manager") or persona_key not in named_personas
+
+    if need_open_wo and can_view_work_orders:
         open_wo_qs = wo_selectors.work_order_list(request.membership, org).exclude(status__in=TERMINAL_WO_STATUSES)
         open_wo_count = open_wo_qs.count()
     else:
         open_wo_count = 0
 
-    if can_view_users:
-        from django.db.models import Count
-
+    if need_member_counts and can_view_users:
         member_agg = Membership.objects.for_organization(org).aggregate(
             active=Count("pk", filter=Q(status=Membership.Status.ACTIVE)),
             invited=Count("pk", filter=Q(status=Membership.Status.INVITED)),
@@ -647,9 +708,9 @@ def home(request):
     stats = {
         "active_members": active_members_count,
         "pending_invites": pending_invites_count,
-        "roles": Role.objects.for_organization(org).count() if can_view_roles else 0,
-        "total_assets": asset_selectors.assets_for(request.membership, org).exclude(status__in=["RETIRED", "DISPOSED"]).count() if can_view_assets else 0,
-        "total_sites": site_selectors.sites_for(request.membership, org).filter(status="ACTIVE").count() if can_view_sites else 0,
+        "roles": Role.objects.for_organization(org).count() if (need_roles_count and can_view_roles) else 0,
+        "total_assets": asset_selectors.assets_for(request.membership, org).exclude(status__in=["RETIRED", "DISPOSED"]).count() if (need_assets_count and can_view_assets) else 0,
+        "total_sites": site_selectors.sites_for(request.membership, org).filter(status="ACTIVE").count() if (need_sites_count and can_view_sites) else 0,
         "open_work_orders": open_wo_count,
     }
 
@@ -690,7 +751,6 @@ def home(request):
         )
         scoped_asset_ids = asset_selectors.assets_for(request.membership, org).values("pk") if can_view_assets else None
         hierarchy_components = AssetComponent.objects.for_organization(org).filter(parent_id__in=scoped_asset_ids).count() if can_view_assets else 0
-        active_meters = AssetMeter.objects.for_organization(org).filter(is_active=True, asset_id__in=scoped_asset_ids).count() if can_view_assets else 0
         kpi_cards = [
             {"title": "Master Assets", "value": stats["total_assets"], "subtitle": "Operating plant & facility assets", "tone": "accent", "icon": "box", "url": reverse(ROUTE_ASSETS_LIST) if can_view_assets else ""},
             {"title": "Facility Sites", "value": stats["total_sites"], "subtitle": "Active physical plant sites", "tone": "gold", "icon": "building", "url": reverse(ROUTE_SITES_LIST) + QUERY_STATUS_ACTIVE if can_view_sites else ""},
@@ -820,7 +880,6 @@ def home(request):
         activity_link_label = "Due Maintenance →" if can_maint else ""
 
     elif persona_key == "service_dispatcher":
-        from django.db.models import Count
         can_inc = rbac.has_permission_anywhere(request.membership, "incident.view")
         can_wo = rbac.has_permission_anywhere(request.membership, PERM_WORK_ORDER_VIEW)
         can_sla = rbac.has_permission_anywhere(request.membership, "sla.view")
@@ -829,14 +888,28 @@ def home(request):
         disp_reqs = incident_selectors.requests_for(request.membership, org) if can_inc else ServiceRequest.objects.none()
         disp_wos = wo_selectors.work_order_list(request.membership, org) if can_wo else WorkOrder.objects.none()
 
-        open_reqs_qs = disp_reqs.exclude(status__in=["CLOSED", "REJECTED", "CANCELLED"])
         open_wos_qs = disp_wos.exclude(status__in=TERMINAL_WO_STATUSES)
-        if can_site and can_inc:
-            inc_by_site = dict(open_reqs_qs.values_list("site_id").annotate(cnt=Count("pk")))
-            open_reqs_count = sum(inc_by_site.values())
+        if can_inc:
+            req_site_rows = list(
+                disp_reqs.values("site_id").annotate(
+                    total_cnt=Count("pk"),
+                    open_cnt=Count("pk", filter=~Q(status__in=["CLOSED", "REJECTED", "CANCELLED"])),
+                )
+            )
+            inc_by_site = {row["site_id"]: row["open_cnt"] for row in req_site_rows if row["open_cnt"]}
+            open_reqs_count = sum(row["open_cnt"] or 0 for row in req_site_rows)
+            total_reqs_count = sum(row["total_cnt"] or 0 for row in req_site_rows)
         else:
             inc_by_site = {}
-            open_reqs_count = open_reqs_qs.count() if can_inc else 0
+            open_reqs_count = 0
+            total_reqs_count = 0
+
+        if can_site:
+            active_sites_qs = site_selectors.sites_for(request.membership, org).filter(status="ACTIVE").order_by("code")
+            active_sites = list(active_sites_qs[:12])
+            stats["total_sites"] = len(active_sites) if len(active_sites) < 12 else active_sites_qs.count()
+        else:
+            active_sites = []
 
         kpi_cards = [
             {
@@ -856,13 +929,21 @@ def home(request):
                 "url": reverse(ROUTE_SITES_LIST) + QUERY_STATUS_ACTIVE if can_site else "",
             },
         ]
+        wo_by_site = {}
+        unassigned_by_site = {}
         if can_wo:
-            wo_kpi_agg = open_wos_qs.aggregate(
-                dispatch_queue=Count("pk", filter=Q(status__in=["DRAFT", "PLANNED", "ASSIGNED"])),
-                active_dispatched=Count("pk", filter=Q(status__in=["DISPATCHED", "IN_PROGRESS", "ON_HOLD"])),
+            wo_site_rows = list(
+                open_wos_qs.values("site_id").annotate(
+                    cnt=Count("pk"),
+                    unassigned=Count("pk", filter=Q(assigned_to__isnull=True)),
+                    dispatch_queue=Count("pk", filter=Q(status__in=["DRAFT", "PLANNED", "ASSIGNED"])),
+                    active_dispatched=Count("pk", filter=Q(status__in=["DISPATCHED", "IN_PROGRESS", "ON_HOLD"])),
+                )
             )
-            dispatch_queue_count = wo_kpi_agg["dispatch_queue"] or 0
-            active_dispatched = wo_kpi_agg["active_dispatched"] or 0
+            wo_by_site = {row["site_id"]: row["cnt"] for row in wo_site_rows}
+            unassigned_by_site = {row["site_id"]: row["unassigned"] for row in wo_site_rows}
+            dispatch_queue_count = sum(row["dispatch_queue"] or 0 for row in wo_site_rows)
+            active_dispatched = sum(row["active_dispatched"] or 0 for row in wo_site_rows)
             kpi_cards.append({
                 "title": "Dispatch Queue",
                 "value": dispatch_queue_count,
@@ -905,16 +986,6 @@ def home(request):
         ) if can_wo else []
 
         if can_site and (can_inc or can_wo):
-            wo_by_site = {}
-            unassigned_by_site = {}
-            if can_wo:
-                for row in open_wos_qs.values("site_id").annotate(
-                    cnt=Count("pk"),
-                    unassigned=Count("pk", filter=Q(assigned_to__isnull=True)),
-                ):
-                    wo_by_site[row["site_id"]] = row["cnt"]
-                    unassigned_by_site[row["site_id"]] = row["unassigned"]
-            active_sites = list(site_selectors.sites_for(request.membership, org).filter(status="ACTIVE").order_by("code")[:12])
             site_stats = [
                 {
                     "id": s.pk,
@@ -943,7 +1014,13 @@ def home(request):
         ]
         if can_inc:
             recent_qs = disp_reqs.select_related("reported_by__user").order_by("-created_at")
-            recent_page_obj, preserved_params = paginate_dashboard_queryset(request, recent_qs, page_param="activity_page", per_page=8)
+            recent_page_obj, preserved_params = paginate_dashboard_queryset(
+                request,
+                recent_qs,
+                page_param="activity_page",
+                per_page=8,
+                total_count=total_reqs_count,
+            )
             recent = [
                 ActivityEntry(
                     f"Service Request [{r.status}]: {r.number}",
@@ -1246,11 +1323,12 @@ def home(request):
     is_dispatcher = persona_key == "service_dispatcher"
     is_planner = persona_key == "maintenance_planner"
     is_stores = persona_key in ("stores_manager", "stores_inventory")
-    return render(request, "ui/home.html", {
+    raw_page_obj = locals().get("recent_page_obj")
+    cached_page_obj = CachedPageSummary(raw_page_obj) if raw_page_obj is not None else None
+    cacheable_ctx = {
         "persona": persona,
-        "recent_page_obj": locals().get("recent_page_obj"),
+        "recent_page_obj": cached_page_obj,
         "preserved_params": locals().get("preserved_params", ""),
-        "filter_form": locals().get("filter_form"),
         "kpi_cards": kpi_cards,
         "shortcuts": filtered_shortcuts,
         "header_actions": filtered_headers,
@@ -1280,7 +1358,16 @@ def home(request):
         "current_in_progress_job": current_in_progress_job if is_tech else None,
         "assigned_work_orders": assigned_work_orders if is_tech else [],
         "capacity_summary": capacity_summary if is_tech else None,
-    })
+    }
+    if home_cache_key and rbac_cache.can_populate_shared_cache():
+        try:
+            cache.set(home_cache_key, cacheable_ctx, timeout=read_cache.get_ttl())
+        except Exception:
+            pass
+    render_ctx = dict(cacheable_ctx)
+    render_ctx["recent_page_obj"] = raw_page_obj
+    render_ctx["filter_form"] = locals().get("filter_form")
+    return render(request, "ui/home.html", render_ctx)
 
 
 @login_required

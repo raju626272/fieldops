@@ -8,7 +8,7 @@ from apps.core.exceptions import DomainError, NotFound, PermissionDenied
 from apps.rbac import services as rbac
 from apps.sites.models import Site
 from apps.ui.mixins import TenantPermissionMixin
-from apps.ui.pagination import KnownCountPaginator
+from apps.ui.pagination import CachedPageSummary, KnownCountPaginator
 
 from . import evidence, exports, selectors, services
 
@@ -31,7 +31,47 @@ class AuditListView(TenantPermissionMixin, View):
     required_permission = "audit.view"
 
     def get(self, request):
+        from django.core.cache import cache
+
+        from apps.core import read_cache
+        from apps.rbac import cache as rbac_cache
+
         m, org = request.membership, request.organization
+        has_filters = any((request.GET.get(k) or "").strip() for k in FILTER_KEYS if k != "sort") or bool(request.GET.get("mutations"))
+        raw_page = (request.GET.get("page") or "1").strip()
+        sort_param = (request.GET.get("sort") or "").strip()
+        list_cache_key = None
+        biz_cache_key = None
+        can_export = rbac.has_permission_anywhere(m, "audit.export")
+
+        if read_cache.is_enabled():
+            ver_keys = [
+                read_cache._org_biz_ver_key(org.pk),
+                read_cache._org_audit_ver_key(org.pk),
+                rbac_cache._org_rbac_ver_key(org.pk),
+                rbac_cache._member_rbac_ver_key(m.pk),
+            ]
+            try:
+                vers = rbac_cache._get_versions_many(ver_keys)
+                biz_ver = vers[ver_keys[0]]
+                biz_cache_key = f"rc:audit:meta:{org.pk}:b{biz_ver}"
+                if not has_filters:
+                    audit_ver = cache.get(f"audit:org_ver:{org.pk}") or vers[ver_keys[1]]
+                    list_cache_key = (
+                        f"rc:audit:list:{org.pk}:{m.pk}:b{biz_ver}:a{audit_ver}:"
+                        f"o{vers[ver_keys[2]]}:m{vers[ver_keys[3]]}:e{int(can_export)}:s{sort_param}:p{raw_page}"
+                    )
+                    cached_list = cache.get(list_cache_key)
+                    if isinstance(cached_list, dict):
+                        render_ctx = dict(cached_list)
+                        render_ctx["filters"] = request.GET
+                        render_ctx["query"] = request.GET.urlencode()
+                        render_ctx["today_utc"] = timezone.now().date().isoformat()
+                        return render(request, "audit/list.html", render_ctx)
+            except Exception:
+                list_cache_key = None
+                biz_cache_key = None
+
         base = selectors.visible_logs(m, org)
         error = None
         try:
@@ -40,22 +80,53 @@ class AuditListView(TenantPermissionMixin, View):
             messages.error(request, exc.message)
             error, qs = exc.message, base.none()
         metrics = selectors.get_audit_dashboard_metrics(m, org, include_lists=False)
-        has_filters = any((request.GET.get(k) or "").strip() for k in FILTER_KEYS if k != "sort") or bool(request.GET.get("mutations"))
         known_count = None if (error or has_filters) else metrics["total_events"]
         page = KnownCountPaginator(qs, 25, total_count=known_count).get_page(request.GET.get("page"))
-        sites = {s.pk: s.code for s in Site.objects.for_organization(org)}
+
+        sites_and_wos = cache.get(biz_cache_key) if biz_cache_key else None
+        if isinstance(sites_and_wos, tuple) and len(sites_and_wos) == 2:
+            sites, recent_work_orders = sites_and_wos
+        else:
+            sites = {s.pk: s.code for s in Site.objects.for_organization(org)}
+            from apps.workorders.models import WorkOrder
+            recent_work_orders = list(
+                WorkOrder.objects.for_organization(org)
+                .values("pk", "order_number", "title")
+                .order_by("-created_at")[:25]
+            )
+            if biz_cache_key and rbac_cache.can_populate_shared_cache():
+                try:
+                    cache.set(biz_cache_key, (sites, recent_work_orders), timeout=read_cache.get_ttl())
+                except Exception:
+                    pass
+
         for e in page:
             e.site_code = sites.get(e.site_id, "")
-        from apps.workorders.models import WorkOrder
-        recent_work_orders = list(
-            WorkOrder.objects.for_organization(org)
-            .values("pk", "order_number", "title")
-            .order_by("-created_at")[:25]
-        )
+        entity_type_list = selectors.entity_types(base, membership=m, org=org)
+        sorted_sites = sorted(sites.items(), key=lambda kv: kv[1])
+        categories_list = [(k, v[0]) for k, v in selectors.CATEGORIES.items()]
+
+        if list_cache_key and not error and rbac_cache.can_populate_shared_cache():
+            try:
+                cacheable_ctx = {
+                    "page": CachedPageSummary(page, include_items=True),
+                    "categories": categories_list,
+                    "entity_types": entity_type_list,
+                    "sites": sorted_sites,
+                    "can_export": can_export,
+                    "error": None,
+                    "total_hint": exports.EXPORT_LIMIT,
+                    "metrics": metrics,
+                    "recent_work_orders": recent_work_orders,
+                }
+                cache.set(list_cache_key, cacheable_ctx, timeout=read_cache.get_ttl())
+            except Exception:
+                pass
+
         return render(request, "audit/list.html", {
-            "page": page, "filters": request.GET, "categories": [(k, v[0]) for k, v in selectors.CATEGORIES.items()],
-            "entity_types": selectors.entity_types(base, membership=m, org=org), "sites": sorted(sites.items(), key=lambda kv: kv[1]),
-            "can_export": rbac.has_permission_anywhere(m, "audit.export"), "error": error,
+            "page": page, "filters": request.GET, "categories": categories_list,
+            "entity_types": entity_type_list, "sites": sorted_sites,
+            "can_export": can_export, "error": error,
             "query": request.GET.urlencode(), "total_hint": exports.EXPORT_LIMIT, "metrics": metrics,
             "today_utc": timezone.now().date().isoformat(),
             "recent_work_orders": recent_work_orders})

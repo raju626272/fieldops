@@ -86,7 +86,35 @@ class AssetHierarchyHubView(AssetBase):
     required_permission = "asset.view"
 
     def get(self, request):
+        from django.core.cache import cache
+
+        from apps.core import read_cache
+        from apps.rbac import cache as rbac_cache
+
         m, org = request.membership, request.organization
+        root_id = (request.GET.get("root") or "").strip()
+        depth_param = (request.GET.get("depth") or "").strip()
+        full_param = (request.GET.get("full") or "").strip()
+
+        hub_cache_key = None
+        if read_cache.is_enabled():
+            ver_keys = [
+                read_cache._org_biz_ver_key(org.pk),
+                rbac_cache._org_rbac_ver_key(org.pk),
+                rbac_cache._member_rbac_ver_key(m.pk),
+            ]
+            try:
+                vers = rbac_cache._get_versions_many(ver_keys)
+                hub_cache_key = (
+                    f"rc:assets:hier:{org.pk}:{m.pk}:b{vers[ver_keys[0]]}:"
+                    f"o{vers[ver_keys[1]]}:m{vers[ver_keys[2]]}:r{root_id}:d{depth_param}:f{full_param}"
+                )
+                cached_ctx = cache.get(hub_cache_key)
+                if isinstance(cached_ctx, dict):
+                    return render(request, "assets/hierarchy_hub.html", cached_ctx)
+            except Exception:
+                hub_cache_key = None
+
         assets_qs = selectors.assets_for(m, org)
 
         # Consolidated AssetComponent KPI counts (1 query instead of 3)
@@ -96,16 +124,26 @@ class AssetHierarchyHubView(AssetBase):
             parts_without_num=Count("pk", filter=Q(relationship_type="REPLACEABLE_PART", part_number="")),
         )
 
-        roots = list(
-            assets_qs.filter(parent_link__isnull=True)
-            .annotate(child_count=Count("child_links", distinct=True))
-            .filter(child_count__gt=0)
-            .order_by("asset_tag")
+        # Fetch child counts by parent_id cleanly instead of LEFT OUTER JOIN + GROUP BY across all assets
+        parent_counts = dict(
+            AssetComponent.objects.for_organization(org)
+            .values_list("parent_id")
+            .annotate(c=Count("pk"))
         )
+        roots = (
+            list(
+                assets_qs.filter(pk__in=parent_counts, parent_link__isnull=True)
+                .select_related("site", "category")
+                .order_by("asset_tag")
+            )
+            if parent_counts
+            else []
+        )
+        for root_asset in roots:
+            root_asset.child_count = parent_counts.get(root_asset.pk, 0)
         total_assemblies = len(roots)
 
         # Selected Root Asset for Tree View
-        root_id = (request.GET.get("root") or "").strip()
         if root_id:
             root_pk = selectors._uuid_or_none(root_id)
             selected_root = next((r for r in roots if r.pk == root_pk), None) if root_pk else None
@@ -116,15 +154,14 @@ class AssetHierarchyHubView(AssetBase):
 
         tree = hierarchy.build_tree(selected_root) if selected_root else None
         total_nodes = len(hierarchy.flatten(tree)) if tree else 0
-        if tree and total_nodes > 50 and request.GET.get("full") != "1":
-            depth_param = request.GET.get("depth")
+        if tree and total_nodes > 50 and full_param != "1":
             threshold = int(depth_param) if (depth_param and depth_param.isdigit()) else (1 if total_nodes > 200 else 2)
             active_ids = {selected_root.pk}
             _mark_lazy_nodes(tree, active_ids=active_ids, threshold_depth=threshold)
 
         can_manage = rbac.has_permission(m, "asset.hierarchy.manage", selected_root.site_id) if selected_root else False
 
-        return render(request, "assets/hierarchy_hub.html", {
+        ctx = {
             "total_assemblies": total_assemblies,
             "total_components": comp_stats["total_components"],
             "replaceable_parts": comp_stats["replaceable_parts"],
@@ -135,7 +172,14 @@ class AssetHierarchyHubView(AssetBase):
             "can_manage": can_manage,
             "can_create": rbac.has_permission_anywhere(m, "asset.create"),
             "total_nodes": total_nodes,
-        })
+        }
+        if hub_cache_key and rbac_cache.can_populate_shared_cache():
+            try:
+                cache.set(hub_cache_key, ctx, timeout=read_cache.get_ttl())
+            except Exception:
+                pass
+
+        return render(request, "assets/hierarchy_hub.html", ctx)
 
 
 class AssetListView(AssetBase):
