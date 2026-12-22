@@ -13,6 +13,7 @@ Security & Consistency Design:
 from __future__ import annotations
 
 import logging
+import threading
 import time
 import uuid
 from contextvars import ContextVar
@@ -372,12 +373,50 @@ def _has_valid_rbac_membership_ids(membership) -> tuple[bool, object, object]:
     return valid, pk, org_id
 
 
+# Process-local memo of RBAC bundles, keyed by the same versioned cache key as Redis.
+# The key embeds the live org/member version counters (still read from Redis on every
+# request), so any invalidation produces a new key; entries also expire after CACHE_TTL.
+# This skips the Redis round trip and unpickling for hot bundles, which dominates CPU
+# on small instances when a page checks permissions for many members.
+_LOCAL_BUNDLES: dict[str, tuple[float, dict]] = {}
+_LOCAL_BUNDLES_MAX = 2048
+_LOCAL_BUNDLES_LOCK = threading.Lock()
+
+
+def _local_bundle_get(cache_key: str) -> dict | None:
+    hit = _LOCAL_BUNDLES.get(cache_key)
+    if hit is None:
+        return None
+    expires, bundle = hit
+    if expires < time.monotonic():
+        _LOCAL_BUNDLES.pop(cache_key, None)
+        return None
+    return bundle
+
+
+def _local_bundle_put(cache_key: str, bundle: dict) -> None:
+    if not can_populate_shared_cache():
+        return
+    with _LOCAL_BUNDLES_LOCK:
+        if len(_LOCAL_BUNDLES) >= _LOCAL_BUNDLES_MAX:
+            now = time.monotonic()
+            for k in [k for k, (exp, _b) in _LOCAL_BUNDLES.items() if exp < now]:
+                _LOCAL_BUNDLES.pop(k, None)
+            if len(_LOCAL_BUNDLES) >= _LOCAL_BUNDLES_MAX:
+                _LOCAL_BUNDLES.clear()
+        _LOCAL_BUNDLES[cache_key] = (time.monotonic() + CACHE_TTL, bundle)
+
+
 def _load_or_fetch_bundle(membership, cache_key: str) -> dict:
+    bundle = _local_bundle_get(cache_key)
+    if bundle is not None:
+        return bundle
     try:
         bundle = cache.get(cache_key)
     except Exception:
         bundle = None
     if bundle is not None:
+        _local_bundle_put(cache_key, bundle)
         return bundle
     bundle = _load_rbac_bundle_from_db(membership)
     if can_populate_shared_cache():
@@ -385,6 +424,7 @@ def _load_or_fetch_bundle(membership, cache_key: str) -> dict:
             cache.set(cache_key, bundle, timeout=CACHE_TTL)
         except Exception:
             pass
+        _local_bundle_put(cache_key, bundle)
     return bundle
 
 
@@ -414,6 +454,66 @@ def get_membership_rbac_bundle(membership) -> dict:
     if req_bundles is not None:
         req_bundles[bundle_key] = bundle
     return bundle
+
+
+def prefetch_membership_rbac_bundles(memberships) -> None:
+    """Warm RBAC bundles for many memberships with two batched cache reads.
+
+    Same keys, versions and fail-closed rules as ``get_membership_rbac_bundle``;
+    it only replaces one-round-trip-per-member lookups (e.g. when filtering a
+    candidate list by permission) with ``get_many``/``set_many``.
+    """
+    pending = []
+    for membership in memberships:
+        valid, pk, org_id = _has_valid_rbac_membership_ids(membership)
+        if valid:
+            pending.append((membership, pk, org_id))
+    if not pending:
+        return
+
+    ver_keys = []
+    for _m, pk, org_id in pending:
+        ver_keys.extend((_org_rbac_ver_key(org_id), _member_rbac_ver_key(pk)))
+    live_vers = _get_versions_many(list(dict.fromkeys(ver_keys)))
+
+    wanted = {}
+    for membership, pk, org_id in pending:
+        ver_tuple = (live_vers[_org_rbac_ver_key(org_id)], live_vers[_member_rbac_ver_key(pk)])
+        cache_key = f"rbac:bundle:{org_id}:v{ver_tuple[0]}:m{ver_tuple[1]}:{pk}"
+        wanted[cache_key] = (membership, pk, org_id, ver_tuple)
+
+    found = {}
+    for cache_key in wanted:
+        local = _local_bundle_get(cache_key)
+        if local is not None:
+            found[cache_key] = local
+    remote_keys = [k for k in wanted if k not in found]
+    if remote_keys:
+        try:
+            remote = cache.get_many(remote_keys)
+        except Exception:
+            remote = {}
+        for cache_key, bundle in remote.items():
+            found[cache_key] = bundle
+            _local_bundle_put(cache_key, bundle)
+
+    to_store = {}
+    req_bundles = get_request_bucket("bundles")
+    for cache_key, (membership, pk, org_id, ver_tuple) in wanted.items():
+        bundle = found.get(cache_key)
+        if bundle is None:
+            bundle = _load_rbac_bundle_from_db(membership)
+            to_store[cache_key] = bundle
+            _local_bundle_put(cache_key, bundle)
+        membership._rbac_bundle_cache = (ver_tuple, bundle)
+        if req_bundles is not None:
+            req_bundles[(str(org_id), str(pk))] = bundle
+
+    if to_store and can_populate_shared_cache():
+        try:
+            cache.set_many(to_store, timeout=CACHE_TTL)
+        except Exception:
+            pass
 
 
 def _org_versions_match(cached_org_vers: dict) -> bool:

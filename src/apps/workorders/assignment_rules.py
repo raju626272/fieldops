@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from apps.core.exceptions import Conflict, ValidationFailed
 from apps.rbac import services as rbac
+from apps.rbac.cache import prefetch_membership_rbac_bundles
 from apps.sites.models import OperatingCalendar
 from apps.tenancy.models import Membership
 
@@ -124,8 +125,10 @@ def eligible_technicians(work_order):
     ).select_related("user").distinct()
 
     site = getattr(work_order, "site", None)
+    members = list(candidates)
+    prefetch_membership_rbac_bundles(members)
     allowed_ids = [
-        member.pk for member in candidates
+        member.pk for member in members
         if rbac.has_permission(member, "work_order.start", site)
         or (site is None and rbac.has_permission_anywhere(member, "work_order.start"))
     ]

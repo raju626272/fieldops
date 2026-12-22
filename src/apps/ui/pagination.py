@@ -14,9 +14,11 @@ class KnownCountPaginator(Paginator):
 
     @property
     def count(self):
-        if hasattr(self, "_known_count"):
-            return self._known_count
-        return super().count
+        # A plain property shadows Paginator.count's cached_property, so the
+        # computed total must be memoised here or every access re-runs COUNT(*).
+        if not hasattr(self, "_known_count"):
+            self._known_count = super().count
+        return self._known_count
 
 
 def paginate_dashboard_queryset(request, queryset, page_param: str = "page", per_page: int = 10, total_count: int | None = None):
