@@ -123,8 +123,6 @@ class LabelPrintView(LabelBase):
         active = selectors.active_for_asset(request.organization, asset)
         qr_ident = active.get("QR")
         bc_ident = active.get("BARCODE")
-        qr_svg = services.render_qr_svg(qr_ident.token, request) if qr_ident else ""
-        bc_svg = services.render_barcode_svg(bc_ident.token) if bc_ident else ""
         return render(
             request,
             "identification/label.html",
@@ -132,8 +130,6 @@ class LabelPrintView(LabelBase):
                 "asset": asset,
                 "qr": qr_ident,
                 "barcode": bc_ident,
-                "qr_svg": qr_svg,
-                "barcode_svg": bc_svg,
             },
         )
 

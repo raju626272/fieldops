@@ -235,7 +235,8 @@ def test_prd_alias_maintenance_plans_generate_work_orders_endpoints(ctx):
 
     # Immediate repeat fails with 409 previous_cycle_open just like schedule/generate/
     r_dup = c["planner"].post(detail_url)
-    assert r_dup.status_code == 409 and err(r_dup) == "previous_cycle_open"
+    assert r_dup.status_code == 409
+    assert err(r_dup) == "previous_cycle_open"
 
     # Batch due generation /api/v1/maintenance-plans/generate-work-orders/ (frozen T0 is 2026-03-10)
     due_plan = make_plan(ctx, name="Due Batch Plan")

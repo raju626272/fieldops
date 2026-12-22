@@ -20,7 +20,8 @@
     <div class="card-body p-3">
       <form method="get" class="row g-2 align-items-center">
         <div class="col-md-4">
-          <select name="status" class="form-select form-select-sm">
+          <label for="tech_filter_status" class="visually-hidden">Availability status</label>
+          <select id="tech_filter_status" name="status" class="form-select form-select-sm">
             <option value="">All Availability Statuses</option>
             {% for code, label in statuses %}
             <option value="{{ code }}" {% if selected_status == code %}selected{% endif %}>{{ label }}</option>
@@ -28,7 +29,8 @@
           </select>
         </div>
         <div class="col-md-4">
-          <select name="site" class="form-select form-select-sm">
+          <label for="tech_filter_site" class="visually-hidden">Site</label>
+          <select id="tech_filter_site" name="site" class="form-select form-select-sm">
             <option value="">All Sites</option>
             {% for site in sites %}
             <option value="{{ site.pk }}" {% if selected_site == site.pk|stringformat:"s" %}selected{% endif %}>{{ site.name }}</option>

@@ -11,6 +11,9 @@ import signal
 import subprocess
 import sys
 import time
+from pathlib import Path
+
+DEFAULT_CELERY_SCHEDULE = Path(__file__).resolve().parents[1] / ".celery" / "celerybeat-schedule"
 
 
 def _env_pos_int(env: dict[str, str], name: str, default: int) -> int:
@@ -34,9 +37,11 @@ def build_children(env: dict[str, str] | None = None) -> dict[str, list[str]]:
     graceful_timeout = _env_pos_int(cfg, "GUNICORN_GRACEFUL_TIMEOUT", 20)
     celery_pool = (cfg.get("CELERY_POOL") or "solo").strip() or "solo"
 
+    schedule_path = Path(cfg.get("CELERY_BEAT_SCHEDULE") or DEFAULT_CELERY_SCHEDULE)
+
     celery_cmd = [
         py, "-m", "celery", "-A", "config", "worker", "-B", "-Q", "default,integrations",
-        "--pool", celery_pool, "--loglevel=info", "--schedule", "/tmp/celerybeat-schedule",
+        "--pool", celery_pool, "--loglevel=info", "--schedule", str(schedule_path),
     ]
     if celery_pool != "solo" and cfg.get("CELERY_CONCURRENCY"):
         celery_cmd.extend(["--concurrency", str(_env_pos_int(cfg, "CELERY_CONCURRENCY", 1))])
@@ -58,6 +63,9 @@ def main() -> None:
         subprocess.run([sys.executable, "manage.py", "collectstatic", "--noinput"], check=True)
 
     children = build_children()
+    schedule_idx = children["celery"].index("--schedule") + 1
+    schedule_dir = Path(children["celery"][schedule_idx]).parent
+    schedule_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     procs: dict[str, subprocess.Popen] = {}
     stopping = False
 

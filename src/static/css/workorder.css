@@ -68,6 +68,15 @@ a.wo-status-card {
   cursor: pointer;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
+@media (prefers-reduced-motion: reduce) {
+  a.wo-status-card {
+    transition: none;
+  }
+  a.wo-status-card:hover,
+  a.wo-status-card:focus-visible {
+    transform: none;
+  }
+}
 a.wo-status-card:hover,
 a.wo-status-card:focus-visible {
   border-color: #8fa5c2;

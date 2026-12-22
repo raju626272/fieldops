@@ -234,6 +234,7 @@ CORS_ALLOWED_ORIGINS = env_list("DJANGO_CORS_ALLOWED_ORIGINS")
 CORS_ALLOW_CREDENTIALS = False
 
 # --- Cache / Redis ----------------------------------------------------------------------------
+_REDIS_CACHE_BACKEND = "django.core.cache.backends.redis.RedisCache"
 _raw_redis_url = env("REDIS_URL", "").strip()
 _VALID_REDIS_SCHEMES = ("redis://", "rediss://", "unix://")
 
@@ -247,7 +248,7 @@ else:
 if REDIS_URL:
     CACHES = {
         "default": {
-            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "BACKEND": _REDIS_CACHE_BACKEND,
             "LOCATION": REDIS_URL,
             "KEY_PREFIX": "fieldops",
             "OPTIONS": {
@@ -272,7 +273,7 @@ else:
 # (QA run 2026-11-10, DEF-002: 13 rapid bad logins were all answered 401).
 if REDIS_URL:
     CACHES["login_throttle"] = {
-        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "BACKEND": _REDIS_CACHE_BACKEND,
         "LOCATION": REDIS_URL,
         "KEY_PREFIX": "fieldops-login-throttle",
         "OPTIONS": {
@@ -291,7 +292,7 @@ else:
 # Use Redis-backed axes lockout cache when Redis is configured so logins avoid per-request DB cleanup/writes.
 _default_axes_handler = (
     "axes.handlers.cache.AxesCacheHandler"
-    if REDIS_URL and CACHES.get("login_throttle", {}).get("BACKEND") == "django.core.cache.backends.redis.RedisCache"
+    if REDIS_URL and CACHES.get("login_throttle", {}).get("BACKEND") == _REDIS_CACHE_BACKEND
     else "axes.handlers.database.AxesDatabaseHandler"
 )
 AXES_CACHE = env("AXES_CACHE", "login_throttle")

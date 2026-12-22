@@ -76,7 +76,7 @@ def filter_api_v1_endpoints(endpoints):
     return [
         (path, path_regex, method, callback)
         for (path, path_regex, method, callback) in endpoints
-        if (path.startswith("/api/v1") or path.startswith("^/api/v1")) and "//" not in path
+        if path.startswith(("/api/v1", "^/api/v1")) and "//" not in path
     ]
 
 

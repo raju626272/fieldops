@@ -6,6 +6,7 @@ Goes through the real service layer (validation, audit), so the data is the same
 development only: refuses to run when DEBUG is off unless FIELDOPS_ALLOW_DEMO_SEED=true (local docker stack). All users share the local-only password below (override with the
 environment variable FIELDOPS_DEMO_PASSWORD). Re-running is safe; existing records are left untouched."""
 import os
+import secrets
 from datetime import time
 
 from django.conf import settings
@@ -20,7 +21,6 @@ from apps.sites.models import Site
 from apps.tenancy import services as tenancy
 from apps.tenancy.models import Membership, Organization
 
-DEFAULT_PASSWORD = "FieldOps-Dev-2026!"
 ORG_NAME = "Demo Organization"
 PLATFORM_ADMIN = ("platform@fieldops.local", "Platform Admin")
 OWNER = ("owner@demo.local", "Demo Owner")
@@ -42,7 +42,7 @@ class Command(BaseCommand):
 
         celery_app.conf.task_always_eager = True  # invitation emails run inline; no Redis needed for seeding
         settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
-        password = os.environ.get("FIELDOPS_DEMO_PASSWORD", DEFAULT_PASSWORD)
+        password = os.environ.get("FIELDOPS_DEMO_PASSWORD") or secrets.token_urlsafe(18)
         User = get_user_model()
 
         admin = User.objects.filter(email=PLATFORM_ADMIN[0]).first()

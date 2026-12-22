@@ -27,7 +27,8 @@
         hx-swap="outerHTML">
     {% csrf_token %}
     <div class="input-group">
-      <textarea name="body" class="form-control form-control-sm" rows="2" placeholder="Add an execution note..." required></textarea>
+      <label for="execution_note_body" class="visually-hidden">Execution note</label>
+      <textarea id="execution_note_body" name="body" class="form-control form-control-sm" rows="2" placeholder="Add an execution note..." required></textarea>
       <button class="btn btn-outline-primary btn-sm px-3" type="submit">
         {% icon 'plus' 14 %} Add Note
       </button>

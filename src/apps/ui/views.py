@@ -6,7 +6,7 @@ from django.db.models import Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.audit.models import AuditLog
 from apps.rbac import services as rbac
@@ -24,6 +24,30 @@ from .public_catalog import (
     get_catalog_item,
 )
 from .utils import is_client_membership
+
+TEMPLATE_CLIENT_REGISTER = "accounts/client_register.html"
+PERM_INVENTORY_VIEW = "inventory.view"
+PERM_WORK_ORDER_VIEW = "work_order.view"
+PERM_MAINTENANCE_VIEW = "maintenance.view"
+PERM_ASSET_VIEW = "asset.view"
+PERM_AUDIT_VIEW = "audit.view"
+PERM_CONTRACT_VIEW = "contract.view"
+QUERY_STATUS_ACTIVE = "?status=ACTIVE"
+ROUTE_TENANCY_MEMBERS = "tenancy:members"
+ROUTE_SITES_LIST = "sites:list"
+ROUTE_ASSETS_LIST = "assets:list"
+ROUTE_ASSETS_HIERARCHY_HUB = "assets:hierarchy_hub"
+ROUTE_CONTRACTS_AGREEMENTS = "contracts:agreements"
+ROUTE_MAINTENANCE_PLANS = "maintenance:plans"
+ROUTE_MAINTENANCE_DUE = "maintenance:due"
+ROUTE_INCIDENTS_LIST = "incidents:list"
+ROUTE_SLA_BREACHES = "sla:breaches"
+PERM_INSPECTION_VIEW = "inspection.view"
+ROUTE_WORKSPACE_MY_JOBS = "workspace:my_jobs"
+PERM_INVENTORY_PART_VIEW = "inventory.part.view"
+ROUTE_INVENTORY_REQUESTS = "inventory:requests"
+ROUTE_INVENTORY_PARTS = "inventory:parts"
+ROUTE_INVENTORY_STOCK = "inventory:stock"
 
 PRD_MODULES = [
     {"id": "FON-M01", "slug": "organization-management", "name": "Organization & Location Master", "category": "Master Data", "app": "apps.sites", "desc": "Multi-site facility hierarchy: Organization, Site, Building, Floor, Zone, and Room mappings."},
@@ -138,6 +162,7 @@ def public_about(request):
     return render(request, "public/about.html", {"active_page": "about"})
 
 
+@require_http_methods(["GET", "POST"])
 def client_register(request):
     """Public self-service client onboarding request. Rate-limited, honeypot-protected, and PII-minimized."""
     if request.user.is_authenticated:
@@ -146,7 +171,7 @@ def client_register(request):
         if request.POST.get("website", "").strip():
             return render(
                 request,
-                "accounts/client_register.html",
+                TEMPLATE_CLIENT_REGISTER,
                 {"form": ClientOnboardingForm()},
                 status=400,
             )
@@ -163,7 +188,7 @@ def client_register(request):
         if attempts >= 5:
             form = ClientOnboardingForm(request.POST)
             form.add_error(None, "Too many registration requests. Please try again later.")
-            return render(request, "accounts/client_register.html", {"form": form}, status=429)
+            return render(request, TEMPLATE_CLIENT_REGISTER, {"form": form}, status=429)
 
         form = ClientOnboardingForm(request.POST)
         if form.is_valid():
@@ -199,7 +224,7 @@ def client_register(request):
                 },
                 ip_address=ip,
             )
-            return render(request, "accounts/client_register.html", {
+            return render(request, TEMPLATE_CLIENT_REGISTER, {
                 "submitted": True,
                 "submitted_name": name,
                 "submitted_company": company,
@@ -207,7 +232,7 @@ def client_register(request):
             })
     else:
         form = ClientOnboardingForm()
-    return render(request, "accounts/client_register.html", {"form": form})
+    return render(request, TEMPLATE_CLIENT_REGISTER, {"form": form})
 
 
 def public_privacy_policy(request):
@@ -277,7 +302,7 @@ def public_legal(request, slug):
             "active_page": "legal",
             "selected_slug": slug,
             "title": "Legal Notice",
-            "content": "<p>Legal terms and conditions apply as specified in project governance documentation.</p>",
+            "content": "Legal terms and conditions apply as specified in project governance documentation.",
         },
     )
 
@@ -330,57 +355,61 @@ def public_sitemap_xml(request):
 
 def public_sitemap(request):
     title = "Platform Sitemap & Directory"
-    content = (
-        "<p class='lead text-dark'>Complete architectural and navigational directory of FieldOps Nexus public portals and operational interfaces.</p>"
-        "<div class='row g-4 mt-3'>"
-        "  <div class='col-md-6'>"
-        "    <div class='p-3 border rounded-3 bg-light h-100'>"
-        "      <h5 class='h6 fw-bold text-uppercase text-primary mb-3'>Core Platform &amp; Workflows</h5>"
-        "      <ul class='list-unstyled small mb-0 d-flex flex-column gap-2'>"
-        "        <li><a href='/' class='text-decoration-none fw-semibold'>&rarr; Home &amp; Enterprise Landing</a></li>"
-        "        <li><a href='/features/' class='text-decoration-none fw-semibold'>&rarr; Features &amp; 8-Stage Connected Service Flow</a></li>"
-        "        <li><a href='/product/' class='text-decoration-none fw-semibold'>&rarr; Product Architecture Overview</a></li>"
-        "      </ul>"
-        "    </div>"
-        "  </div>"
-        "  <div class='col-md-6'>"
-        "    <div class='p-3 border rounded-3 bg-light h-100'>"
-        "      <h5 class='h6 fw-bold text-uppercase text-primary mb-3'>Enterprise Platform</h5>"
-        "      <ul class='list-unstyled small mb-0 d-flex flex-column gap-2'>"
-        "        <li><a href='/platform/asset-management/' class='text-decoration-none'>&bull; Asset Management &amp; Telemetry</a></li>"
-        "        <li><a href='/platform/service-management/' class='text-decoration-none'>&bull; Service Requests &amp; Triage</a></li>"
-        "        <li><a href='/platform/work-order-management/' class='text-decoration-none'>&bull; Work Order Formulation &amp; Execution</a></li>"
-        "        <li><a href='/platform/analytics-reporting/' class='text-decoration-none'>&bull; Analytics &amp; Operational Intelligence</a></li>"
-        "      </ul>"
-        "    </div>"
-        "  </div>"
-        "  <div class='col-md-6'>"
-        "    <div class='p-3 border rounded-3 bg-light h-100'>"
-        "      <h5 class='h6 fw-bold text-uppercase text-primary mb-3'>Industry Solutions</h5>"
-        "      <ul class='list-unstyled small mb-0 d-flex flex-column gap-2'>"
-        "        <li><a href='/solutions/enterprise-operations/' class='text-decoration-none'>&bull; Enterprise Operations</a></li>"
-        "        <li><a href='/solutions/manufacturing/' class='text-decoration-none'>&bull; Industrial Manufacturing</a></li>"
-        "        <li><a href='/solutions/facilities/' class='text-decoration-none'>&bull; Facilities Management</a></li>"
-        "        <li><a href='/solutions/service-maintenance/' class='text-decoration-none'>&bull; Field Service &amp; Maintenance</a></li>"
-        "      </ul>"
-        "    </div>"
-        "  </div>"
-        "  <div class='col-md-6'>"
-        "    <div class='p-3 border rounded-3 bg-light h-100'>"
-        "      <h5 class='h6 fw-bold text-uppercase text-primary mb-3'>Governance, Company &amp; Legal</h5>"
-        "      <ul class='list-unstyled small mb-0 d-flex flex-column gap-2'>"
-        "        <li><a href='/about/' class='text-decoration-none'>&bull; About Us &amp; Mission</a></li>"
-        "        <li><a href='/resources/' class='text-decoration-none'>&bull; Resources &amp; Documentation</a></li>"
-        "        <li><a href='/legal/privacy-policy/' class='text-decoration-none'>&bull; Privacy Policy &amp; Data Protection</a></li>"
-        "        <li><a href='/legal/terms-of-service/' class='text-decoration-none'>&bull; Terms of Service</a></li>"
-        "        <li><a href='/legal/disclaimer/' class='text-decoration-none'>&bull; Enterprise Disclaimer</a></li>"
-        "        <li><a href='/legal/cookie-policy/' class='text-decoration-none'>&bull; Cookie &amp; Session Policy</a></li>"
-        "      </ul>"
-        "    </div>"
-        "  </div>"
-        "</div>"
+    lead = "Complete architectural and navigational directory of FieldOps Nexus public portals and operational interfaces."
+    sections = [
+        {
+            "heading": "Core Platform & Workflows",
+            "arrow": True,
+            "links": [
+                {"url": "/", "label": "Home & Enterprise Landing", "bold": True},
+                {"url": "/features/", "label": "Features & 8-Stage Connected Service Flow", "bold": True},
+                {"url": "/product/", "label": "Product Architecture Overview", "bold": True},
+            ],
+        },
+        {
+            "heading": "Enterprise Platform",
+            "arrow": False,
+            "links": [
+                {"url": "/platform/asset-management/", "label": "Asset Management & Telemetry", "bold": False},
+                {"url": "/platform/service-management/", "label": "Service Requests & Triage", "bold": False},
+                {"url": "/platform/work-order-management/", "label": "Work Order Formulation & Execution", "bold": False},
+                {"url": "/platform/analytics-reporting/", "label": "Analytics & Operational Intelligence", "bold": False},
+            ],
+        },
+        {
+            "heading": "Industry Solutions",
+            "arrow": False,
+            "links": [
+                {"url": "/solutions/enterprise-operations/", "label": "Enterprise Operations", "bold": False},
+                {"url": "/solutions/manufacturing/", "label": "Industrial Manufacturing", "bold": False},
+                {"url": "/solutions/facilities/", "label": "Facilities Management", "bold": False},
+                {"url": "/solutions/service-maintenance/", "label": "Field Service & Maintenance", "bold": False},
+            ],
+        },
+        {
+            "heading": "Governance, Company & Legal",
+            "arrow": False,
+            "links": [
+                {"url": "/about/", "label": "About Us & Mission", "bold": False},
+                {"url": "/resources/", "label": "Resources & Documentation", "bold": False},
+                {"url": "/legal/privacy-policy/", "label": "Privacy Policy & Data Protection", "bold": False},
+                {"url": "/legal/terms-of-service/", "label": "Terms of Service", "bold": False},
+                {"url": "/legal/disclaimer/", "label": "Enterprise Disclaimer", "bold": False},
+                {"url": "/legal/cookie-policy/", "label": "Cookie & Session Policy", "bold": False},
+            ],
+        },
+    ]
+    return render(
+        request,
+        "public/sitemap.html",
+        {
+            "active_page": "sitemap",
+            "selected_slug": "sitemap",
+            "title": title,
+            "lead": lead,
+            "sections": sections,
+        },
     )
-    return render(request, "public/sitemap.html", {"active_page": "sitemap", "selected_slug": "sitemap", "title": title, "content": content})
 
 
 class ActivityEntry:
@@ -480,6 +509,7 @@ ROLE_PERSONA_CONFIG = {
 
 
 @login_required
+@require_GET
 def home(request):
     """Org dashboard. Dynamically renders role-tailored metrics, shortcuts, and activity (PRD §3.2)."""
     from django.db.models import F
@@ -545,15 +575,15 @@ def home(request):
         ]
         persona_key = next((k for k in persona_order if k in role_keys), None)
         if not persona_key:
-            if rbac.has_permission_anywhere(request.membership, "inventory.view") and not rbac.has_permission_anywhere(request.membership, "work_order.view"):
+            if rbac.has_permission_anywhere(request.membership, PERM_INVENTORY_VIEW) and not rbac.has_permission_anywhere(request.membership, PERM_WORK_ORDER_VIEW):
                 persona_key = "stores_manager"
-            elif rbac.has_permission_anywhere(request.membership, "maintenance.view"):
+            elif rbac.has_permission_anywhere(request.membership, PERM_MAINTENANCE_VIEW):
                 persona_key = "maintenance_planner"
-            elif rbac.has_permission_anywhere(request.membership, "asset.view") and not rbac.has_permission_anywhere(request.membership, "work_order.view"):
+            elif rbac.has_permission_anywhere(request.membership, PERM_ASSET_VIEW) and not rbac.has_permission_anywhere(request.membership, PERM_WORK_ORDER_VIEW):
                 persona_key = "asset_manager"
-            elif rbac.has_permission_anywhere(request.membership, "work_order.view_assigned") and not rbac.has_permission_anywhere(request.membership, "work_order.view"):
+            elif rbac.has_permission_anywhere(request.membership, "work_order.view_assigned") and not rbac.has_permission_anywhere(request.membership, PERM_WORK_ORDER_VIEW):
                 persona_key = "technician"
-            elif rbac.has_permission_anywhere(request.membership, "audit.view"):
+            elif rbac.has_permission_anywhere(request.membership, PERM_AUDIT_VIEW):
                 persona_key = "auditor"
             else:
                 persona_key = "operations_manager"
@@ -571,10 +601,10 @@ def home(request):
     # Standard stats mapping for backwards-compatibility
     can_view_users = rbac.has_permission_anywhere(request.membership, "user.view")
     can_view_roles = rbac.has_permission_anywhere(request.membership, "role.view")
-    can_view_assets = rbac.has_permission_anywhere(request.membership, "asset.view")
+    can_view_assets = rbac.has_permission_anywhere(request.membership, PERM_ASSET_VIEW)
     can_view_sites = rbac.has_permission_anywhere(request.membership, "site.view")
     can_view_work_orders = (
-        rbac.has_permission_anywhere(request.membership, "work_order.view")
+        rbac.has_permission_anywhere(request.membership, PERM_WORK_ORDER_VIEW)
         or rbac.has_permission_anywhere(request.membership, "work_order.view_assigned")
     )
     can_view_incidents = (
@@ -613,17 +643,17 @@ def home(request):
     # Build Role-Tailored KPIs, Shortcuts, Actions, and Recent Activity
     if persona_key in ("owner", "admin"):
         kpi_cards = [
-            {"title": "Active Users", "value": stats["active_members"], "subtitle": "Active tenant memberships", "tone": "accent", "icon": "people", "url": reverse("tenancy:members") + "?status=ACTIVE" if can_view_users else ""},
-            {"title": "Pending Invitations", "value": stats["pending_invites"], "subtitle": "Pending activation links", "tone": "warning", "icon": "clock", "url": reverse("tenancy:members") + "?status=INVITED" if can_view_users else ""},
+            {"title": "Active Users", "value": stats["active_members"], "subtitle": "Active tenant memberships", "tone": "accent", "icon": "people", "url": reverse(ROUTE_TENANCY_MEMBERS) + QUERY_STATUS_ACTIVE if can_view_users else ""},
+            {"title": "Pending Invitations", "value": stats["pending_invites"], "subtitle": "Pending activation links", "tone": "warning", "icon": "clock", "url": reverse(ROUTE_TENANCY_MEMBERS) + "?status=INVITED" if can_view_users else ""},
             {"title": "RBAC Roles", "value": stats["roles"], "subtitle": "Configured system & custom roles", "tone": "gold", "icon": "shield", "url": reverse("rbac:roles") if can_view_roles else ""},
-            {"title": "Facility Sites", "value": stats["total_sites"], "subtitle": "Active physical plant sites", "tone": "accent", "icon": "building", "url": reverse("sites:list") + "?status=ACTIVE" if can_view_sites else ""},
-            {"title": "Master Assets", "value": stats["total_assets"], "subtitle": "Operating plant & facility assets", "tone": "accent", "icon": "box", "url": reverse("assets:list") if can_view_assets else ""},
+            {"title": "Facility Sites", "value": stats["total_sites"], "subtitle": "Active physical plant sites", "tone": "accent", "icon": "building", "url": reverse(ROUTE_SITES_LIST) + QUERY_STATUS_ACTIVE if can_view_sites else ""},
+            {"title": "Master Assets", "value": stats["total_assets"], "subtitle": "Operating plant & facility assets", "tone": "accent", "icon": "box", "url": reverse(ROUTE_ASSETS_LIST) if can_view_assets else ""},
         ]
         shortcuts = [
             {"label": "Operations Analytics", "url": reverse("dashboards:hub"), "icon": "activity"},
             {"label": "Work Order Board", "url": reverse("workorders:list"), "icon": "clipboard"},
-            {"label": "Facility Sites", "url": reverse("sites:list"), "icon": "building"},
-            {"label": "Users & Access", "url": reverse("tenancy:members"), "icon": "people"},
+            {"label": "Facility Sites", "url": reverse(ROUTE_SITES_LIST), "icon": "building"},
+            {"label": "Users & Access", "url": reverse(ROUTE_TENANCY_MEMBERS), "icon": "people"},
             {"label": "Roles & Permissions", "url": reverse("rbac:roles"), "icon": "shield"},
             {"label": "Immutable Audit Trail", "url": reverse("audit:list"), "icon": "clock"},
         ]
@@ -632,14 +662,14 @@ def home(request):
             {"label": "Work Orders", "url": reverse("workorders:list"), "icon": "clipboard"},
             {"label": "Audit Trail", "url": reverse("audit:list"), "icon": "shield"},
         ]
-        if rbac.has_permission_anywhere(request.membership, "audit.view"):
+        if rbac.has_permission_anywhere(request.membership, PERM_AUDIT_VIEW):
             recent = list(audit_selectors.visible_logs(request.membership, org)[:8])
             activity_title = "Recent Immutable Audit Activity"
             activity_link = reverse("audit:list")
             activity_link_label = "Full Audit Trail →"
 
     elif persona_key == "asset_manager":
-        can_view_contracts = rbac.has_permission_anywhere(request.membership, "contract.view")
+        can_view_contracts = rbac.has_permission_anywhere(request.membership, PERM_CONTRACT_VIEW)
         active_contracts = (
             contract_selectors.agreements_for(request.membership, org).filter(is_active=True).count()
             if can_view_contracts
@@ -649,20 +679,20 @@ def home(request):
         hierarchy_components = AssetComponent.objects.for_organization(org).filter(parent_id__in=scoped_asset_ids).count() if can_view_assets else 0
         active_meters = AssetMeter.objects.for_organization(org).filter(is_active=True, asset_id__in=scoped_asset_ids).count() if can_view_assets else 0
         kpi_cards = [
-            {"title": "Master Assets", "value": stats["total_assets"], "subtitle": "Operating plant & facility assets", "tone": "accent", "icon": "box", "url": reverse("assets:list") if can_view_assets else ""},
-            {"title": "Facility Sites", "value": stats["total_sites"], "subtitle": "Active physical plant sites", "tone": "gold", "icon": "building", "url": reverse("sites:list") + "?status=ACTIVE" if can_view_sites else ""},
-            {"title": "Hierarchy Components", "value": hierarchy_components, "subtitle": "Parent-child equipment hierarchy", "tone": "accent", "icon": "grid", "url": reverse("assets:hierarchy_hub") if can_view_assets else ""},
-            {"title": "Active Warranties/AMCs", "value": active_contracts, "subtitle": "Equipment coverage agreements", "tone": "warning", "icon": "shield", "url": reverse("contracts:agreements") + "?state=ACTIVE" if can_view_contracts else ""},
+            {"title": "Master Assets", "value": stats["total_assets"], "subtitle": "Operating plant & facility assets", "tone": "accent", "icon": "box", "url": reverse(ROUTE_ASSETS_LIST) if can_view_assets else ""},
+            {"title": "Facility Sites", "value": stats["total_sites"], "subtitle": "Active physical plant sites", "tone": "gold", "icon": "building", "url": reverse(ROUTE_SITES_LIST) + QUERY_STATUS_ACTIVE if can_view_sites else ""},
+            {"title": "Hierarchy Components", "value": hierarchy_components, "subtitle": "Parent-child equipment hierarchy", "tone": "accent", "icon": "grid", "url": reverse(ROUTE_ASSETS_HIERARCHY_HUB) if can_view_assets else ""},
+            {"title": "Active Warranties/AMCs", "value": active_contracts, "subtitle": "Equipment coverage agreements", "tone": "warning", "icon": "shield", "url": reverse(ROUTE_CONTRACTS_AGREEMENTS) + "?state=ACTIVE" if can_view_contracts else ""},
         ]
         shortcuts = [
-            {"label": "Asset Registry", "url": reverse("assets:list"), "icon": "box"},
-            {"label": "Asset Hierarchy", "url": reverse("assets:hierarchy_hub"), "icon": "grid"},
+            {"label": "Asset Registry", "url": reverse(ROUTE_ASSETS_LIST), "icon": "box"},
+            {"label": "Asset Hierarchy", "url": reverse(ROUTE_ASSETS_HIERARCHY_HUB), "icon": "grid"},
             {"label": "Stock Movements", "url": reverse("inventory:movements"), "icon": "clipboard"},
-            {"label": "Warranties & Contracts", "url": reverse("contracts:agreements"), "icon": "shield"},
+            {"label": "Warranties & Contracts", "url": reverse(ROUTE_CONTRACTS_AGREEMENTS), "icon": "shield"},
         ]
         header_actions = [
-            {"label": "Asset Registry", "url": reverse("assets:list"), "icon": "box"},
-            {"label": "Asset Hierarchy", "url": reverse("assets:hierarchy_hub"), "icon": "grid"},
+            {"label": "Asset Registry", "url": reverse(ROUTE_ASSETS_LIST), "icon": "box"},
+            {"label": "Asset Hierarchy", "url": reverse(ROUTE_ASSETS_HIERARCHY_HUB), "icon": "grid"},
             {"label": "Scan QR", "url": reverse("identification:scan"), "icon": "qr"},
         ]
         recent_objs = (
@@ -672,12 +702,12 @@ def home(request):
         )
         recent = [ActivityEntry(f"Asset [{a.status}]: {a.asset_tag}", a.updated_at or a.created_at, "operations", a.name) for a in recent_objs]
         activity_title = "Recent Asset Updates"
-        activity_link = reverse("assets:list")
+        activity_link = reverse(ROUTE_ASSETS_LIST)
         activity_link_label = "Asset Registry →"
 
     elif persona_key == "maintenance_planner":
-        can_maint = rbac.has_permission_anywhere(request.membership, "maintenance.view")
-        can_wo = rbac.has_permission_anywhere(request.membership, "work_order.view")
+        can_maint = rbac.has_permission_anywhere(request.membership, PERM_MAINTENANCE_VIEW)
+        can_wo = rbac.has_permission_anywhere(request.membership, PERM_WORK_ORDER_VIEW)
         can_chk = rbac.has_permission_anywhere(request.membership, "checklist.view")
 
         plans_qs = maintenance_selectors.plans_for(request.membership, org) if can_maint else None
@@ -700,7 +730,7 @@ def home(request):
                 "subtitle": "Active recurrence plans",
                 "tone": "accent",
                 "icon": "wrench",
-                "url": reverse("maintenance:plans") + "?active=1",
+                "url": reverse(ROUTE_MAINTENANCE_PLANS) + "?active=1",
             })
             kpi_cards.append({
                 "title": "Due PM Schedules",
@@ -708,7 +738,7 @@ def home(request):
                 "subtitle": "Time-based schedules due today/overdue",
                 "tone": "warning",
                 "icon": "clock",
-                "url": reverse("maintenance:due") + "?state=DUE",
+                "url": reverse(ROUTE_MAINTENANCE_DUE) + "?state=DUE",
             })
         if can_wo:
             backlog = pm_wos_qs.filter(status__in=[WorkOrder.Status.DRAFT, WorkOrder.Status.PLANNED]).count()
@@ -745,18 +775,18 @@ def home(request):
         ) if can_wo else []
 
         shortcuts = [
-            {"label": "Maintenance Plans", "url": reverse("maintenance:plans"), "icon": "wrench"},
-            {"label": "Due & Upcoming PMs", "url": reverse("maintenance:due"), "icon": "clock"},
+            {"label": "Maintenance Plans", "url": reverse(ROUTE_MAINTENANCE_PLANS), "icon": "wrench"},
+            {"label": "Due & Upcoming PMs", "url": reverse(ROUTE_MAINTENANCE_DUE), "icon": "clock"},
             {"label": "PM History", "url": reverse("maintenance:history"), "icon": "list-check"},
             {"label": "Work Orders", "url": reverse("workorders:list"), "icon": "clipboard"},
             {"label": "Checklists", "url": reverse("checklists:list"), "icon": "list-check"},
             {"label": "Inspections", "url": reverse("checklists:inspections"), "icon": "clipboard"},
-            {"label": "Assets", "url": reverse("assets:list"), "icon": "box"},
+            {"label": "Assets", "url": reverse(ROUTE_ASSETS_LIST), "icon": "box"},
             {"label": "Analytics Hub", "url": reverse("dashboards:hub") + "?section=maintenance", "icon": "activity"},
         ]
         header_actions = [
-            {"label": "Maintenance Plans", "url": reverse("maintenance:plans"), "icon": "wrench"},
-            {"label": "Due & Upcoming", "url": reverse("maintenance:due"), "icon": "clock"},
+            {"label": "Maintenance Plans", "url": reverse(ROUTE_MAINTENANCE_PLANS), "icon": "wrench"},
+            {"label": "Due & Upcoming", "url": reverse(ROUTE_MAINTENANCE_DUE), "icon": "clock"},
             {"label": "Work Orders", "url": reverse("workorders:list"), "icon": "clipboard"},
         ]
         if can_wo:
@@ -773,13 +803,13 @@ def home(request):
         else:
             recent = []
         activity_title = "Recent Preventive Work Orders"
-        activity_link = reverse("maintenance:due") if can_maint else ""
+        activity_link = reverse(ROUTE_MAINTENANCE_DUE) if can_maint else ""
         activity_link_label = "Due Maintenance →" if can_maint else ""
 
     elif persona_key == "service_dispatcher":
         from django.db.models import Count
         can_inc = rbac.has_permission_anywhere(request.membership, "incident.view")
-        can_wo = rbac.has_permission_anywhere(request.membership, "work_order.view")
+        can_wo = rbac.has_permission_anywhere(request.membership, PERM_WORK_ORDER_VIEW)
         can_sla = rbac.has_permission_anywhere(request.membership, "sla.view")
         can_site = rbac.has_permission_anywhere(request.membership, "site.view")
 
@@ -796,7 +826,7 @@ def home(request):
                 "subtitle": "Unresolved field incidents",
                 "tone": "danger" if (can_inc and open_reqs_qs.count() > 0) else "accent",
                 "icon": "bell",
-                "url": reverse("incidents:list") if can_inc else "",
+                "url": reverse(ROUTE_INCIDENTS_LIST) if can_inc else "",
             },
             {
                 "title": "Facility Sites",
@@ -804,7 +834,7 @@ def home(request):
                 "subtitle": "Active physical plant sites",
                 "tone": "gold",
                 "icon": "building",
-                "url": reverse("sites:list") + "?status=ACTIVE" if can_site else "",
+                "url": reverse(ROUTE_SITES_LIST) + QUERY_STATUS_ACTIVE if can_site else "",
             },
         ]
         if can_wo:
@@ -836,7 +866,7 @@ def home(request):
                 "subtitle": "Missed response / resolution targets",
                 "tone": "danger",
                 "icon": "clock",
-                "url": reverse("sla:breaches"),
+                "url": reverse(ROUTE_SLA_BREACHES),
             })
 
         dispatcher_requests = list(
@@ -873,15 +903,15 @@ def home(request):
             site_stats = []
 
         shortcuts = [
-            {"label": "Incidents & Requests", "url": reverse("incidents:list"), "icon": "bell"},
+            {"label": "Incidents & Requests", "url": reverse(ROUTE_INCIDENTS_LIST), "icon": "bell"},
             {"label": "Work Order Board", "url": reverse("workorders:list"), "icon": "clipboard"},
             {"label": "Inspections", "url": reverse("checklists:inspections"), "icon": "list-check"},
-            {"label": "Assets", "url": reverse("assets:list"), "icon": "box"},
+            {"label": "Assets", "url": reverse(ROUTE_ASSETS_LIST), "icon": "box"},
             {"label": "SLA & Escalation", "url": reverse("sla:trackings"), "icon": "clock"},
             {"label": "Service Analytics", "url": reverse("dashboards:hub") + "?section=service", "icon": "activity"},
         ]
         header_actions = [
-            {"label": "Incidents & Requests", "url": reverse("incidents:list"), "icon": "bell"},
+            {"label": "Incidents & Requests", "url": reverse(ROUTE_INCIDENTS_LIST), "icon": "bell"},
             {"label": "Work Order Board", "url": reverse("workorders:list"), "icon": "clipboard"},
         ]
         if can_inc:
@@ -899,7 +929,7 @@ def home(request):
         else:
             recent = []
         activity_title = "Recent Incident & Service Calls"
-        activity_link = reverse("incidents:list") if can_inc else ""
+        activity_link = reverse(ROUTE_INCIDENTS_LIST) if can_inc else ""
         activity_link_label = "All Incidents →" if can_inc else ""
 
     elif persona_key in ("technician", "field_technician"):
@@ -924,15 +954,15 @@ def home(request):
         my_active = WorkOrder.objects.for_organization(org).filter(assigned_to=request.membership, status="IN_PROGRESS").count()
         my_completed = WorkOrder.objects.for_organization(org).filter(assigned_to=request.membership, status__in=["COMPLETED", "CLOSED"]).count()
         my_inspections = Inspection.objects.for_organization(org).filter(Q(started_by=request.membership) | Q(completed_by=request.membership)).count()
-        can_view_inspections = rbac.has_permission_anywhere(request.membership, "inspection.view")
+        can_view_inspections = rbac.has_permission_anywhere(request.membership, PERM_INSPECTION_VIEW)
         kpi_cards = [
-            {"title": "My Active Jobs", "value": my_assigned, "subtitle": "Current jobs assigned to you", "tone": "accent", "icon": "wrench", "url": reverse("workspace:my_jobs") + "?status=active"},
-            {"title": "In Progress", "value": my_active, "subtitle": "Work orders currently clocked in", "tone": "warning", "icon": "activity", "url": reverse("workspace:my_jobs") + "?status=active"},
-            {"title": "Completed Jobs", "value": my_completed, "subtitle": "Successfully resolved orders", "tone": "gold", "icon": "clipboard-check", "url": reverse("workspace:my_jobs") + "?status=completed"},
+            {"title": "My Active Jobs", "value": my_assigned, "subtitle": "Current jobs assigned to you", "tone": "accent", "icon": "wrench", "url": reverse(ROUTE_WORKSPACE_MY_JOBS) + "?status=active"},
+            {"title": "In Progress", "value": my_active, "subtitle": "Work orders currently clocked in", "tone": "warning", "icon": "activity", "url": reverse(ROUTE_WORKSPACE_MY_JOBS) + "?status=active"},
+            {"title": "Completed Jobs", "value": my_completed, "subtitle": "Successfully resolved orders", "tone": "gold", "icon": "clipboard-check", "url": reverse(ROUTE_WORKSPACE_MY_JOBS) + "?status=completed"},
             {"title": "My Inspections", "value": my_inspections, "subtitle": "Checklist audits conducted", "tone": "accent", "icon": "list-check", "url": reverse("checklists:inspections") if can_view_inspections else reverse("workorders:mine")},
         ]
         shortcuts = [
-            {"label": "Technician Workspace", "url": reverse("workspace:my_jobs"), "icon": "wrench"},
+            {"label": "Technician Workspace", "url": reverse(ROUTE_WORKSPACE_MY_JOBS), "icon": "wrench"},
             {"label": "My Work Cockpit", "url": reverse("dashboards:my_work"), "icon": "activity"},
             {"label": "Scan Asset Label", "url": reverse("identification:scan"), "icon": "qr"},
             {"label": "Checklist Inspections" if can_view_inspections else "My Work Orders",
@@ -940,13 +970,13 @@ def home(request):
              "icon": "list-check" if can_view_inspections else "clipboard"},
         ]
         header_actions = [
-            {"label": "My Jobs", "url": reverse("workspace:my_jobs"), "icon": "wrench"},
+            {"label": "My Jobs", "url": reverse(ROUTE_WORKSPACE_MY_JOBS), "icon": "wrench"},
             {"label": "Scan QR", "url": reverse("identification:scan"), "icon": "qr"},
         ]
         recent_objs = WorkOrder.objects.for_organization(org).filter(assigned_to=request.membership).order_by("-updated_at")[:8]
         recent = [ActivityEntry(f"Work Order [{w.status}]: {w.order_number}", w.updated_at or w.created_at, request.user.email, w.title) for w in recent_objs]
         activity_title = "My Assigned Job Activity"
-        activity_link = reverse("workspace:my_jobs")
+        activity_link = reverse(ROUTE_WORKSPACE_MY_JOBS)
         activity_link_label = "Technician Workspace →"
 
     elif persona_key == "supervisor":
@@ -955,16 +985,16 @@ def home(request):
         breaches = SLABreach.objects.for_organization(org).count()
         inspections = Inspection.objects.for_organization(org).count()
         can_sla_view = rbac.has_permission_anywhere(request.membership, "sla.view")
-        can_insp_view = rbac.has_permission_anywhere(request.membership, "inspection.view")
+        can_insp_view = rbac.has_permission_anywhere(request.membership, PERM_INSPECTION_VIEW)
         kpi_cards = [
             {"title": "Pending Review", "value": pending_rev, "subtitle": "Completed jobs awaiting closure", "tone": "warning", "icon": "clipboard-check", "url": reverse("workorders:list") + "?status=SUPERVISOR_REVIEW" if can_view_work_orders else ""},
             {"title": "Active Field Jobs", "value": active_orders, "subtitle": "Work orders currently in execution", "tone": "accent", "icon": "clipboard", "url": reverse("workorders:list") + "?status=IN_PROGRESS" if can_view_work_orders else ""},
-            {"title": "SLA Breaches", "value": breaches, "subtitle": "Response / resolution violations", "tone": "danger", "icon": "alert-triangle", "url": reverse("sla:breaches") if can_sla_view else ""},
+            {"title": "SLA Breaches", "value": breaches, "subtitle": "Response / resolution violations", "tone": "danger", "icon": "alert-triangle", "url": reverse(ROUTE_SLA_BREACHES) if can_sla_view else ""},
             {"title": "Inspections Conducted", "value": inspections, "subtitle": "Quality & safety inspections", "tone": "gold", "icon": "shield", "url": reverse("checklists:inspections") if can_insp_view else ""},
         ]
         shortcuts = [
             {"label": "Work Order Review Board", "url": reverse("workorders:list") + "?status=SUPERVISOR_REVIEW", "icon": "clipboard-check"},
-            {"label": "Incidents & Requests", "url": reverse("incidents:list"), "icon": "bell"},
+            {"label": "Incidents & Requests", "url": reverse(ROUTE_INCIDENTS_LIST), "icon": "bell"},
             {"label": "SLA & Escalation", "url": reverse("sla:trackings"), "icon": "clock"},
             {"label": "Operational Dashboards", "url": reverse("dashboards:hub"), "icon": "grid"},
         ]
@@ -993,27 +1023,27 @@ def home(request):
         pending_requests_count = pending_requests_qs.count()
         stores_pending_requests = list(pending_requests_qs[:20])
 
-        can_inv_view = rbac.has_permission_anywhere(request.membership, "inventory.view")
+        can_inv_view = rbac.has_permission_anywhere(request.membership, PERM_INVENTORY_VIEW)
         can_wh_view = rbac.has_permission_anywhere(request.membership, "inventory.warehouse.view")
-        can_part_view = rbac.has_permission_anywhere(request.membership, "inventory.part.view")
+        can_part_view = rbac.has_permission_anywhere(request.membership, PERM_INVENTORY_PART_VIEW)
         kpi_cards = [
-            {"title": "Pending Requests", "value": pending_requests_count, "subtitle": "Awaiting store issue / fulfillment", "tone": "warning", "icon": "package", "url": reverse("inventory:requests") + "?status=PENDING" if can_inv_view else ""},
-            {"title": "Cataloged Parts", "value": total_parts, "subtitle": "Active spare part SKU catalog", "tone": "accent", "icon": "box", "url": reverse("inventory:parts") if can_part_view else ""},
-            {"title": "Low Stock Alerts", "value": low_stock, "subtitle": "Items below reorder point", "tone": "danger", "icon": "alert-triangle", "url": reverse("inventory:stock") + "?low=1" if can_inv_view else ""},
+            {"title": "Pending Requests", "value": pending_requests_count, "subtitle": "Awaiting store issue / fulfillment", "tone": "warning", "icon": "package", "url": reverse(ROUTE_INVENTORY_REQUESTS) + "?status=PENDING" if can_inv_view else ""},
+            {"title": "Cataloged Parts", "value": total_parts, "subtitle": "Active spare part SKU catalog", "tone": "accent", "icon": "box", "url": reverse(ROUTE_INVENTORY_PARTS) if can_part_view else ""},
+            {"title": "Low Stock Alerts", "value": low_stock, "subtitle": "Items below reorder point", "tone": "danger", "icon": "alert-triangle", "url": reverse(ROUTE_INVENTORY_STOCK) + "?low=1" if can_inv_view else ""},
             {"title": "Storage Warehouses", "value": warehouses, "subtitle": "Active storage locations", "tone": "gold", "icon": "building", "url": reverse("inventory:warehouses") if can_wh_view else ""},
-            {"title": "Active Reservations", "value": reservations, "subtitle": "Parts allocated to orders", "tone": "accent", "icon": "clipboard", "url": reverse("inventory:reservations") + "?status=ACTIVE" if can_inv_view else ""},
+            {"title": "Active Reservations", "value": reservations, "subtitle": "Parts allocated to orders", "tone": "accent", "icon": "clipboard", "url": reverse("inventory:reservations") + QUERY_STATUS_ACTIVE if can_inv_view else ""},
         ]
         shortcuts = [
-            {"label": "Pending Requests Queue", "url": reverse("inventory:requests"), "icon": "package"},
-            {"label": "Spare Parts Catalog", "url": reverse("inventory:parts"), "icon": "box"},
-            {"label": "Warehouse Stock", "url": reverse("inventory:stock"), "icon": "grid"},
+            {"label": "Pending Requests Queue", "url": reverse(ROUTE_INVENTORY_REQUESTS), "icon": "package"},
+            {"label": "Spare Parts Catalog", "url": reverse(ROUTE_INVENTORY_PARTS), "icon": "box"},
+            {"label": "Warehouse Stock", "url": reverse(ROUTE_INVENTORY_STOCK), "icon": "grid"},
             {"label": "Stock Reservations", "url": reverse("inventory:reservations"), "icon": "list-check"},
             {"label": "Stock Movements", "url": reverse("inventory:movements"), "icon": "clipboard"},
         ]
         header_actions = [
-            {"label": "Requests Queue", "url": reverse("inventory:requests"), "icon": "package"},
-            {"label": "Parts Catalog", "url": reverse("inventory:parts"), "icon": "box"},
-            {"label": "Stock Ledger", "url": reverse("inventory:stock"), "icon": "grid"},
+            {"label": "Requests Queue", "url": reverse(ROUTE_INVENTORY_REQUESTS), "icon": "package"},
+            {"label": "Parts Catalog", "url": reverse(ROUTE_INVENTORY_PARTS), "icon": "box"},
+            {"label": "Stock Ledger", "url": reverse(ROUTE_INVENTORY_STOCK), "icon": "grid"},
         ]
         recent_objs = StockMovement.objects.for_organization(org).select_related("part").order_by("-created_at")[:8]
         recent = [ActivityEntry(f"Stock Movement [{m.movement_type}]: {m.quantity} units", m.created_at, getattr(m.actor, "email", "warehouse") if m.actor else "warehouse", m.part.name if m.part else "") for m in recent_objs]
@@ -1027,28 +1057,28 @@ def home(request):
         contracts = CoverageAgreement.objects.for_organization(org).filter(is_active=True).count()
         portal_accs = PortalAccount.objects.for_organization(org).count()
         can_sla_view = rbac.has_permission_anywhere(request.membership, "sla.view")
-        can_contract_view = rbac.has_permission_anywhere(request.membership, "contract.view")
+        can_contract_view = rbac.has_permission_anywhere(request.membership, PERM_CONTRACT_VIEW)
         can_portal_manage = rbac.has_permission_anywhere(request.membership, "portal.manage")
         kpi_cards = [
-            {"title": "Open Service Requests", "value": open_reqs, "subtitle": "Active customer incident calls", "tone": "warning", "icon": "bell", "url": reverse("incidents:list") if can_view_incidents else ""},
-            {"title": "SLA Breaches", "value": breaches, "subtitle": "SLA commitment violations", "tone": "danger", "icon": "clock", "url": reverse("sla:breaches") if can_sla_view else ""},
-            {"title": "Active AMC Contracts", "value": contracts, "subtitle": "Active coverage agreements", "tone": "accent", "icon": "shield", "url": reverse("contracts:agreements") + "?state=ACTIVE" if can_contract_view else ""},
+            {"title": "Open Service Requests", "value": open_reqs, "subtitle": "Active customer incident calls", "tone": "warning", "icon": "bell", "url": reverse(ROUTE_INCIDENTS_LIST) if can_view_incidents else ""},
+            {"title": "SLA Breaches", "value": breaches, "subtitle": "SLA commitment violations", "tone": "danger", "icon": "clock", "url": reverse(ROUTE_SLA_BREACHES) if can_sla_view else ""},
+            {"title": "Active AMC Contracts", "value": contracts, "subtitle": "Active coverage agreements", "tone": "accent", "icon": "shield", "url": reverse(ROUTE_CONTRACTS_AGREEMENTS) + "?state=ACTIVE" if can_contract_view else ""},
             {"title": "Client Accounts", "value": portal_accs, "subtitle": "Client portal accounts", "tone": "gold", "icon": "people", "url": reverse("portal:accounts_list") if can_portal_manage else ""},
         ]
         shortcuts = [
-            {"label": "Incidents & Requests", "url": reverse("incidents:list"), "icon": "bell"},
+            {"label": "Incidents & Requests", "url": reverse(ROUTE_INCIDENTS_LIST), "icon": "bell"},
             {"label": "SLA & Escalation", "url": reverse("sla:trackings"), "icon": "clock"},
-            {"label": "Warranties & Contracts", "url": reverse("contracts:agreements"), "icon": "shield"},
+            {"label": "Warranties & Contracts", "url": reverse(ROUTE_CONTRACTS_AGREEMENTS), "icon": "shield"},
             {"label": "Portal Accounts", "url": reverse("portal:accounts_list"), "icon": "people"},
         ]
         header_actions = [
-            {"label": "Incidents", "url": reverse("incidents:list"), "icon": "bell"},
+            {"label": "Incidents", "url": reverse(ROUTE_INCIDENTS_LIST), "icon": "bell"},
             {"label": "SLA Policies", "url": reverse("sla:trackings"), "icon": "clock"},
         ]
         recent_objs = ServiceRequest.objects.for_organization(org).order_by("-created_at")[:8]
         recent = [ActivityEntry(f"Service Request [{r.status}]: {r.number}", r.created_at, getattr(r.reported_by.user, "email", "system") if r.reported_by else "system", r.title) for r in recent_objs]
         activity_title = "Recent Incident & Service Escalations"
-        activity_link = reverse("incidents:list")
+        activity_link = reverse(ROUTE_INCIDENTS_LIST)
         activity_link_label = "All Incidents →"
 
     elif persona_key in ("auditor", "compliance"):
@@ -1056,19 +1086,19 @@ def home(request):
         closed_wos = WorkOrder.objects.for_organization(org).filter(status="CLOSED").count()
         breaches = SLABreach.objects.for_organization(org).count()
         inspections = Inspection.objects.for_organization(org).count()
-        can_audit_view = rbac.has_permission_anywhere(request.membership, "audit.view")
+        can_audit_view = rbac.has_permission_anywhere(request.membership, PERM_AUDIT_VIEW)
         can_sla_view = rbac.has_permission_anywhere(request.membership, "sla.view")
-        can_insp_view = rbac.has_permission_anywhere(request.membership, "inspection.view")
+        can_insp_view = rbac.has_permission_anywhere(request.membership, PERM_INSPECTION_VIEW)
         kpi_cards = [
             {"title": "Immutable Audit Logs", "value": total_audits, "subtitle": "Tamper-evident log entries", "tone": "accent", "icon": "shield", "url": reverse("audit:list") if can_audit_view else ""},
             {"title": "Closed Work Orders", "value": closed_wos, "subtitle": "Archived completed orders", "tone": "gold", "icon": "clipboard-check", "url": reverse("workorders:list") + "?status=CLOSED" if can_view_work_orders else ""},
-            {"title": "SLA Breaches Audited", "value": breaches, "subtitle": "Contractual SLA exceptions", "tone": "warning", "icon": "clock", "url": reverse("sla:breaches") if can_sla_view else ""},
+            {"title": "SLA Breaches Audited", "value": breaches, "subtitle": "Contractual SLA exceptions", "tone": "warning", "icon": "clock", "url": reverse(ROUTE_SLA_BREACHES) if can_sla_view else ""},
             {"title": "Inspections Logged", "value": inspections, "subtitle": "Safety & compliance audits", "tone": "accent", "icon": "list-check", "url": reverse("checklists:inspections") if can_insp_view else ""},
         ]
         shortcuts = [
             {"label": "Immutable Audit Trail", "url": reverse("audit:list"), "icon": "shield"},
             {"label": "Compliance Reports", "url": reverse("audit:reports"), "icon": "list-check"},
-            {"label": "Asset History", "url": reverse("assets:list"), "icon": "box"},
+            {"label": "Asset History", "url": reverse(ROUTE_ASSETS_LIST), "icon": "box"},
             {"label": "Work Order Ledger", "url": reverse("workorders:list"), "icon": "clipboard"},
         ]
         header_actions = [
@@ -1083,21 +1113,21 @@ def home(request):
     else:  # operations_manager / fallback
         open_incidents = incident_selectors.requests_for(request.membership, org).exclude(status__in=["CLOSED", "REJECTED", "CANCELLED"]).count() if can_view_incidents else 0
         kpi_cards = [
-            {"title": "Master Assets", "value": stats["total_assets"], "subtitle": "Operating plant & facility assets", "tone": "accent", "icon": "box", "url": reverse("assets:list") if can_view_assets else ""},
-            {"title": "Facility Sites", "value": stats["total_sites"], "subtitle": "Active physical plant sites", "tone": "gold", "icon": "building", "url": reverse("sites:list") + "?status=ACTIVE" if can_view_sites else ""},
+            {"title": "Master Assets", "value": stats["total_assets"], "subtitle": "Operating plant & facility assets", "tone": "accent", "icon": "box", "url": reverse(ROUTE_ASSETS_LIST) if can_view_assets else ""},
+            {"title": "Facility Sites", "value": stats["total_sites"], "subtitle": "Active physical plant sites", "tone": "gold", "icon": "building", "url": reverse(ROUTE_SITES_LIST) + QUERY_STATUS_ACTIVE if can_view_sites else ""},
             {"title": "Active Work Orders", "value": stats["open_work_orders"], "subtitle": "Scheduled & in-progress jobs", "tone": "warning", "icon": "clipboard", "url": reverse("workorders:list") if can_view_work_orders else ""},
-            {"title": "Open Incidents", "value": open_incidents, "subtitle": "Active failure calls", "tone": "accent", "icon": "bell", "url": reverse("incidents:list") if can_view_incidents else ""},
+            {"title": "Open Incidents", "value": open_incidents, "subtitle": "Active failure calls", "tone": "accent", "icon": "bell", "url": reverse(ROUTE_INCIDENTS_LIST) if can_view_incidents else ""},
         ]
         shortcuts = [
-            {"label": "Sites & Locations", "url": reverse("sites:list"), "icon": "building"},
-            {"label": "Master Assets", "url": reverse("assets:list"), "icon": "box"},
+            {"label": "Sites & Locations", "url": reverse(ROUTE_SITES_LIST), "icon": "building"},
+            {"label": "Master Assets", "url": reverse(ROUTE_ASSETS_LIST), "icon": "box"},
             {"label": "Work Order Board", "url": reverse("workorders:list"), "icon": "clipboard"},
-            {"label": "Spare Parts Catalog", "url": reverse("inventory:parts"), "icon": "box"},
+            {"label": "Spare Parts Catalog", "url": reverse(ROUTE_INVENTORY_PARTS), "icon": "box"},
         ]
         header_actions = []
         filter_form = DashboardFilterForm(request.GET)
         filter_form.is_valid()
-        if rbac.has_permission_anywhere(request.membership, "audit.view"):
+        if rbac.has_permission_anywhere(request.membership, PERM_AUDIT_VIEW):
             recent_qs = audit_selectors.visible_logs(request.membership, org)
             recent_page_obj, preserved_params = paginate_dashboard_queryset(request, recent_qs, page_param="activity_page", per_page=8)
             recent = list(recent_page_obj)
@@ -1106,7 +1136,7 @@ def home(request):
             activity_link_label = "Full Audit Trail →"
         else:
             recent_qs = wo_selectors.work_order_list(request.membership, org)
-            if not rbac.has_permission_anywhere(request.membership, "work_order.view"):
+            if not rbac.has_permission_anywhere(request.membership, PERM_WORK_ORDER_VIEW):
                 recent_qs = recent_qs.filter(assigned_to=request.membership)
             recent_page_obj, preserved_params = paginate_dashboard_queryset(request, recent_qs.order_by("-created_at"), page_param="activity_page", per_page=8)
             recent = [ActivityEntry(f"Work Order [{w.status}]: {w.order_number}", w.updated_at or w.created_at, getattr(w.assigned_to.user, "email", "system") if w.assigned_to else "system", w.title) for w in recent_page_obj]
@@ -1121,13 +1151,13 @@ def home(request):
         if "/app/organization" in u or "/app/users" in u or "/app/roles" in u:
             if not can_view_users:
                 continue
-        if "/app/audit" in u and not rbac.has_permission_anywhere(request.membership, "audit.view"):
+        if "/app/audit" in u and not rbac.has_permission_anywhere(request.membership, PERM_AUDIT_VIEW):
             continue
-        if "/app/inventory" in u and not (rbac.has_permission_anywhere(request.membership, "inventory.view") or rbac.has_permission_anywhere(request.membership, "inventory.part.view")):
+        if "/app/inventory" in u and not (rbac.has_permission_anywhere(request.membership, PERM_INVENTORY_VIEW) or rbac.has_permission_anywhere(request.membership, PERM_INVENTORY_PART_VIEW)):
             continue
-        if "/app/contracts" in u and not rbac.has_permission_anywhere(request.membership, "contract.view"):
+        if "/app/contracts" in u and not rbac.has_permission_anywhere(request.membership, PERM_CONTRACT_VIEW):
             continue
-        if "/app/maintenance" in u and not rbac.has_permission_anywhere(request.membership, "maintenance.view"):
+        if "/app/maintenance" in u and not rbac.has_permission_anywhere(request.membership, PERM_MAINTENANCE_VIEW):
             continue
         if "/app/incidents" in u and not (rbac.has_permission_anywhere(request.membership, "incident.view") or rbac.has_permission_anywhere(request.membership, "incident.view_assigned")):
             continue
@@ -1135,7 +1165,7 @@ def home(request):
             continue
         if "/app/sla" in u and not rbac.has_permission_anywhere(request.membership, "sla.view"):
             continue
-        if "/app/inspections" in u and not rbac.has_permission_anywhere(request.membership, "inspection.view"):
+        if "/app/inspections" in u and not rbac.has_permission_anywhere(request.membership, PERM_INSPECTION_VIEW):
             continue
         if "/app/assets" in u and not can_view_assets:
             continue
@@ -1152,15 +1182,15 @@ def home(request):
         u = h["url"]
         if "/app/users" in u and not can_view_users:
             continue
-        if "/app/audit" in u and not rbac.has_permission_anywhere(request.membership, "audit.view"):
+        if "/app/audit" in u and not rbac.has_permission_anywhere(request.membership, PERM_AUDIT_VIEW):
             continue
         if "/app/assets" in u and not can_view_assets:
             continue
         if "/app/work-orders" in u and not can_view_work_orders:
             continue
-        if "/app/inventory" in u and not (rbac.has_permission_anywhere(request.membership, "inventory.part.view") or rbac.has_permission_anywhere(request.membership, "inventory.view")):
+        if "/app/inventory" in u and not (rbac.has_permission_anywhere(request.membership, PERM_INVENTORY_PART_VIEW) or rbac.has_permission_anywhere(request.membership, PERM_INVENTORY_VIEW)):
             continue
-        if "/app/maintenance" in u and not rbac.has_permission_anywhere(request.membership, "maintenance.view"):
+        if "/app/maintenance" in u and not rbac.has_permission_anywhere(request.membership, PERM_MAINTENANCE_VIEW):
             continue
         if "/app/incidents" in u and not rbac.has_permission_anywhere(request.membership, "incident.view"):
             continue
@@ -1210,6 +1240,7 @@ def home(request):
 
 
 @login_required
+@require_GET
 def choose_org(request):
     memberships = list(selectors.active_memberships(request.user))
     if request.user.is_platform_admin and not memberships:
@@ -1248,13 +1279,13 @@ def search(request):
         if rbac.has_permission(m, "role.view"):
             for r in Role.objects.for_organization(org).filter(name__icontains=q)[:5]:
                 results.append({"kind": "Role", "label": r.name, "sub": r.description, "url": f"/app/roles/{r.pk}/"})
-        if rbac.has_permission_anywhere(m, "work_order.view"):
+        if rbac.has_permission_anywhere(m, PERM_WORK_ORDER_VIEW):
             from apps.workorders.models import WorkOrder
             for wo in WorkOrder.objects.filter(organization=org).filter(
                 Q(order_number__icontains=q)
             )[:5]:
                 results.append({"kind": "Work Order", "label": wo.order_number, "sub": str(wo.site or "Work Order"), "url": f"/app/work-orders/{wo.pk}/"})
-        if rbac.has_permission_anywhere(m, "asset.view"):
+        if rbac.has_permission_anywhere(m, PERM_ASSET_VIEW):
             from apps.assets.models import Asset
             for a in Asset.objects.filter(organization=org).filter(
                 Q(asset_tag__icontains=q) | Q(name__icontains=q)

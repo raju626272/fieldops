@@ -11,6 +11,7 @@ from django.core.paginator import Paginator
 from django.db import IntegrityError
 from django.db.models import Count, Q
 from django.shortcuts import redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 
 from apps.assets import selectors as asset_selectors
@@ -326,8 +327,20 @@ class ScheduleActionView(ScheduleBase):
                 messages.success(request, "Schedule enabled." if action == "enable" else "Schedule disabled.")
         except DomainError as exc:
             _fail(request, exc)
-        return redirect(request.POST.get("next") if (request.POST.get("next") or "").startswith("/app/maintenance/")
-                        else f"/app/maintenance/schedules/{sch.pk}/")
+        next_url = (request.POST.get("next") or "").strip()
+        fallback = f"/app/maintenance/schedules/{sch.pk}/"
+        if (
+            next_url
+            and next_url.startswith("/app/maintenance/")
+            and "\\" not in next_url
+            and url_has_allowed_host_and_scheme(
+                next_url,
+                allowed_hosts={request.get_host()},
+                require_https=request.is_secure(),
+            )
+        ):
+            return redirect(next_url)
+        return redirect(fallback)
 
 
 # --- due / upcoming / history -------------------------------------------------------------------------------------------

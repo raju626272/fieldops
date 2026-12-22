@@ -4,7 +4,7 @@ x-app: &app
   env_file: .env
   environment:
     DJANGO_SETTINGS_MODULE: config.settings.prod
-    DATABASE_URL: postgres://${POSTGRES_USER:-fieldops}:${POSTGRES_PASSWORD:-fieldops}@db:5432/${POSTGRES_DB:-fieldops}
+    DATABASE_URL: postgres://${POSTGRES_USER:-fieldops}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@db:5432/${POSTGRES_DB:-fieldops}
     REDIS_URL: redis://redis:6379/0
     CELERY_BROKER_URL: redis://redis:6379/1
     DJANGO_SECURE_SSL_REDIRECT: "false"
@@ -26,7 +26,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-fieldops}
       POSTGRES_USER: ${POSTGRES_USER:-fieldops}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fieldops}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
     ports:
       - "5432:5432"
     volumes: [pgdata:/var/lib/postgresql/data]

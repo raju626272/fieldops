@@ -27,9 +27,9 @@
 
           <form method="post" class="mt-4 pt-3 border-top">
             {% csrf_token %}
-            <label class="form-label fw-semibold">Update My Availability</label>
+            <label class="form-label fw-semibold" for="id_availability_status">Update My Availability</label>
             <div class="d-flex gap-2">
-              <select name="availability_status" class="form-select form-select-sm">
+              <select id="id_availability_status" name="availability_status" class="form-select form-select-sm">
                 {% for code, label in statuses %}
                 {% if code != "ON_JOB" %}
                 <option value="{{ code }}" {% if profile.availability_status == code %}selected{% endif %}>{{ label }}</option>

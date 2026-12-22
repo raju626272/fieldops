@@ -1,8 +1,8 @@
 from django.urls import include, path, re_path
-from django.views.decorators.csrf import csrf_exempt
 from django.views.generic import RedirectView
 from drf_spectacular.views import SpectacularRedocView, SpectacularSwaggerView
 from rest_framework.routers import SimpleRouter
+from rest_framework.views import APIView
 
 from apps.assets.api_views import (
     AssetCategoryViewSet,
@@ -166,15 +166,22 @@ api_v1 = [
 ]
 
 
-@csrf_exempt
-def _api_v1_not_found(request, *args, **kwargs):
+class _ApiV1NotFoundView(APIView):
     """Return structured JSON 404 for unmatched /api/v1/ routes even when DEBUG=True."""
-    from apps.ui.views import _api_error_json
 
-    return _api_error_json(request, "not_found", "Not found.", 404)
+    authentication_classes = []
+    permission_classes = []
+    throttle_classes = []
+
+    def _not_found(self, request, *args, **kwargs):
+        from apps.ui.views import _api_error_json
+
+        return _api_error_json(request, "not_found", "Not found.", 404)
+
+    get = post = put = patch = delete = head = options = _not_found
 
 
-api_v1.append(re_path(r"^.*$", _api_v1_not_found))
+api_v1.append(re_path(r"^.*$", _ApiV1NotFoundView.as_view()))
 
 
 from django.http import HttpResponse  # noqa: E402

@@ -21,6 +21,8 @@ from apps.workorders.models import WorkOrder
 from . import selectors, services
 from .models import MaintenanceCycle, MaintenancePlan, MaintenanceSchedule
 
+PERM_MAINTENANCE_GENERATE = "maintenance.generate"
+
 # --- serializers -------------------------------------------------------------------------------------------------
 
 
@@ -172,8 +174,8 @@ class MaintenancePlanViewSet(TenantAPIMixin, viewsets.ViewSet):
         "list": "maintenance.view", "retrieve": "maintenance.view", "create": "maintenance.create",
         "partial_update": "maintenance.update", "enable": "maintenance.update", "disable": "maintenance.update",
         "schedules:get": "maintenance.view", "schedules:post": "maintenance.create",
-        "generate_work_orders": "maintenance.generate",
-        "generate_plan_work_orders": "maintenance.generate",
+        "generate_work_orders": PERM_MAINTENANCE_GENERATE,
+        "generate_plan_work_orders": PERM_MAINTENANCE_GENERATE,
     }
 
     def _plan(self, request, pk, code=None) -> MaintenancePlan:
@@ -273,7 +275,7 @@ class MaintenancePlanViewSet(TenantAPIMixin, viewsets.ViewSet):
         manual = d.get("manual", True)
         if d.get("schedule"):
             sch = scoped_get(selectors.schedules_for(request.membership, request.organization), d["schedule"], "Schedule")
-            require_permission(request.membership, "maintenance.generate", sch.plan.site_id)
+            require_permission(request.membership, PERM_MAINTENANCE_GENERATE, sch.plan.site_id)
             cycle = services.generate_cycle(sch, actor=request.user, manual=manual, request=request)
             cycles = (
                 [scoped_get(selectors.cycles_for(request.membership, request.organization), cycle.pk, "Cycle")]
@@ -285,14 +287,14 @@ class MaintenancePlanViewSet(TenantAPIMixin, viewsets.ViewSet):
                 status=status.HTTP_201_CREATED if cycles else status.HTTP_200_OK,
             )
         if d.get("plan"):
-            plan = self._plan(request, d["plan"], "maintenance.generate")
+            plan = self._plan(request, d["plan"], PERM_MAINTENANCE_GENERATE)
             return self._run_plan_generation(request, plan, manual=manual)
 
         due_ids = services.due_schedule_ids(request.organization)
         cycles = []
         for sch_id in due_ids:
             sch = MaintenanceSchedule.objects.select_related("plan__site").get(pk=sch_id)
-            if not rbac.has_permission(request.membership, "maintenance.generate", sch.plan.site_id):
+            if not rbac.has_permission(request.membership, PERM_MAINTENANCE_GENERATE, sch.plan.site_id):
                 continue
             cycle = services.generate_cycle(sch, actor=request.user, manual=False, request=request)
             if cycle is not None:
@@ -310,7 +312,7 @@ class MaintenancePlanViewSet(TenantAPIMixin, viewsets.ViewSet):
     )
     @action(detail=True, methods=["post"], url_path="generate-work-orders")
     def generate_plan_work_orders(self, request, pk=None):
-        plan = self._plan(request, pk, "maintenance.generate")
+        plan = self._plan(request, pk, PERM_MAINTENANCE_GENERATE)
         d = _validated(PlanGenerateWorkOrdersSerializer, request)
         return self._run_plan_generation(
             request,
@@ -325,7 +327,7 @@ class MaintenanceScheduleViewSet(TenantAPIMixin, viewsets.ViewSet):
     pagination_class = StandardPagination
     permission_map = {
         "list": "maintenance.view", "retrieve": "maintenance.view", "partial_update": "maintenance.update",
-        "enable": "maintenance.update", "disable": "maintenance.update", "generate": "maintenance.generate",
+        "enable": "maintenance.update", "disable": "maintenance.update", "generate": PERM_MAINTENANCE_GENERATE,
         "cycles": "maintenance.view",
     }
 
@@ -381,7 +383,7 @@ class MaintenanceScheduleViewSet(TenantAPIMixin, viewsets.ViewSet):
     @action(detail=True, methods=["post"])
     def generate(self, request, pk=None):
         """Generates the next occurrence now (even ahead of its date). Exactly once per occurrence."""
-        sch = self._sch(request, pk, "maintenance.generate")
+        sch = self._sch(request, pk, PERM_MAINTENANCE_GENERATE)
         cycle = services.generate_cycle(sch, actor=request.user, manual=True, request=request)
         if cycle is None:
             return Response({"generated": False}, status=status.HTTP_200_OK)

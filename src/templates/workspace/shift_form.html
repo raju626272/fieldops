@@ -61,16 +61,18 @@
           </div>
 
           <div class="col-12">
-            <label class="form-label fw-semibold">Working Days</label>
-            <div class="d-flex flex-wrap gap-3 p-3 bg-light rounded border">
-              {% for choice in form.days %}
-              <div class="form-check">
-                {{ choice.tag }}
-                <label class="form-check-label" for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label>
+            <fieldset>
+              <legend class="form-label fw-semibold fs-6 mb-2">Working Days</legend>
+              <div class="d-flex flex-wrap gap-3 p-3 bg-light rounded border">
+                {% for choice in form.days %}
+                <div class="form-check">
+                  {{ choice.tag }}
+                  <label class="form-check-label" for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label>
+                </div>
+                {% endfor %}
               </div>
-              {% endfor %}
-            </div>
-            {% if form.days.errors %}<div class="text-danger small mt-1">{{ form.days.errors.0 }}</div>{% endif %}
+              {% if form.days.errors %}<div class="text-danger small mt-1">{{ form.days.errors.0 }}</div>{% endif %}
+            </fieldset>
           </div>
 
           <div class="col-12">

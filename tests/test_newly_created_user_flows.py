@@ -150,7 +150,8 @@ def test_ui_created_site_scoped_and_admin_users_can_perform_role_actions(client,
     client.force_login(tech_u)
     assert client.get("/app/workspace/profile/").status_code == 200
     ws_prof = WorkspaceTechProfile.objects.filter(organization=org_a, membership=tech_m).first()
-    assert ws_prof is not None and ws_prof.primary_site_id == site_a1.pk
+    assert ws_prof is not None
+    assert ws_prof.primary_site_id == site_a1.pk
 
     tpl = checklist_services.create_template(org_a, actor=owner_a, name="Daily Chiller Check", work_type="")
     checklist_services.add_item(tpl, prompt="Visual check", item_type="BOOLEAN", actor=owner_a)

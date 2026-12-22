@@ -36,6 +36,7 @@ from .forms import (
 from .models import PartReservation, StockMovement, WorkOrderPart
 from .workflow import TERMINAL
 
+PERM_WAREHOUSE_VIEW = "inventory.warehouse.view"
 LINE_ACTIONS = {  # action -> permission (cancel is decided by the service: stores staff or the requester)
     "reserve": "inventory.reserve", "release": "inventory.reserve", "issue": "inventory.issue",
     "consume": "inventory.consume", "return": "inventory.return", "reconcile": "inventory.reconcile",
@@ -167,14 +168,14 @@ class PartActiveView(InvBase):
 
 
 class WarehouseListView(InvBase):
-    required_permission = "inventory.warehouse.view"
+    required_permission = PERM_WAREHOUSE_VIEW
 
     def get(self, request):
         m, org = request.membership, request.organization
         qs = selectors.filter_warehouses(selectors.warehouses_for(m, org), request.GET)
         return render(request, "inventory/warehouses.html", {
             "page": _paged(request, qs), "filters": request.GET,
-            "sites": site_selectors.sites_for(m, org, "inventory.warehouse.view").order_by("code"),
+            "sites": site_selectors.sites_for(m, org, PERM_WAREHOUSE_VIEW).order_by("code"),
             "can_manage": rbac.has_permission_anywhere(m, "inventory.warehouse.manage")})
 
 
@@ -238,7 +239,7 @@ class WarehouseEditView(InvBase):
 
 
 class WarehouseDetailView(InvBase):
-    required_permission = "inventory.warehouse.view"
+    required_permission = PERM_WAREHOUSE_VIEW
 
     def get(self, request, pk):
         m, org = request.membership, request.organization

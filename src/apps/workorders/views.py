@@ -43,6 +43,7 @@ from .serializers import (
 
 
 class WorkOrderViewSet(TenantAPIMixin, viewsets.GenericViewSet):
+    PERM_WO_VIEW = "work_order.view"
     queryset = WorkOrder.objects.none()
     pagination_class = StandardPagination
     permission_map = {
@@ -66,7 +67,7 @@ class WorkOrderViewSet(TenantAPIMixin, viewsets.GenericViewSet):
     def get_required_permission(self):
         action = getattr(self, "action", None)
         if action == "list":
-            return ("work_order.view", "work_order.view_assigned")
+            return (self.PERM_WO_VIEW, "work_order.view_assigned")
         if action == "transition":
             req_data = getattr(self.request, "data", None)
             sub = req_data.get("action") if isinstance(req_data, dict) else None
@@ -81,8 +82,8 @@ class WorkOrderViewSet(TenantAPIMixin, viewsets.GenericViewSet):
                     "cancel": "work_order.cancel"}.get(sub, "work_order.update")
         if (action in ("retrieve", "events", "checklist_status", "closure") or (action == "materials" and self.request.method == "GET")):
             m = getattr(self.request, "membership", None)
-            if m and rbac.has_permission_anywhere(m, "work_order.view"):
-                return "work_order.view"
+            if m and rbac.has_permission_anywhere(m, self.PERM_WO_VIEW):
+                return self.PERM_WO_VIEW
             return "work_order.view_assigned"
         return super().get_required_permission()
 
@@ -95,9 +96,9 @@ class WorkOrderViewSet(TenantAPIMixin, viewsets.GenericViewSet):
         qs = WorkOrder.objects.for_organization(m.organization).select_related(
             "site", "assigned_to__user", "asset", "component"
         ).prefetch_related("closure_approvals__approver")
-        if not rbac.has_permission_anywhere(m, "work_order.view"):
+        if not rbac.has_permission_anywhere(m, self.PERM_WO_VIEW):
             qs = qs.filter(assigned_to=m)
-        scope = rbac.site_scope(m, "work_order.view")
+        scope = rbac.site_scope(m, self.PERM_WO_VIEW)
         scope_assigned = rbac.site_scope(m, "work_order.view_assigned")
         if not scope.all_sites and not scope_assigned.all_sites:
             permitted_site_ids = scope.site_ids | scope_assigned.site_ids

@@ -11,6 +11,24 @@
 {% block public_content %}
 <div class="container-xl px-4 py-5">
   <h1 class="mb-4">{{ title|default:"Platform Sitemap & Directory" }}</h1>
-  {{ content|safe }}
+  <p class="lead text-dark">{{ lead }}</p>
+  <div class="row g-4 mt-3">
+    {% for section in sections %}
+    <div class="col-md-6">
+      <div class="p-3 border rounded-3 bg-light h-100">
+        <h5 class="h6 fw-bold text-uppercase text-primary mb-3">{{ section.heading }}</h5>
+        <ul class="list-unstyled small mb-0 d-flex flex-column gap-2">
+          {% for link in section.links %}
+          <li>
+            <a href="{{ link.url }}" class="text-decoration-none{% if link.bold %} fw-semibold{% endif %}">
+              {% if section.arrow %}&rarr;{% else %}&bull;{% endif %} {{ link.label }}
+            </a>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
 </div>
 {% endblock %}

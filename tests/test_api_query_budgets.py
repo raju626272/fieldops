@@ -94,7 +94,8 @@ def test_postgres_explain_uses_composite_index_when_seqscan_disabled(org_a, site
             [str(org_a.pk), str(site_a1.pk), "DRAFT"],
         )
         plan_json = cur.fetchone()[0]
-    assert plan_json and isinstance(plan_json, list)
+    assert plan_json
+    assert isinstance(plan_json, list)
     assert "Plan" in plan_json[0]
 
 

@@ -264,6 +264,48 @@ def process_due_scheduled_deletions() -> int:
     return count
 
 
+def _clear_circular_org_fks(cur, existing_tables: set[str], org_id: str) -> None:
+    """Clear nullable circular/self-referential FKs before leaf-to-parent deletion."""
+    fk_resets = (
+        (
+            "contracts_coverageagreement",
+            "UPDATE contracts_coverageagreement SET sla_profile_id = NULL, renewed_from_id = NULL WHERE organization_id = %s",
+        ),
+        ("sites_zone", "UPDATE sites_zone SET parent_id = NULL WHERE organization_id = %s"),
+        ("incidents_servicerequest", "UPDATE incidents_servicerequest SET duplicate_of_id = NULL WHERE organization_id = %s"),
+    )
+    for table_name, query in fk_resets:
+        if table_name in existing_tables:
+            cur.execute(query, [org_id])
+
+
+def _delete_tenant_table_rows(cur, tenant_tables: list[str], existing_tables: set[str], org_id: str) -> None:
+    special_deletes = {
+        "rbac_rolepermission": "DELETE FROM rbac_rolepermission WHERE role_id IN (SELECT id FROM rbac_role WHERE organization_id = %s)",
+        "rbac_membershiprole": "DELETE FROM rbac_membershiprole WHERE membership_id IN (SELECT id FROM tenancy_membership WHERE organization_id = %s)",
+    }
+    allowed_tables = frozenset(tenant_tables)
+    for tbl in tenant_tables:
+        if tbl not in allowed_tables or tbl not in existing_tables:
+            continue
+        if tbl in special_deletes:
+            cur.execute(special_deletes[tbl], [org_id])
+        else:
+            stmt = sql.SQL("DELETE FROM {} WHERE organization_id = %s").format(sql.Identifier(tbl))
+            cur.execute(stmt.as_string(cur.connection), [org_id])
+
+
+def _finalize_org_deletion(cur, vendor: str, existing_tables: set[str], org_id: str) -> None:
+    if vendor == "postgresql" and "audit_auditlog" in existing_tables:
+        cur.execute("SET CONSTRAINTS ALL DEFERRED")
+        cur.execute("DELETE FROM tenancy_organization WHERE id = %s", [org_id])
+        cur.execute("UPDATE audit_auditlog SET organization_id = NULL WHERE organization_id = %s", [org_id])
+        return
+    if "audit_auditlog" in existing_tables:
+        cur.execute("UPDATE audit_auditlog SET organization_id = NULL WHERE organization_id = %s", [org_id])
+    cur.execute("DELETE FROM tenancy_organization WHERE id = %s", [org_id])
+
+
 def permanently_delete_organization(org: Organization, *, actor, reason: str = "", request=None) -> tuple[bool, str]:
     """Permanently and immediately deletes an organization and all its tenant-scoped records from the database."""
     if actor is not None and not (actor.is_superuser or actor.is_staff or getattr(actor, "is_platform_admin", False)):
@@ -319,43 +361,9 @@ def permanently_delete_organization(org: Organization, *, actor, reason: str = "
     with transaction.atomic():
         with connection.cursor() as cur:
             existing_tables = set(connection.introspection.table_names(cur))
-            # Clear nullable circular/self-referential FKs before leaf-to-parent deletion
-            if "contracts_coverageagreement" in existing_tables:
-                cur.execute(
-                    "UPDATE contracts_coverageagreement SET sla_profile_id = NULL, renewed_from_id = NULL WHERE organization_id = %s",
-                    [org_id],
-                )
-            if "sites_zone" in existing_tables:
-                cur.execute("UPDATE sites_zone SET parent_id = NULL WHERE organization_id = %s", [org_id])
-            if "incidents_servicerequest" in existing_tables:
-                cur.execute("UPDATE incidents_servicerequest SET duplicate_of_id = NULL WHERE organization_id = %s", [org_id])
-
-            allowed_tables = frozenset(tenant_tables)
-            for tbl in tenant_tables:
-                if tbl not in allowed_tables or tbl not in existing_tables:
-                    continue
-                if tbl == "rbac_rolepermission":
-                    cur.execute(
-                        "DELETE FROM rbac_rolepermission WHERE role_id IN (SELECT id FROM rbac_role WHERE organization_id = %s)",
-                        [org_id],
-                    )
-                elif tbl == "rbac_membershiprole":
-                    cur.execute(
-                        "DELETE FROM rbac_membershiprole WHERE membership_id IN (SELECT id FROM tenancy_membership WHERE organization_id = %s)",
-                        [org_id],
-                    )
-                else:
-                    stmt = sql.SQL("DELETE FROM {} WHERE organization_id = %s").format(sql.Identifier(tbl))
-                    cur.execute(stmt.as_string(cur.connection), [org_id])
-
-            if connection.vendor == "postgresql" and "audit_auditlog" in existing_tables:
-                cur.execute("SET CONSTRAINTS ALL DEFERRED")
-                cur.execute("DELETE FROM tenancy_organization WHERE id = %s", [org_id])
-                cur.execute("UPDATE audit_auditlog SET organization_id = NULL WHERE organization_id = %s", [org_id])
-            else:
-                if "audit_auditlog" in existing_tables:
-                    cur.execute("UPDATE audit_auditlog SET organization_id = NULL WHERE organization_id = %s", [org_id])
-                cur.execute("DELETE FROM tenancy_organization WHERE id = %s", [org_id])
+            _clear_circular_org_fks(cur, existing_tables, org_id)
+            _delete_tenant_table_rows(cur, tenant_tables, existing_tables, org_id)
+            _finalize_org_deletion(cur, connection.vendor, existing_tables, org_id)
 
     rbac_cache.invalidate_org_tenancy(org_id, user_ids=user_ids)
     return True, f"Organization '{org_name}' permanently deleted."
@@ -464,6 +472,10 @@ def _invite(org, *, email, full_name, roles, invited_by, request=None, system=Fa
     return membership
 
 
+ERR_INVALID_ROLES = "One or more roles are invalid for this organization."
+ERR_INVALID_SITES = "One or more sites are invalid for this organization."
+
+
 def _norm_uuid(val, code: str, msg: str) -> uuid.UUID:
     import uuid as _uuid
 
@@ -485,8 +497,8 @@ def resolve_assignments(org, *, role_ids=None, site_ids=None, assignments=None) 
     if assignments is not None:
         pairs = [
             (
-                _norm_uuid(a["role_id"], "invalid_roles", "One or more roles are invalid for this organization."),
-                _norm_uuid(a.get("site_id"), "invalid_sites", "One or more sites are invalid for this organization.")
+                _norm_uuid(a["role_id"], "invalid_roles", ERR_INVALID_ROLES),
+                _norm_uuid(a.get("site_id"), "invalid_sites", ERR_INVALID_SITES)
                 if a.get("site_id") is not None
                 else None,
             )
@@ -494,11 +506,11 @@ def resolve_assignments(org, *, role_ids=None, site_ids=None, assignments=None) 
         ]
     else:
         norm_roles = [
-            _norm_uuid(rid, "invalid_roles", "One or more roles are invalid for this organization.")
+            _norm_uuid(rid, "invalid_roles", ERR_INVALID_ROLES)
             for rid in (role_ids or [])
         ]
         norm_sites = [
-            _norm_uuid(sid, "invalid_sites", "One or more sites are invalid for this organization.")
+            _norm_uuid(sid, "invalid_sites", ERR_INVALID_SITES)
             for sid in (site_ids or [])
             if sid is not None
         ]
@@ -508,10 +520,10 @@ def resolve_assignments(org, *, role_ids=None, site_ids=None, assignments=None) 
     site_keys = {sid for _, sid in pairs if sid is not None}
     roles = {r.pk: r for r in Role.objects.unscoped().filter(organization=org, pk__in=role_keys)}
     if len(roles) != len(role_keys):
-        raise ValidationFailed("One or more roles are invalid for this organization.", code="invalid_roles")
+        raise ValidationFailed(ERR_INVALID_ROLES, code="invalid_roles")
     sites = {x.pk: x for x in Site.objects.unscoped().filter(organization=org, pk__in=site_keys)}
     if len(sites) != len(site_keys):
-        raise ValidationFailed("One or more sites are invalid for this organization.", code="invalid_sites")
+        raise ValidationFailed(ERR_INVALID_SITES, code="invalid_sites")
     out = []
     for rid, sid in pairs:
         if sid is not None and roles[rid].is_owner:

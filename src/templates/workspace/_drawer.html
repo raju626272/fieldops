@@ -185,8 +185,8 @@
                 hx-swap="outerHTML">
             {% csrf_token %}
             <div class="mb-2">
-              <label class="form-label small fw-semibold">Select Part to Consume</label>
-              <select name="part_line_id" class="form-select form-select-sm" required>
+              <label class="form-label small fw-semibold" for="drawer_consume_part_line_id">Select Part to Consume</label>
+              <select id="drawer_consume_part_line_id" name="part_line_id" class="form-select form-select-sm" required>
                 {% for line in consumable_parts %}
                   <option value="{{ line.pk }}">
                     {{ line.part.part_number }} (Rem: {{ line.outstanding|floatformat:"-3" }} {{ line.part.unit }})
@@ -195,8 +195,8 @@
               </select>
             </div>
             <div class="mb-2">
-              <label class="form-label small fw-semibold">Quantity</label>
-              <input type="number" step="1" min="1" name="quantity" class="form-control form-control-sm" required placeholder="Quantity used">
+              <label class="form-label small fw-semibold" for="drawer_consume_quantity">Quantity</label>
+              <input id="drawer_consume_quantity" type="number" step="1" min="1" name="quantity" class="form-control form-control-sm" required placeholder="Quantity used">
             </div>
             <button type="submit" class="btn btn-sm btn-outline-primary w-100 fw-semibold">
               {% icon 'check' 14 %} Consume Part
@@ -211,8 +211,8 @@
                   hx-swap="outerHTML">
               {% csrf_token %}
               <div class="mb-2">
-                <label class="form-label small fw-semibold">Select Part to Return</label>
-                <select name="part_line_id" class="form-select form-select-sm" required>
+                <label class="form-label small fw-semibold" for="drawer_return_part_line_id">Select Part to Return</label>
+                <select id="drawer_return_part_line_id" name="part_line_id" class="form-select form-select-sm" required>
                   {% for line in consumable_parts %}
                     <option value="{{ line.pk }}">
                       {{ line.part.part_number }} (Rem: {{ line.outstanding|floatformat:"-3" }} {{ line.part.unit }})
@@ -221,12 +221,12 @@
                 </select>
               </div>
               <div class="mb-2">
-                <label class="form-label small fw-semibold">Quantity to Return</label>
-                <input type="number" step="1" min="1" name="quantity" class="form-control form-control-sm" required placeholder="Quantity to return">
+                <label class="form-label small fw-semibold" for="drawer_return_quantity">Quantity to Return</label>
+                <input id="drawer_return_quantity" type="number" step="1" min="1" name="quantity" class="form-control form-control-sm" required placeholder="Quantity to return">
               </div>
               <div class="mb-2">
-                <label class="form-label small fw-semibold">Reason (Optional)</label>
-                <input type="text" name="reason" class="form-control form-control-sm" placeholder="e.g. Unused surplus">
+                <label class="form-label small fw-semibold" for="drawer_return_reason">Reason (Optional)</label>
+                <input id="drawer_return_reason" type="text" name="reason" class="form-control form-control-sm" placeholder="e.g. Unused surplus">
               </div>
               <button type="submit" class="btn btn-sm btn-outline-warning w-100 fw-semibold">
                 {% icon 'rotate-ccw' 14 %} Return to Stores
@@ -273,8 +273,8 @@
               hx-swap="outerHTML">
           {% csrf_token %}
           <div class="mb-2">
-            <label class="form-label small fw-semibold">Select Meter</label>
-            <select name="meter_id" class="form-select form-select-sm" required>
+            <label class="form-label small fw-semibold" for="drawer_meter_id">Select Meter</label>
+            <select id="drawer_meter_id" name="meter_id" class="form-select form-select-sm" required>
               {% for m in meters %}
                 <option value="{{ m.id }}">
                   {{ m.name }} ({{ m.unit }}){% if m.latest_value is not None %} [{{ m.latest_value }}]{% endif %}
@@ -284,12 +284,12 @@
           </div>
           <div class="row g-2 mb-2">
             <div class="col-6">
-              <label class="form-label small fw-semibold">Reading *</label>
-              <input type="number" step="0.01" min="0" name="value" class="form-control form-control-sm font-monospace" placeholder="Value" required>
+              <label class="form-label small fw-semibold" for="drawer_meter_value">Reading *</label>
+              <input id="drawer_meter_value" type="number" step="0.01" min="0" name="value" class="form-control form-control-sm font-monospace" placeholder="Value" required>
             </div>
             <div class="col-6">
-              <label class="form-label small fw-semibold">Notes</label>
-              <input type="text" name="notes" class="form-control form-control-sm" placeholder="Notes">
+              <label class="form-label small fw-semibold" for="drawer_meter_notes">Notes</label>
+              <input id="drawer_meter_notes" type="text" name="notes" class="form-control form-control-sm" placeholder="Notes">
             </div>
           </div>
           <button type="submit" class="btn btn-sm btn-outline-primary w-100 fw-semibold">

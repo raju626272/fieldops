@@ -306,7 +306,8 @@ def test_sla_profile_create_invalid_targets_show_validation_feedback(org_a, owne
     assert resp.status_code == 400
     assert not SLAProfile.objects.filter(organization=org_a, name="Bad Target Profile").exists()
     body = resp.content.decode("utf-8")
-    assert ("Response Target" in body or "valid" in body.lower()) and "is-invalid" in body
+    assert "Response Target" in body or "valid" in body.lower()
+    assert "is-invalid" in body
 
 
 # ---------------------------------------------------------------------------

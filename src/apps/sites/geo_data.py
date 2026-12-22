@@ -428,6 +428,34 @@ for state_name, cities in CITIES_BY_STATE.items():
 COUNTRIES_BY_CODE = dict(COUNTRIES)
 
 
+def _append_unique_ci(mapping: dict[str, list[str]], key: str, value: str) -> None:
+    if not (key and value):
+        return
+    bucket = mapping.setdefault(key, [])
+    target = value.lower()
+    if not any(existing.lower() == target for existing in bucket):
+        bucket.append(value)
+
+
+def _merge_org_site_geo(org, countries: list[dict], known_codes: set[str], states: dict, cities: dict) -> None:
+    from .models import Site
+
+    rows = (
+        Site.objects.filter(organization=org)
+        .values_list("country", "state_region", "city")
+        .distinct()
+    )
+    for raw_country, raw_state, raw_city in rows:
+        country = (raw_country or "").strip().upper()
+        state = (raw_state or "").strip()
+        city = (raw_city or "").strip()
+        if len(country) == 2 and country.isalpha() and country not in known_codes:
+            known_codes.add(country)
+            countries.append({"code": country, "name": country})
+        _append_unique_ci(states, country, state)
+        _append_unique_ci(cities, state, city)
+
+
 def build_geo_payload(org=None) -> dict:
     """Return canonical country/state/city metadata merged with any custom geo entries saved in org sites."""
     countries = [{"code": code, "name": name} for code, name in COUNTRIES]
@@ -436,28 +464,7 @@ def build_geo_payload(org=None) -> dict:
     cities = {k: list(v) for k, v in CITIES_BY_STATE.items()}
 
     if org is not None:
-        from .models import Site
-
-        rows = (
-            Site.objects.filter(organization=org)
-            .values_list("country", "state_region", "city")
-            .distinct()
-        )
-        for raw_country, raw_state, raw_city in rows:
-            c = (raw_country or "").strip().upper()
-            s = (raw_state or "").strip()
-            ct = (raw_city or "").strip()
-            if c and len(c) == 2 and c.isalpha() and c not in known_codes:
-                known_codes.add(c)
-                countries.append({"code": c, "name": c})
-            if c and s:
-                state_list = states.setdefault(c, [])
-                if not any(existing.lower() == s.lower() for existing in state_list):
-                    state_list.append(s)
-            if s and ct:
-                city_list = cities.setdefault(s, [])
-                if not any(existing.lower() == ct.lower() for existing in city_list):
-                    city_list.append(ct)
+        _merge_org_site_geo(org, countries, known_codes, states, cities)
 
     return {
         "countries": countries,

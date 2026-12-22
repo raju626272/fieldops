@@ -1148,37 +1148,48 @@ def _fire(t: SLATracking, event_type: str, kind: str, now: datetime, *, dedupe: 
     return True
 
 
-def _check_target(t: SLATracking, kind: str, now: datetime, result: dict, *, rules_cache: dict | None = None) -> None:
+def _target_fields(t: SLATracking, kind: str) -> tuple[datetime | None, datetime, int, str, str]:
+    if kind == RESPONSE:
+        return t.response_met_at, t.response_due_at, t.response_minutes, t.response_state, "Response Target"
+    return t.resolution_met_at, t.resolution_due_at, t.resolution_minutes, t.resolution_state, "Resolution Target"
+
+
+def _handle_target_warning(
+    t: SLATracking,
+    kind: str,
+    label: str,
+    due: datetime,
+    now: datetime,
+    result: dict,
+    rules_cache: dict | None,
+) -> None:
     from apps.notifications.models import Notification
 
-    met = t.response_met_at if kind == RESPONSE else t.resolution_met_at
-    if met is not None:
-        return
-    due = t.response_due_at if kind == RESPONSE else t.resolution_due_at
-    minutes = t.response_minutes if kind == RESPONSE else t.resolution_minutes
-    label = "Response Target" if kind == RESPONSE else "Resolution Target"
-    warn_at = due - timedelta(seconds=minutes * 60 * (100 - t.warning_percent) / 100)
-    if warn_at <= now < due:
-        pct = t.warning_percent
-        if _fire(t, "WARNING", kind, now, dedupe=f"warning:{kind}",
-                 rules=_rules(t, kind, "WARNING", rules_cache=rules_cache),
-                 title=f"{label} SLA warning", level=Notification.Level.WARNING,
-                 detail=f"{label} target is {pct}% elapsed; due {due.isoformat(timespec='minutes')}.",
-                 result=result):
-            audit.record("sla.warning_issued", organization=t.organization, target=t,
-                         after={"target": kind, "warning_percent": pct, "due": due, "at": now})
-            result["warnings"] += 1
-        if t.status == Status.ACTIVE:
-            t.status = Status.AT_RISK
-            t.save(update_fields=["status", "updated_at"])
-            _event(t, "AT_RISK", at=now, kind=kind, detail=f"{label} target reached its warning threshold")
-    if now < due:
-        return
+    pct = t.warning_percent
+    if _fire(t, "WARNING", kind, now, dedupe=f"warning:{kind}",
+             rules=_rules(t, kind, "WARNING", rules_cache=rules_cache),
+             title=f"{label} SLA warning", level=Notification.Level.WARNING,
+             detail=f"{label} target is {pct}% elapsed; due {due.isoformat(timespec='minutes')}.",
+             result=result):
+        audit.record("sla.warning_issued", organization=t.organization, target=t,
+                     after={"target": kind, "warning_percent": pct, "due": due, "at": now})
+        result["warnings"] += 1
+    if t.status == Status.ACTIVE:
+        t.status = Status.AT_RISK
+        t.save(update_fields=["status", "updated_at"])
+        _event(t, "AT_RISK", at=now, kind=kind, detail=f"{label} target reached its warning threshold")
 
-    escalation_rules = _rules(t, kind, "ESCALATION", rules_cache=rules_cache)
-    target_state = t.response_state if kind == RESPONSE else t.resolution_state
-    if target_state == TS.BREACHED and t.status == Status.BREACHED and not escalation_rules:
-        return
+
+def _mark_target_breached(
+    t: SLATracking,
+    kind: str,
+    label: str,
+    due: datetime,
+    now: datetime,
+    result: dict,
+    rules_cache: dict | None,
+) -> SLABreach:
+    from apps.notifications.models import Notification
 
     breach, created = _record_breach(t, kind, due, now)
     if created:
@@ -1200,6 +1211,21 @@ def _check_target(t: SLATracking, kind: str, now: datetime, result: dict, *, rul
     if breach.status in (SLABreach.Status.OPEN, SLABreach.Status.ACKNOWLEDGED) and t.status != Status.BREACHED:
         t.status = Status.BREACHED
         t.save(update_fields=["status", "updated_at"])
+    return breach
+
+
+def _fire_escalations(
+    t: SLATracking,
+    breach: SLABreach,
+    escalation_rules: list,
+    kind: str,
+    label: str,
+    due: datetime,
+    now: datetime,
+    result: dict,
+) -> None:
+    from apps.notifications.models import Notification
+
     for rule in escalation_rules:
         if now < due + timedelta(minutes=rule.after_minutes):
             continue
@@ -1215,7 +1241,58 @@ def _check_target(t: SLATracking, kind: str, now: datetime, result: dict, *, rul
             result["escalations"] += 1
 
 
+def _check_target(t: SLATracking, kind: str, now: datetime, result: dict, *, rules_cache: dict | None = None) -> None:
+    met, due, minutes, target_state, label = _target_fields(t, kind)
+    if met is not None:
+        return
+    warn_at = due - timedelta(seconds=minutes * 60 * (100 - t.warning_percent) / 100)
+    if warn_at <= now < due:
+        _handle_target_warning(t, kind, label, due, now, result, rules_cache)
+    if now < due:
+        return
+
+    escalation_rules = _rules(t, kind, "ESCALATION", rules_cache=rules_cache)
+    if target_state == TS.BREACHED and t.status == Status.BREACHED and not escalation_rules:
+        return
+    breach = _mark_target_breached(t, kind, label, due, now, result, rules_cache)
+    _fire_escalations(t, breach, escalation_rules, kind, label, due, now, result)
+
+
 _NOOP_CHECK_INTERVAL = timedelta(minutes=5)
+
+
+def _has_at_risk_target(t: SLATracking, now: datetime) -> bool:
+    for kind in (RESPONSE, RESOLUTION):
+        met, due, minutes, _state, _label = _target_fields(t, kind)
+        if met is None and now < due:
+            warn_at = due - timedelta(seconds=minutes * 60 * (100 - t.warning_percent) / 100)
+            if warn_at <= now:
+                return True
+    return False
+
+
+def _record_default_action(t: SLATracking, result: dict) -> None:
+    if result["actions"]:
+        return
+    standing_map = {
+        Status.BREACHED: "SLA Breach active (awaiting resolution / escalation)",
+        Status.AT_RISK: "At Risk (within Warning Alert threshold)",
+    }
+    result["actions"].append(standing_map.get(t.status, "On Track (running within targets)"))
+
+
+def _should_persist_last_checked(
+    prev_checked_at: datetime | None,
+    now: datetime,
+    changed: bool,
+    skip_recent_noop_save: bool,
+) -> bool:
+    return (
+        not skip_recent_noop_save
+        or prev_checked_at is None
+        or changed
+        or (now - prev_checked_at) >= _NOOP_CHECK_INTERVAL
+    )
 
 
 @transaction.atomic
@@ -1236,15 +1313,7 @@ def process_tracking(
     if t.status in (Status.ACTIVE, Status.AT_RISK, Status.BREACHED):  # paused/finished trackings are not evaluated
         for kind in (RESPONSE, RESOLUTION):
             _check_target(t, kind, now, result, rules_cache=_rules_cache)
-        pending_due = []
-        for kind in (RESPONSE, RESOLUTION):
-            met = t.response_met_at if kind == RESPONSE else t.resolution_met_at
-            due = t.response_due_at if kind == RESPONSE else t.resolution_due_at
-            minutes = t.response_minutes if kind == RESPONSE else t.resolution_minutes
-            if met is None and now < due:
-                warn_at = due - timedelta(seconds=minutes * 60 * (100 - t.warning_percent) / 100)
-                pending_due.append(warn_at <= now)
-        if t.status == Status.AT_RISK and not any(pending_due):
+        if t.status == Status.AT_RISK and not _has_at_risk_target(t, now):
             t.status = Status.ACTIVE
             t.save(update_fields=["status", "updated_at"])
             _event(t, "RISK_CLEARED", at=now, detail="No unmet target is currently at risk")
@@ -1255,25 +1324,11 @@ def process_tracking(
         or result["breaches"] > 0
         or result["escalations"] > 0
     )
-    should_persist_ts = (
-        not _skip_recent_noop_save
-        or prev_checked_at is None
-        or changed
-        or (now - prev_checked_at) >= _NOOP_CHECK_INTERVAL
-    )
-    if should_persist_ts:
+    if _should_persist_last_checked(prev_checked_at, now, changed, _skip_recent_noop_save):
         t.last_checked_at = now
         t.save(update_fields=["last_checked_at", "updated_at"])
 
-    # If no newly fired actions occurred in this run, record the item's operational standing
-    if not result["actions"]:
-        if t.status == Status.BREACHED:
-            result["actions"].append("SLA Breach active (awaiting resolution / escalation)")
-        elif t.status == Status.AT_RISK:
-            result["actions"].append("At Risk (within Warning Alert threshold)")
-        else:
-            result["actions"].append("On Track (running within targets)")
-
+    _record_default_action(t, result)
     result["status"] = t.status
     return result
 

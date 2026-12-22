@@ -145,37 +145,46 @@ def _get_version(key: str) -> int:
         return _init_version()
 
 
-def _get_versions_many(keys: list[str]) -> dict[str, int]:
-    if not keys:
-        return {}
-    vers = get_request_bucket("vers")
+def _split_cached_versions(keys: list[str], vers: dict | None) -> tuple[dict[str, int], list[str]]:
+    if vers is None:
+        return {}, list(keys)
     out: dict[str, int] = {}
     missing: list[str] = []
-    if vers is not None:
-        for k in keys:
-            if k in vers:
-                out[k] = vers[k]
-            else:
-                missing.append(k)
-    else:
-        missing = list(keys)
-    if not missing:
-        return out
+    for k in keys:
+        if k in vers:
+            out[k] = vers[k]
+        else:
+            missing.append(k)
+    return out, missing
+
+
+def _populate_missing_versions(
+    missing: list[str],
+    out: dict[str, int],
+    vers: dict | None,
+) -> None:
     try:
         found = cache.get_many(missing)
     except Exception:
         log.debug("Cache get_many failed; falling back", exc_info=True)
         for k in missing:
             out[k] = _init_version()
-        return out
+        return
     for k in missing:
-        v = found.get(k)
-        if v is None:
-            v = _get_version(k)
-        val = int(v)
+        raw = found.get(k)
+        val = int(_get_version(k) if raw is None else raw)
         out[k] = val
         if vers is not None:
             vers[k] = val
+
+
+def _get_versions_many(keys: list[str]) -> dict[str, int]:
+    if not keys:
+        return {}
+    vers = get_request_bucket("vers")
+    out, missing = _split_cached_versions(keys, vers)
+    if missing:
+        _populate_missing_versions(missing, out, vers)
     return out
 
 
@@ -270,6 +279,41 @@ def get_membership_nav_versions(membership) -> tuple[int, int]:
     return (vers[org_key], vers[mem_key])
 
 
+def _collect_role_grants(rows) -> tuple[bool, set[str], set[str], set[str], dict]:
+    is_owner_role = False
+    role_keys: set[str] = set()
+    role_names: set[str] = set()
+    raw_org_codes: set[str] = set()
+    site_raw_acc: dict = {}
+
+    for site_id, r_is_owner, r_sys_key, r_name, code in rows:
+        if r_sys_key:
+            role_keys.add(r_sys_key)
+        if r_name:
+            role_names.add(r_name)
+        if site_id is None:
+            is_owner_role = is_owner_role or bool(r_is_owner)
+            if code:
+                raw_org_codes.add(code)
+        elif code and not r_is_owner:
+            site_raw_acc.setdefault(site_id, set()).add(code)
+    return is_owner_role, role_keys, role_names, raw_org_codes, site_raw_acc
+
+
+def _build_site_permissions(site_raw_acc: dict) -> tuple[dict, dict, set[str]]:
+    scopable = catalog.site_scoped_codes()
+    site_perms: dict = {}
+    site_raw_codes: dict = {}
+    all_site_codes: set[str] = set()
+    for site_id, raw_set in site_raw_acc.items():
+        all_site_codes |= raw_set
+        site_raw_codes[site_id] = frozenset(raw_set)
+        filtered = raw_set & scopable
+        if filtered:
+            site_perms[site_id] = catalog.expand(filtered)
+    return site_perms, site_raw_codes, all_site_codes
+
+
 def _load_rbac_bundle_from_db(membership) -> dict:
     from apps.portal.models import PortalAccount
 
@@ -291,41 +335,9 @@ def _load_rbac_bundle_from_db(membership) -> dict:
         )
     )
 
-    is_owner_role = False
-    role_keys: set[str] = set()
-    role_names: set[str] = set()
-    raw_org_codes: set[str] = set()
-    site_raw_acc: dict = {}
-
-    for site_id, r_is_owner, r_sys_key, r_name, code in rows:
-        if r_sys_key:
-            role_keys.add(r_sys_key)
-        if r_name:
-            role_names.add(r_name)
-        if site_id is None:
-            if r_is_owner:
-                is_owner_role = True
-            if code:
-                raw_org_codes.add(code)
-        else:
-            if code and not r_is_owner:
-                site_raw_acc.setdefault(site_id, set()).add(code)
-
-    if is_owner_role:
-        org_codes = frozenset(catalog.all_codes())
-    else:
-        org_codes = catalog.expand(raw_org_codes)
-
-    scopable = catalog.site_scoped_codes()
-    site_perms: dict = {}
-    site_raw_codes: dict = {}
-    all_site_codes: set[str] = set()
-    for site_id, raw_set in site_raw_acc.items():
-        all_site_codes |= raw_set
-        site_raw_codes[site_id] = frozenset(raw_set)
-        filtered = raw_set & scopable
-        if filtered:
-            site_perms[site_id] = catalog.expand(filtered)
+    is_owner_role, role_keys, role_names, raw_org_codes, site_raw_acc = _collect_role_grants(rows)
+    org_codes = frozenset(catalog.all_codes()) if is_owner_role else catalog.expand(raw_org_codes)
+    site_perms, site_raw_codes, all_site_codes = _build_site_permissions(site_raw_acc)
 
     portal_enabled = False
     if not is_owner_role and not (role_keys & STAFF_ROLE_KEYS):
@@ -348,16 +360,38 @@ def _load_rbac_bundle_from_db(membership) -> dict:
     }
 
 
-def get_membership_rbac_bundle(membership) -> dict:
-    """Return cached RBAC bundle for ``membership``, fail-closed on invalid/inactive state."""
+def _has_valid_rbac_membership_ids(membership) -> tuple[bool, object, object]:
     if membership is None:
-        return _EMPTY_BUNDLE
+        return False, None, None
     status = getattr(membership, "status", None)
     if not (getattr(membership, "is_active", False) or status == "INVITED"):
-        return _EMPTY_BUNDLE
+        return False, None, None
     pk = getattr(membership, "pk", None)
     org_id = getattr(membership, "organization_id", None)
-    if not (isinstance(pk, (uuid.UUID, int)) and isinstance(org_id, (uuid.UUID, int))):
+    valid = isinstance(pk, (uuid.UUID, int)) and isinstance(org_id, (uuid.UUID, int))
+    return valid, pk, org_id
+
+
+def _load_or_fetch_bundle(membership, cache_key: str) -> dict:
+    try:
+        bundle = cache.get(cache_key)
+    except Exception:
+        bundle = None
+    if bundle is not None:
+        return bundle
+    bundle = _load_rbac_bundle_from_db(membership)
+    if can_populate_shared_cache():
+        try:
+            cache.set(cache_key, bundle, timeout=CACHE_TTL)
+        except Exception:
+            pass
+    return bundle
+
+
+def get_membership_rbac_bundle(membership) -> dict:
+    """Return cached RBAC bundle for ``membership``, fail-closed on invalid/inactive state."""
+    valid, pk, org_id = _has_valid_rbac_membership_ids(membership)
+    if not valid:
         return _EMPTY_BUNDLE
 
     req_bundles = get_request_bucket("bundles")
@@ -371,28 +405,75 @@ def get_membership_rbac_bundle(membership) -> dict:
     ver_tuple = (live_vers[org_ver_key], live_vers[mem_ver_key])
     local = getattr(membership, "_rbac_bundle_cache", None)
     if isinstance(local, tuple) and len(local) == 2 and local[0] == ver_tuple:
-        if req_bundles is not None:
-            req_bundles[bundle_key] = local[1]
-        return local[1]
+        bundle = local[1]
+    else:
+        cache_key = f"rbac:bundle:{org_id}:v{ver_tuple[0]}:m{ver_tuple[1]}:{pk}"
+        bundle = _load_or_fetch_bundle(membership, cache_key)
+        membership._rbac_bundle_cache = (ver_tuple, bundle)
 
-    cache_key = f"rbac:bundle:{org_id}:v{ver_tuple[0]}:m{ver_tuple[1]}:{pk}"
-    try:
-        bundle = cache.get(cache_key)
-    except Exception:
-        bundle = None
-
-    if bundle is None:
-        bundle = _load_rbac_bundle_from_db(membership)
-        if can_populate_shared_cache():
-            try:
-                cache.set(cache_key, bundle, timeout=CACHE_TTL)
-            except Exception:
-                pass
-
-    membership._rbac_bundle_cache = (ver_tuple, bundle)
     if req_bundles is not None:
         req_bundles[bundle_key] = bundle
     return bundle
+
+
+def _org_versions_match(cached_org_vers: dict) -> bool:
+    if not cached_org_vers:
+        return True
+    ver_keys = [_org_tenancy_ver_key(oid) for oid in cached_org_vers]
+    live_vers = _get_versions_many(ver_keys)
+    return all(
+        live_vers.get(_org_tenancy_ver_key(oid)) == old_v
+        for oid, old_v in cached_org_vers.items()
+    )
+
+
+def _remember_user_memberships(req_mems: dict | None, mem_key: str, memberships: list) -> list:
+    if req_mems is not None:
+        req_mems[mem_key] = memberships
+    return memberships
+
+
+def _get_local_cached_memberships(user, user_ver: int) -> list | None:
+    local = getattr(user, "_active_memberships_ver_cache", None)
+    if not (isinstance(local, tuple) and len(local) == 3 and local[0] == user_ver):
+        return None
+    cached_org_vers, cached_mems = local[1], local[2]
+    return cached_mems if _org_versions_match(cached_org_vers) else None
+
+
+def _get_redis_cached_memberships(user, cache_key: str, user_ver: int) -> list | None:
+    try:
+        payload = cache.get(cache_key)
+    except Exception:
+        return None
+    if not isinstance(payload, dict):
+        return None
+    cached_org_vers = payload.get("org_vers") or {}
+    memberships = payload.get("memberships")
+    if memberships is None or not _org_versions_match(cached_org_vers):
+        return None
+    if not all(m.status == "ACTIVE" and m.organization.status == "ACTIVE" for m in memberships):
+        return None
+    for m in memberships:
+        m.user = user
+    user._active_memberships_ver_cache = (user_ver, cached_org_vers, memberships)
+    return memberships
+
+
+def _store_user_memberships_cache(user, cache_key: str, user_ver: int, memberships: list) -> None:
+    org_ids = [m.organization_id for m in memberships]
+    live_vers = _get_versions_many([_org_tenancy_ver_key(oid) for oid in org_ids]) if org_ids else {}
+    org_vers_snapshot = {str(oid): live_vers[_org_tenancy_ver_key(oid)] for oid in org_ids}
+    if can_populate_shared_cache():
+        try:
+            cache.set(
+                cache_key,
+                {"org_vers": org_vers_snapshot, "memberships": memberships},
+                timeout=CACHE_TTL,
+            )
+        except Exception:
+            pass
+    user._active_memberships_ver_cache = (user_ver, org_vers_snapshot, memberships)
 
 
 def get_cached_user_memberships(user, loader):
@@ -409,47 +490,14 @@ def get_cached_user_memberships(user, loader):
         return req_mems[mem_key]
 
     user_ver = get_user_tenancy_version(user_id)
-    local = getattr(user, "_active_memberships_ver_cache", None)
-    if isinstance(local, tuple) and len(local) == 3 and local[0] == user_ver:
-        cached_org_vers, cached_mems = local[1], local[2]
-        if not cached_org_vers:
-            if req_mems is not None:
-                req_mems[mem_key] = cached_mems
-            return cached_mems
-        ver_keys = [_org_tenancy_ver_key(oid) for oid in cached_org_vers]
-        live_vers = _get_versions_many(ver_keys)
-        if all(live_vers.get(_org_tenancy_ver_key(oid)) == old_v for oid, old_v in cached_org_vers.items()):
-            if req_mems is not None:
-                req_mems[mem_key] = cached_mems
-            return cached_mems
+    local_mems = _get_local_cached_memberships(user, user_ver)
+    if local_mems is not None:
+        return _remember_user_memberships(req_mems, mem_key, local_mems)
 
     cache_key = f"tenancy:mems:{user_id}:v{user_ver}"
-    payload = None
-    try:
-        payload = cache.get(cache_key)
-    except Exception:
-        payload = None
-
-    if isinstance(payload, dict):
-        cached_org_vers = payload.get("org_vers") or {}
-        memberships = payload.get("memberships")
-        if memberships is not None:
-            ver_keys = [_org_tenancy_ver_key(oid) for oid in cached_org_vers]
-            live_vers = _get_versions_many(ver_keys) if ver_keys else {}
-            valid_vers = all(
-                live_vers.get(_org_tenancy_ver_key(oid)) == old_v
-                for oid, old_v in cached_org_vers.items()
-            )
-            if valid_vers and all(
-                m.status == "ACTIVE" and m.organization.status == "ACTIVE"
-                for m in memberships
-            ):
-                for m in memberships:
-                    m.user = user
-                user._active_memberships_ver_cache = (user_ver, cached_org_vers, memberships)
-                if req_mems is not None:
-                    req_mems[mem_key] = memberships
-                return memberships
+    redis_mems = _get_redis_cached_memberships(user, cache_key, user_ver)
+    if redis_mems is not None:
+        return _remember_user_memberships(req_mems, mem_key, redis_mems)
 
     memberships = loader()
     if not memberships:
@@ -458,21 +506,5 @@ def get_cached_user_memberships(user, loader):
         user._active_memberships_ver_cache = None
         return memberships
 
-    org_ids = [m.organization_id for m in memberships]
-    ver_keys = [_org_tenancy_ver_key(oid) for oid in org_ids]
-    live_vers = _get_versions_many(ver_keys) if ver_keys else {}
-    org_vers_snapshot = {str(oid): live_vers[_org_tenancy_ver_key(oid)] for oid in org_ids}
-
-    if can_populate_shared_cache():
-        try:
-            cache.set(
-                cache_key,
-                {"org_vers": org_vers_snapshot, "memberships": memberships},
-                timeout=CACHE_TTL,
-            )
-        except Exception:
-            pass
-    user._active_memberships_ver_cache = (user_ver, org_vers_snapshot, memberships)
-    if req_mems is not None:
-        req_mems[mem_key] = memberships
-    return memberships
+    _store_user_memberships_cache(user, cache_key, user_ver, memberships)
+    return _remember_user_memberships(req_mems, mem_key, memberships)

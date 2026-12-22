@@ -48,6 +48,7 @@ from .serializers import (
 )
 
 logger = logging.getLogger(__name__)
+PERM_WO_START = "work_order.start"
 
 
 def _resolve_job(request, pk: str) -> WorkOrder:
@@ -121,7 +122,7 @@ def _workspace_error_response(exc: DomainError) -> Response:
 class JobStartAPIView(TenantAPIMixin, APIView):
     """Starts the assigned work order (DISPATCHED -> IN_PROGRESS)."""
 
-    permission_map = {"post": "work_order.start"}
+    permission_map = {"post": PERM_WO_START}
 
     @extend_schema(
         request=None,
@@ -187,7 +188,7 @@ class JobPauseAPIView(TenantAPIMixin, APIView):
 class JobResumeAPIView(TenantAPIMixin, APIView):
     """Resumes the paused work order (ON_HOLD -> IN_PROGRESS)."""
 
-    permission_map = {"post": "work_order.start"}
+    permission_map = {"post": PERM_WO_START}
 
     @extend_schema(
         request=None,
@@ -732,7 +733,7 @@ class JobMeterReadingAPIView(TenantAPIMixin, APIView):
 class JobAssetVerifyAPIView(TenantAPIMixin, APIView):
     """Verifies whether a scanned QR/barcode token or asset tag matches the work order's target asset."""
 
-    permission_map = {"post": ("work_order.start", "work_order.record", "work_order.dispatch")}
+    permission_map = {"post": (PERM_WO_START, "work_order.record", "work_order.dispatch")}
 
     @extend_schema(
         request=JobAssetVerifySerializer,
@@ -842,7 +843,7 @@ class TechnicianCapacityAPIView(TenantAPIMixin, APIView):
 class JobReportDefectAPIView(TenantAPIMixin, APIView):
     """API endpoint allowing technicians to report an auxiliary defect discovered during job execution."""
 
-    permission_map = {"post": ("work_order.start", "work_order.record", "work_order.dispatch")}
+    permission_map = {"post": (PERM_WO_START, "work_order.record", "work_order.dispatch")}
 
     @extend_schema(
         summary="Report auxiliary defect or incident from job execution",

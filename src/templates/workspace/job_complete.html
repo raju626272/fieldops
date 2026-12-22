@@ -286,9 +286,11 @@
 
           <!-- Direct Camera & File Upload Dropzone -->
           <div class="evidence-dropzone mb-3" id="dropzoneContainer">
-            <div class="text-primary mb-2">{% icon 'upload-cloud' 32 %}</div>
-            <h6 class="fw-bold mb-1">Click to Capture or Select Final Photo</h6>
-            <p class="small text-muted mb-0">Supports JPG, PNG, WebP up to 10MB · Mobile camera enabled</p>
+            <label for="finalPhotoInput" class="d-block mb-0" style="cursor: pointer;">
+              <span class="text-primary d-block mb-2">{% icon 'upload-cloud' 32 %}</span>
+              <span class="h6 fw-bold d-block mb-1">Click to Capture or Select Final Photo</span>
+              <span class="small text-muted d-block mb-0">Supports JPG, PNG, WebP up to 10MB · Mobile camera enabled</span>
+            </label>
             <input type="file" id="finalPhotoInput" name="final_photo" accept="image/*" capture="environment" class="d-none">
           </div>
 
@@ -379,14 +381,14 @@
           <!-- Digital Signature Canvas Pad -->
           <div class="mb-4">
             <div class="d-flex justify-content-between align-items-center mb-1">
-              <label class="form-label fw-bold small text-uppercase mb-0">
+              <span id="signaturePadLabel" class="form-label fw-bold small text-uppercase mb-0">
                 Customer Digital Signature <span class="text-danger">*</span>
-              </label>
+              </span>
               <span id="signatureStatus" class="badge bg-light text-secondary border">✍️ Please sign in box</span>
             </div>
             
             <div class="signature-pad-wrapper" id="sigPadWrapper">
-              <canvas id="signaturePad" class="signature-canvas" width="800" height="200"></canvas>
+              <canvas id="signaturePad" class="signature-canvas" width="800" height="200" aria-labelledby="signaturePadLabel"></canvas>
               <div class="signature-pad-toolbar">
                 <span class="small text-muted" style="font-size: 0.78rem;">Use touch, stylus, or mouse to sign above</span>
                 <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 d-inline-flex align-items-center gap-1" id="clearSignatureBtn">

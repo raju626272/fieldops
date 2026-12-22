@@ -15,7 +15,10 @@ export const options = {
 
 const BASE_URL = __ENV.BASE_URL || 'http://127.0.0.1:18080';
 const LOGIN_EMAIL = __ENV.K6_EMAIL || 'owner@demo.local';
-const LOGIN_PASSWORD = __ENV.K6_PASSWORD || 'FieldOps-Dev-2026!';
+const LOGIN_PASSWORD = __ENV.K6_PASSWORD || '';
+if (!LOGIN_PASSWORD) {
+  throw new Error('K6_PASSWORD environment variable is required.');
+}
 const ORG_SLUG = __ENV.K6_ORG || 'demo-organization';
 
 export function setup() {
