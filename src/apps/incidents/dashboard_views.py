@@ -49,7 +49,8 @@ def _dashboard_context(request, *, platform=False):
     now = timezone.now()
     if membership is None or not membership.is_active:
         raise PermissionDenied
-    role_keys = set(rbac_cache.get_membership_rbac_bundle(membership)["role_keys"])
+    rbac_bundle = rbac_cache.get_membership_rbac_bundle(membership)
+    role_keys = set(rbac_bundle["role_keys"])
     if "admin" in role_keys or rbac.is_owner(membership):
         title = "Organization Owner"
     else:
@@ -131,24 +132,23 @@ def _dashboard_context(request, *, platform=False):
         Q(resolution_state="PENDING", resolution_due_at__lte=now + timedelta(hours=1)))
     show_breakdown_panels = bool(platform or (role_keys & {"asset_manager", "owner", "service_manager", "service_dispatcher"}))
     show_impact_panel = bool(platform or (role_keys & {"owner", "service_manager", "service_dispatcher"}))
-    repeated_assets = (
-        list(active_requests.values("asset_id", "asset__asset_tag", "asset__name", "site__code").annotate(
-            report_count=Count("pk")).filter(report_count__gte=2).order_by("-report_count", "asset__asset_tag")[:8])
-        if show_breakdown_panels else []
+
+    from django.conf import settings
+    from django.core.cache import cache
+
+    use_summary_cache = bool(
+        not platform
+        and getattr(settings, "READ_CACHE_ENABLED", False)
+        and not getattr(settings, "TESTING", False)
     )
-    by_category = (
-        list(active_requests.values("asset__category__name").annotate(
-            total=Count("pk")).order_by("-total")[:8])
-        if show_breakdown_panels else []
-    )
-    by_site = (
-        list(active_requests.values("site__code").annotate(total=Count("pk")).order_by("-total")[:8])
-        if show_breakdown_panels else []
-    )
-    by_impact = (
-        list(active_requests.values("service_impact").annotate(total=Count("pk")).order_by("-total"))
-        if show_impact_panel else []
-    )
+    summary_cache_key = None
+    cached_summary = None
+    if use_summary_cache:
+        org_ver, mem_ver = rbac_cache.get_membership_nav_versions(membership)
+        summary_cache_key = (
+            f"inc_dash_summary:{organization.pk}:{membership.pk}:v{org_ver}:{mem_ver}"
+        )
+        cached_summary = cache.get(summary_cache_key)
 
     can = {
         "create": (not platform and (rbac.has_permission_anywhere(membership, "incident.create") or
@@ -180,30 +180,75 @@ def _dashboard_context(request, *, platform=False):
         parts = list(WorkOrderPart.objects.for_organization(organization).filter(
             work_order__in=work_orders, status__in=("REQUESTED", "RESERVED")).select_related(
                 "work_order", "part", "warehouse").order_by("created_at")[:12])
-        stock = StockBalance.objects.for_organization(organization).filter(part_id__in={p.part_id for p in parts})
-        stock_scope = rbac.site_scope(membership, "inventory.view")
-        stock = stock_scope.filter(stock, "warehouse__site_id")
-        stock_by_part = {row["part_id"]: row for row in stock.values("part_id").annotate(
-            on_hand=Sum("on_hand"), reserved=Sum("reserved"))}
-        for line in parts:
-            balance = stock_by_part.get(line.part_id, {})
-            line.available_stock = (balance.get("on_hand") or 0) - (balance.get("reserved") or 0)
-            line.shortage = max(line.remaining_to_issue - line.available_stock, 0)
-    live_wo_subq = WorkOrder.objects.filter(source_request=OuterRef("pk")).exclude(
-        status__in=(WorkOrder.Status.CANCELLED, WorkOrder.Status.CLOSED)
-    )
-    assigned_wo_subq = WorkOrder.objects.filter(source_request=OuterRef("pk"), assigned_to__isnull=False)
-    req_agg = active_requests.order_by().aggregate(
-        open=Count("pk", distinct=True),
-        critical=Count("pk", filter=Q(severity="CRITICAL"), distinct=True),
-        high=Count("pk", filter=Q(severity__in=("HIGH", "CRITICAL")), distinct=True),
-        unassigned=Count("pk", filter=Q(assigned_team="") & ~Exists(assigned_wo_subq), distinct=True),
-        planning=Count("pk", filter=Q(status="APPROVED") & ~Exists(live_wo_subq), distinct=True),
-    )
-    wo_agg = open_work_orders.order_by().aggregate(
-        work_orders=Count("pk", distinct=True),
-        overdue_work_orders=Count("pk", filter=Q(due_at__lt=now), distinct=True),
-    )
+        part_ids = {p.part_id for p in parts}
+        if part_ids:
+            stock = StockBalance.objects.for_organization(organization).filter(part_id__in=part_ids)
+            stock_scope = rbac.site_scope(membership, "inventory.view")
+            stock = stock_scope.filter(stock, "warehouse__site_id")
+            stock_by_part = {row["part_id"]: row for row in stock.values("part_id").annotate(
+                on_hand=Sum("on_hand"), reserved=Sum("reserved"))}
+            for line in parts:
+                balance = stock_by_part.get(line.part_id, {})
+                line.available_stock = (balance.get("on_hand") or 0) - (balance.get("reserved") or 0)
+                line.shortage = max(line.remaining_to_issue - line.available_stock, 0)
+
+    if cached_summary is not None:
+        repeated_assets = cached_summary["repeated_assets"]
+        by_category = cached_summary["by_category"]
+        by_site = cached_summary["by_site"]
+        by_impact = cached_summary["by_impact"]
+        req_agg = cached_summary["req_agg"]
+        wo_agg = cached_summary["wo_agg"]
+        downtime_count = cached_summary["downtime_count"]
+    else:
+        repeated_assets = (
+            list(active_requests.values("asset_id", "asset__asset_tag", "asset__name", "site__code").annotate(
+                report_count=Count("pk")).filter(report_count__gte=2).order_by("-report_count", "asset__asset_tag")[:8])
+            if show_breakdown_panels else []
+        )
+        by_category = (
+            list(active_requests.values("asset__category__name").annotate(
+                total=Count("pk")).order_by("-total")[:8])
+            if show_breakdown_panels else []
+        )
+        by_site = (
+            list(active_requests.values("site__code").annotate(total=Count("pk")).order_by("-total")[:8])
+            if show_breakdown_panels else []
+        )
+        by_impact = (
+            list(active_requests.values("service_impact").annotate(total=Count("pk")).order_by("-total"))
+            if show_impact_panel else []
+        )
+        live_wo_subq = WorkOrder.objects.filter(source_request=OuterRef("pk")).exclude(
+            status__in=(WorkOrder.Status.CANCELLED, WorkOrder.Status.CLOSED)
+        )
+        assigned_wo_subq = WorkOrder.objects.filter(source_request=OuterRef("pk"), assigned_to__isnull=False)
+        req_agg = active_requests.order_by().aggregate(
+            open=Count("pk", distinct=True),
+            critical=Count("pk", filter=Q(severity="CRITICAL"), distinct=True),
+            high=Count("pk", filter=Q(severity__in=("HIGH", "CRITICAL")), distinct=True),
+            unassigned=Count("pk", filter=Q(assigned_team="") & ~Exists(assigned_wo_subq), distinct=True),
+            planning=Count("pk", filter=Q(status="APPROVED") & ~Exists(live_wo_subq), distinct=True),
+        )
+        wo_agg = open_work_orders.order_by().aggregate(
+            work_orders=Count("pk", distinct=True),
+            overdue_work_orders=Count("pk", filter=Q(due_at__lt=now), distinct=True),
+        )
+        downtime_count = active_downtime.count()
+        if summary_cache_key:
+            cache.set(
+                summary_cache_key,
+                {
+                    "repeated_assets": repeated_assets,
+                    "by_category": by_category,
+                    "by_site": by_site,
+                    "by_impact": by_impact,
+                    "req_agg": req_agg,
+                    "wo_agg": wo_agg,
+                    "downtime_count": downtime_count,
+                },
+                timeout=20,
+            )
     is_client_req_only = not platform and "client_requester" in role_keys and not has_incidents
     req_qs = (
         (requests if is_client_req_only else active_requests)
@@ -261,7 +306,7 @@ def _dashboard_context(request, *, platform=False):
             "critical": req_agg["critical"] or 0,
             "high": req_agg["high"] or 0,
             "unassigned": unassigned_count,
-            "downtime": active_downtime.count(), "planning": req_agg["planning"] or 0,
+            "downtime": downtime_count, "planning": req_agg["planning"] or 0,
             "work_orders": wo_agg["work_orders"] or 0, "sla_risk": sla_risk_count,
             "sla_breaches": sla_breaches_count,
             "overdue_work_orders": wo_agg["overdue_work_orders"] or 0,
@@ -269,7 +314,7 @@ def _dashboard_context(request, *, platform=False):
         },
         "can": can, "has_incidents": has_incidents, "has_work_orders": has_work_orders,
         "has_sla": has_sla, "has_audit": has_audit,
-        "is_portal_client": not platform and membership is not None and hasattr(membership, "portal_account") and membership.portal_account.is_enabled,
+        "is_portal_client": not platform and bool(rbac_bundle.get("portal_enabled")),
         "client_portal_gap": client_no_assets,
         "as_of": now,
     }
