@@ -86,10 +86,7 @@ class AssetHierarchyHubView(AssetBase):
     required_permission = "asset.view"
 
     def get(self, request):
-        from django.core.cache import cache
-
         from apps.core import read_cache
-        from apps.rbac import cache as rbac_cache
 
         m, org = request.membership, request.organization
         root_id = (request.GET.get("root") or "").strip()
@@ -98,18 +95,10 @@ class AssetHierarchyHubView(AssetBase):
 
         hub_cache_key = None
         if read_cache.is_enabled():
-            ver_keys = [
-                read_cache._org_biz_ver_key(org.pk),
-                rbac_cache._org_rbac_ver_key(org.pk),
-                rbac_cache._member_rbac_ver_key(m.pk),
-            ]
             try:
-                vers = rbac_cache._get_versions_many(ver_keys)
-                hub_cache_key = (
-                    f"rc:assets:hier:{org.pk}:{m.pk}:b{vers[ver_keys[0]]}:"
-                    f"o{vers[ver_keys[1]]}:m{vers[ver_keys[2]]}:r{root_id}:d{depth_param}:f{full_param}"
-                )
-                cached_ctx = cache.get(hub_cache_key)
+                ver_tag = read_cache.scoped_version_tag(org.pk, m.pk)
+                hub_cache_key = f"rc:assets:hier:{org.pk}:{m.pk}:{ver_tag}:r{root_id}:d{depth_param}:f{full_param}"
+                cached_ctx = read_cache.get_versioned_entry(hub_cache_key)
                 if isinstance(cached_ctx, dict):
                     return render(request, "assets/hierarchy_hub.html", cached_ctx)
             except Exception:
@@ -124,23 +113,12 @@ class AssetHierarchyHubView(AssetBase):
             parts_without_num=Count("pk", filter=Q(relationship_type="REPLACEABLE_PART", part_number="")),
         )
 
-        # Fetch child counts by parent_id cleanly instead of LEFT OUTER JOIN + GROUP BY across all assets
-        parent_counts = dict(
-            AssetComponent.objects.for_organization(org)
-            .values_list("parent_id")
-            .annotate(c=Count("pk"))
+        roots = list(
+            assets_qs.filter(parent_link__isnull=True)
+            .annotate(child_count=Count("child_links", distinct=True))
+            .filter(child_count__gt=0)
+            .order_by("asset_tag")
         )
-        roots = (
-            list(
-                assets_qs.filter(pk__in=parent_counts, parent_link__isnull=True)
-                .select_related("site", "category")
-                .order_by("asset_tag")
-            )
-            if parent_counts
-            else []
-        )
-        for root_asset in roots:
-            root_asset.child_count = parent_counts.get(root_asset.pk, 0)
         total_assemblies = len(roots)
 
         # Selected Root Asset for Tree View
@@ -173,11 +151,7 @@ class AssetHierarchyHubView(AssetBase):
             "can_create": rbac.has_permission_anywhere(m, "asset.create"),
             "total_nodes": total_nodes,
         }
-        if hub_cache_key and rbac_cache.can_populate_shared_cache():
-            try:
-                cache.set(hub_cache_key, ctx, timeout=read_cache.get_ttl())
-            except Exception:
-                pass
+        read_cache.set_versioned_entry(hub_cache_key, ctx)
 
         return render(request, "assets/hierarchy_hub.html", ctx)
 

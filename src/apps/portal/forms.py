@@ -129,30 +129,27 @@ class PortalServiceRequestForm(BootstrapFormMixin, forms.Form):
         widget=forms.HiddenInput(),
     )
 
+    @staticmethod
+    def _build_site_choices(sites_qs, empty_label: str | None) -> list:
+        site_rows = list(sites_qs.values_list("id", "code", "name"))
+        return [("", empty_label or "---------")] + [
+            (sid, f"{code} · {name}" if code and name else (name or code))
+            for sid, code, name in site_rows
+        ]
+
     def __init__(self, *args, organization=None, membership=None, **kwargs):
         super().__init__(*args, **kwargs)
         org = organization or (membership.organization if membership else None)
         form_cache_key = None
         cached_payload = None
         if membership and not self.is_bound:
-            from django.core.cache import cache
-
             from apps.core import read_cache
-            from apps.rbac import cache as rbac_cache
 
             if read_cache.is_enabled() and org is not None:
-                ver_keys = [
-                    read_cache._org_biz_ver_key(org.pk),
-                    rbac_cache._org_rbac_ver_key(org.pk),
-                    rbac_cache._member_rbac_ver_key(membership.pk),
-                ]
                 try:
-                    vers = rbac_cache._get_versions_many(ver_keys)
-                    form_cache_key = (
-                        f"rc:portal:req_form:{org.pk}:{membership.pk}:"
-                        f"b{vers[ver_keys[0]]}:o{vers[ver_keys[1]]}:m{vers[ver_keys[2]]}"
-                    )
-                    hit = cache.get(form_cache_key)
+                    ver_tag = read_cache.scoped_version_tag(org.pk, membership.pk)
+                    form_cache_key = f"rc:portal:req_form:{org.pk}:{membership.pk}:{ver_tag}"
+                    hit = read_cache.get_versioned_entry(form_cache_key)
                     if isinstance(hit, tuple) and len(hit) == 2:
                         cached_payload = hit
                 except Exception:
@@ -204,29 +201,16 @@ class PortalServiceRequestForm(BootstrapFormMixin, forms.Form):
                 else:
                     sites = active_sites_qs.filter(id__in=visible_site_ids).order_by("name", "code")
 
-            site_rows = list(sites.values_list("id", "code", "name"))
-            site_choices = [("", self.fields["site"].empty_label or "---------")] + [
-                (sid, f"{code} · {name}" if code and name else (name or code))
-                for sid, code, name in site_rows
-            ]
+            site_choices = self._build_site_choices(sites, self.fields["site"].empty_label)
             if form_cache_key:
-                from django.core.cache import cache
-
                 from apps.core import read_cache
-                from apps.rbac import cache as rbac_cache
 
-                if rbac_cache.can_populate_shared_cache():
-                    try:
-                        # sync_portal_grants_for_account may have bumped biz_ver if it auto-granted assets.
-                        ov, mv = rbac_cache.get_membership_nav_versions(membership)
-                        fresh_biz_ver = read_cache.get_org_biz_version(org.pk)
-                        store_key = (
-                            f"rc:portal:req_form:{org.pk}:{membership.pk}:"
-                            f"b{fresh_biz_ver}:o{ov}:m{mv}"
-                        )
-                        cache.set(store_key, (asset_rows, site_choices), timeout=read_cache.get_ttl())
-                    except Exception:
-                        pass
+                try:
+                    # sync_portal_grants_for_account may have bumped biz_ver if it auto-granted assets.
+                    store_key = f"rc:portal:req_form:{org.pk}:{membership.pk}:{read_cache.scoped_version_tag(org.pk, membership.pk)}"
+                    read_cache.set_versioned_entry(store_key, (asset_rows, site_choices))
+                except Exception:
+                    pass
         elif organization:
             asset_qs = (
                 Asset.objects.for_organization(organization)
@@ -238,11 +222,7 @@ class PortalServiceRequestForm(BootstrapFormMixin, forms.Form):
                 asset_qs.values_list("pk", "asset_tag", "name", "site_id", "site__name", "site__code")
             )
             sites = Site.objects.for_organization(organization).filter(status=Site.Status.ACTIVE).order_by("name", "code")
-            site_rows = list(sites.values_list("id", "code", "name"))
-            site_choices = [("", self.fields["site"].empty_label or "---------")] + [
-                (sid, f"{code} · {name}" if code and name else (name or code))
-                for sid, code, name in site_rows
-            ]
+            site_choices = self._build_site_choices(sites, self.fields["site"].empty_label)
         else:
             asset_qs = Asset.objects.none()
             asset_rows = []

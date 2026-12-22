@@ -275,29 +275,19 @@ def get_portal_dashboard_metrics(membership: Membership | None) -> dict:
             "granted_assets_count": 0,
         }
 
-    from django.core.cache import cache
     from django.db.models import Avg, Count, Q
 
     from apps.core import read_cache
     from apps.incidents.models import ServiceRequest, ServiceRequestHistory
     from apps.portal.models import PortalClosureConfirmation
-    from apps.rbac import cache as rbac_cache
 
     org = membership.organization
     metrics_cache_key = None
     if read_cache.is_enabled():
-        ver_keys = [
-            read_cache._org_biz_ver_key(org.pk),
-            rbac_cache._org_rbac_ver_key(org.pk),
-            rbac_cache._member_rbac_ver_key(membership.pk),
-        ]
         try:
-            vers = rbac_cache._get_versions_many(ver_keys)
-            metrics_cache_key = (
-                f"rc:portal:dash:{org.pk}:{membership.pk}:"
-                f"b{vers[ver_keys[0]]}:o{vers[ver_keys[1]]}:m{vers[ver_keys[2]]}"
-            )
-            cached = cache.get(metrics_cache_key)
+            ver_tag = read_cache.scoped_version_tag(org.pk, membership.pk)
+            metrics_cache_key = f"rc:portal:dash:{org.pk}:{membership.pk}:{ver_tag}"
+            cached = read_cache.get_versioned_entry(metrics_cache_key)
             if isinstance(cached, dict):
                 return cached
         except Exception:
@@ -345,12 +335,10 @@ def get_portal_dashboard_metrics(membership: Membership | None) -> dict:
         "recent_activity": recent_activity,
         "granted_assets_count": granted_count,
     }
-    if metrics_cache_key and rbac_cache.can_populate_shared_cache():
+    if metrics_cache_key:
         try:
-            ov, mv = rbac_cache.get_membership_nav_versions(membership)
-            fresh_biz_ver = read_cache.get_org_biz_version(org.pk)
-            store_key = f"rc:portal:dash:{org.pk}:{membership.pk}:b{fresh_biz_ver}:o{ov}:m{mv}"
-            cache.set(store_key, result, timeout=read_cache.get_ttl())
+            store_key = f"rc:portal:dash:{org.pk}:{membership.pk}:{read_cache.scoped_version_tag(org.pk, membership.pk)}"
+            read_cache.set_versioned_entry(store_key, result)
         except Exception:
             pass
     return result

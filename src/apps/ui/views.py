@@ -515,7 +515,6 @@ def home(request):
     """Org dashboard. Dynamically renders role-tailored metrics, shortcuts, and activity (PRD §3.2)."""
     import hashlib
 
-    from django.core.cache import cache
     from django.db.models import Count, F
     from django.urls import reverse
 
@@ -616,26 +615,17 @@ def home(request):
 
     home_cache_key = None
     if read_cache.is_enabled():
-        ver_keys = [
-            read_cache._org_biz_ver_key(org.pk),
-            rbac_cache._org_rbac_ver_key(org.pk),
-            rbac_cache._member_rbac_ver_key(request.membership.pk),
-            read_cache._global_user_ver_key(),
-            read_cache._global_perm_ver_key(),
-        ]
-        if uses_audit:
-            ver_keys.append(read_cache._org_audit_ver_key(org.pk))
         try:
-            vers = rbac_cache._get_versions_many(ver_keys)
+            ver_tag = read_cache.scoped_version_tag(
+                org.pk,
+                request.membership.pk,
+                include_audit=uses_audit,
+                include_user_perm=True,
+            )
             q_items = tuple(sorted((k, tuple(v)) for k, v in request.GET.lists())) if request.GET else ()
             q_sig = hashlib.sha256(repr(q_items).encode("utf-8")).hexdigest()[:16] if q_items else "base"
-            audit_part = f":a{vers[ver_keys[-1]]}" if uses_audit else ""
-            home_cache_key = (
-                f"rc:ui:home:{org.pk}:{request.membership.pk}:{persona_key}:"
-                f"b{vers[ver_keys[0]]}:o{vers[ver_keys[1]]}:m{vers[ver_keys[2]]}:"
-                f"u{vers[ver_keys[3]]}:p{vers[ver_keys[4]]}{audit_part}:{q_sig}"
-            )
-            cached_ctx = cache.get(home_cache_key)
+            home_cache_key = f"rc:ui:home:{org.pk}:{request.membership.pk}:{persona_key}:{ver_tag}:{q_sig}"
+            cached_ctx = read_cache.get_versioned_entry(home_cache_key)
             if isinstance(cached_ctx, dict):
                 render_ctx = dict(cached_ctx)
                 if persona_key not in named_personas:
@@ -1359,11 +1349,7 @@ def home(request):
         "assigned_work_orders": assigned_work_orders if is_tech else [],
         "capacity_summary": capacity_summary if is_tech else None,
     }
-    if home_cache_key and rbac_cache.can_populate_shared_cache():
-        try:
-            cache.set(home_cache_key, cacheable_ctx, timeout=read_cache.get_ttl())
-        except Exception:
-            pass
+    read_cache.set_versioned_entry(home_cache_key, cacheable_ctx)
     render_ctx = dict(cacheable_ctx)
     render_ctx["recent_page_obj"] = raw_page_obj
     render_ctx["filter_form"] = locals().get("filter_form")

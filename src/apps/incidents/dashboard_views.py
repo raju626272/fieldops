@@ -133,32 +133,21 @@ def _dashboard_context(request, *, platform=False):
     show_breakdown_panels = bool(platform or (role_keys & {"asset_manager", "owner", "service_manager", "service_dispatcher"}))
     show_impact_panel = bool(platform or (role_keys & {"owner", "service_manager", "service_dispatcher"}))
 
-    from django.core.cache import cache
-
     from apps.core import read_cache
 
     full_cache_key = None
     req_page = (request.GET.get("req_page") or "1").strip()
     wo_page = (request.GET.get("wo_page") or "1").strip()
     if not platform and read_cache.is_enabled():
-        ver_keys = [
-            read_cache._org_biz_ver_key(organization.pk),
-            rbac_cache._org_rbac_ver_key(organization.pk),
-            rbac_cache._member_rbac_ver_key(membership.pk),
-            read_cache._global_user_ver_key(),
-            read_cache._global_perm_ver_key(),
-        ]
-        if has_audit:
-            ver_keys.append(read_cache._org_audit_ver_key(organization.pk))
         try:
-            vers = rbac_cache._get_versions_many(ver_keys)
-            audit_part = f":a{vers[ver_keys[-1]]}" if has_audit else ""
-            full_cache_key = (
-                f"rc:inc:dash:{organization.pk}:{membership.pk}:"
-                f"b{vers[ver_keys[0]]}:o{vers[ver_keys[1]]}:m{vers[ver_keys[2]]}:"
-                f"u{vers[ver_keys[3]]}:p{vers[ver_keys[4]]}{audit_part}:rp{req_page}:wp{wo_page}"
+            ver_tag = read_cache.scoped_version_tag(
+                organization.pk,
+                membership.pk,
+                include_audit=has_audit,
+                include_user_perm=True,
             )
-            cached_ctx = cache.get(full_cache_key)
+            full_cache_key = f"rc:inc:dash:{organization.pk}:{membership.pk}:{ver_tag}:rp{req_page}:wp{wo_page}"
+            cached_ctx = read_cache.get_versioned_entry(full_cache_key)
             if isinstance(cached_ctx, dict):
                 out = dict(cached_ctx)
                 out["as_of"] = now
@@ -339,13 +328,10 @@ def _dashboard_context(request, *, platform=False):
         "as_of": now,
     }
     if full_cache_key and rbac_cache.can_populate_shared_cache():
-        try:
-            cacheable_ctx = dict(ctx)
-            cacheable_ctx["requests_page_obj"] = CachedPageSummary(requests_page_obj)
-            cacheable_ctx["work_orders_page_obj"] = CachedPageSummary(work_orders_page_obj)
-            cache.set(full_cache_key, cacheable_ctx, timeout=read_cache.get_ttl())
-        except Exception:
-            pass
+        cacheable_ctx = dict(ctx)
+        cacheable_ctx["requests_page_obj"] = CachedPageSummary(requests_page_obj)
+        cacheable_ctx["work_orders_page_obj"] = CachedPageSummary(work_orders_page_obj)
+        read_cache.set_versioned_entry(full_cache_key, cacheable_ctx)
     return ctx
 
 

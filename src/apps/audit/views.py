@@ -31,10 +31,7 @@ class AuditListView(TenantPermissionMixin, View):
     required_permission = "audit.view"
 
     def get(self, request):
-        from django.core.cache import cache
-
         from apps.core import read_cache
-        from apps.rbac import cache as rbac_cache
 
         m, org = request.membership, request.organization
         has_filters = any((request.GET.get(k) or "").strip() for k in FILTER_KEYS if k != "sort") or bool(request.GET.get("mutations"))
@@ -45,23 +42,17 @@ class AuditListView(TenantPermissionMixin, View):
         can_export = rbac.has_permission_anywhere(m, "audit.export")
 
         if read_cache.is_enabled():
-            ver_keys = [
-                read_cache._org_biz_ver_key(org.pk),
-                read_cache._org_audit_ver_key(org.pk),
-                rbac_cache._org_rbac_ver_key(org.pk),
-                rbac_cache._member_rbac_ver_key(m.pk),
-            ]
             try:
-                vers = rbac_cache._get_versions_many(ver_keys)
-                biz_ver = vers[ver_keys[0]]
+                biz_ver = read_cache.get_org_biz_version(org.pk)
                 biz_cache_key = f"rc:audit:meta:{org.pk}:b{biz_ver}"
                 if not has_filters:
-                    audit_ver = cache.get(f"audit:org_ver:{org.pk}") or vers[ver_keys[1]]
+                    ver_tag = read_cache.scoped_version_tag(org.pk, m.pk, include_audit=True)
+                    manual_audit_ver = read_cache.get_versioned_entry(f"audit:org_ver:{org.pk}") or 0
                     list_cache_key = (
-                        f"rc:audit:list:{org.pk}:{m.pk}:b{biz_ver}:a{audit_ver}:"
-                        f"o{vers[ver_keys[2]]}:m{vers[ver_keys[3]]}:e{int(can_export)}:s{sort_param}:p{raw_page}"
+                        f"rc:audit:list:{org.pk}:{m.pk}:{ver_tag}:av{manual_audit_ver}:"
+                        f"e{int(can_export)}:s{sort_param}:p{raw_page}"
                     )
-                    cached_list = cache.get(list_cache_key)
+                    cached_list = read_cache.get_versioned_entry(list_cache_key)
                     if isinstance(cached_list, dict):
                         render_ctx = dict(cached_list)
                         render_ctx["filters"] = request.GET
@@ -83,7 +74,7 @@ class AuditListView(TenantPermissionMixin, View):
         known_count = None if (error or has_filters) else metrics["total_events"]
         page = KnownCountPaginator(qs, 25, total_count=known_count).get_page(request.GET.get("page"))
 
-        sites_and_wos = cache.get(biz_cache_key) if biz_cache_key else None
+        sites_and_wos = read_cache.get_versioned_entry(biz_cache_key) if biz_cache_key else None
         if isinstance(sites_and_wos, tuple) and len(sites_and_wos) == 2:
             sites, recent_work_orders = sites_and_wos
         else:
@@ -94,11 +85,7 @@ class AuditListView(TenantPermissionMixin, View):
                 .values("pk", "order_number", "title")
                 .order_by("-created_at")[:25]
             )
-            if biz_cache_key and rbac_cache.can_populate_shared_cache():
-                try:
-                    cache.set(biz_cache_key, (sites, recent_work_orders), timeout=read_cache.get_ttl())
-                except Exception:
-                    pass
+            read_cache.set_versioned_entry(biz_cache_key, (sites, recent_work_orders))
 
         for e in page:
             e.site_code = sites.get(e.site_id, "")
@@ -106,22 +93,19 @@ class AuditListView(TenantPermissionMixin, View):
         sorted_sites = sorted(sites.items(), key=lambda kv: kv[1])
         categories_list = [(k, v[0]) for k, v in selectors.CATEGORIES.items()]
 
-        if list_cache_key and not error and rbac_cache.can_populate_shared_cache():
-            try:
-                cacheable_ctx = {
-                    "page": CachedPageSummary(page, include_items=True),
-                    "categories": categories_list,
-                    "entity_types": entity_type_list,
-                    "sites": sorted_sites,
-                    "can_export": can_export,
-                    "error": None,
-                    "total_hint": exports.EXPORT_LIMIT,
-                    "metrics": metrics,
-                    "recent_work_orders": recent_work_orders,
-                }
-                cache.set(list_cache_key, cacheable_ctx, timeout=read_cache.get_ttl())
-            except Exception:
-                pass
+        if list_cache_key and not error:
+            cacheable_ctx = {
+                "page": CachedPageSummary(page, include_items=True),
+                "categories": categories_list,
+                "entity_types": entity_type_list,
+                "sites": sorted_sites,
+                "can_export": can_export,
+                "error": None,
+                "total_hint": exports.EXPORT_LIMIT,
+                "metrics": metrics,
+                "recent_work_orders": recent_work_orders,
+            }
+            read_cache.set_versioned_entry(list_cache_key, cacheable_ctx)
 
         return render(request, "audit/list.html", {
             "page": page, "filters": request.GET, "categories": categories_list,

@@ -132,6 +132,48 @@ def get_org_biz_version(org_id) -> int:
     return rbac_cache._get_versions_many([_org_biz_ver_key(org_id)])[_org_biz_ver_key(org_id)]
 
 
+def scoped_version_tag(
+    org_id,
+    membership_id=None,
+    *,
+    include_biz: bool = True,
+    include_audit: bool = False,
+    include_user_perm: bool = False,
+) -> str:
+    """Build a monotonic version tag covering biz/audit, RBAC, and optional user/perm counters."""
+    ver_keys: list[tuple[str, str]] = []
+    if include_biz:
+        ver_keys.append(("b", _org_biz_ver_key(org_id)))
+    if include_audit:
+        ver_keys.append(("a", _org_audit_ver_key(org_id)))
+    ver_keys.append(("o", rbac_cache._org_rbac_ver_key(org_id)))
+    if membership_id is not None:
+        ver_keys.append(("m", rbac_cache._member_rbac_ver_key(membership_id)))
+    if include_user_perm:
+        ver_keys.append(("u", _global_user_ver_key()))
+        ver_keys.append(("p", _global_perm_ver_key()))
+    vers = rbac_cache._get_versions_many([k for _tag, k in ver_keys])
+    return ":".join(f"{tag}{vers[k]}" for tag, k in ver_keys)
+
+
+def get_versioned_entry(cache_key: str):
+    """Safely fetch a versioned cache entry, returning None on miss or cache transport errors."""
+    try:
+        return cache.get(cache_key)
+    except Exception:
+        return None
+
+
+def set_versioned_entry(cache_key: str | None, value, *, timeout: int | None = None) -> None:
+    """Safely store a versioned cache entry outside uncommitted database transactions."""
+    if not cache_key or not is_enabled() or not rbac_cache.can_populate_shared_cache():
+        return
+    try:
+        cache.set(cache_key, value, timeout=timeout or get_ttl())
+    except Exception:
+        pass
+
+
 def _resolve_org_id(instance):
     org_id = getattr(instance, "organization_id", None)
     if org_id is not None:
