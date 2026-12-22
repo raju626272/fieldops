@@ -81,6 +81,56 @@ def test_permission_editor_is_owner_only_and_tenant_scoped(owner_client, client,
     assert client.get(f"/app/roles/?edit={member.pk}").status_code == 403
 
 
+@pytest.mark.django_db
+def test_known_count_paginator_counts_once(make_org):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from apps.ui.pagination import KnownCountPaginator
+
+    org = make_org("Count Once Co", "owner@count.test")
+    paginator = KnownCountPaginator(Membership.objects.unscoped().filter(organization=org).order_by("pk"), 5)
+    with CaptureQueriesContext(connection) as queries:
+        assert paginator.count == 1
+        assert paginator.num_pages == 1
+        paginator.page(1)
+        assert paginator.count == 1
+    assert sum("COUNT(" in q["sql"] for q in queries.captured_queries) == 1
+    assert KnownCountPaginator([], 5, total_count=42).count == 42
+
+
+@pytest.mark.django_db
+def test_prefetched_rbac_bundles_match_and_follow_invalidation(make_org, make_member):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from apps.rbac import cache as rbac_cache
+    from apps.rbac import services as rbac
+    from apps.rbac.models import Role
+
+    org = make_org("Prefetch Co", "owner@prefetch.test")
+    techs = [make_member(org, f"tech{i}@prefetch.test", "technician") for i in range(3)]
+    planner = make_member(org, "planner@prefetch.test", "maintenance_planner")
+    expected = {m.pk: rbac.has_permission_anywhere(m, "work_order.start") for m in techs + [planner]}
+
+    fresh = list(Membership.objects.unscoped().filter(pk__in=expected))
+    for m in fresh:
+        m._rbac_bundle_cache = None
+    rbac_cache.prefetch_membership_rbac_bundles(fresh)
+    with CaptureQueriesContext(connection) as queries:
+        got = {m.pk: rbac.has_permission_anywhere(m, "work_order.start") for m in fresh}
+    assert got == expected and expected[techs[0].pk] is True
+    assert len(queries) == 0  # served from the prefetched bundles
+
+    # Changing roles bumps the version counters, so neither Redis nor the local memo is reused.
+    owner = Membership.objects.unscoped().get(organization=org, user__email="owner@prefetch.test")
+    auditor = Role.objects.unscoped().get(organization=org, system_key="auditor")
+    rbac.set_membership_roles(techs[0], [auditor], actor=owner.user, system=True)
+    changed = Membership.objects.unscoped().get(pk=techs[0].pk)
+    rbac_cache.prefetch_membership_rbac_bundles([changed])
+    assert rbac.has_permission_anywhere(changed, "work_order.start") is False
+
+
 def test_render_start_enables_db_pool_for_the_web_process_only():
     spec = importlib.util.spec_from_file_location("render_start", REPO / "scripts" / "render_start.py")
     module = importlib.util.module_from_spec(spec)

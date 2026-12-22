@@ -819,13 +819,14 @@ def home(request):
 
         open_reqs_qs = disp_reqs.exclude(status__in=["CLOSED", "REJECTED", "CANCELLED"])
         open_wos_qs = disp_wos.exclude(status__in=TERMINAL_WO_STATUSES)
+        open_reqs_count = open_reqs_qs.count() if can_inc else 0
 
         kpi_cards = [
             {
                 "title": "Open Incidents",
-                "value": open_reqs_qs.count() if can_inc else 0,
+                "value": open_reqs_count,
                 "subtitle": "Unresolved field incidents",
-                "tone": "danger" if (can_inc and open_reqs_qs.count() > 0) else "accent",
+                "tone": "danger" if open_reqs_count > 0 else "accent",
                 "icon": "bell",
                 "url": reverse(ROUTE_INCIDENTS_LIST) if can_inc else "",
             },
@@ -1003,7 +1004,7 @@ def home(request):
             {"label": "Work Orders", "url": reverse("workorders:list"), "icon": "clipboard"},
             {"label": "Dashboards", "url": reverse("dashboards:hub"), "icon": "grid"},
         ]
-        recent_objs = WorkOrder.objects.for_organization(org).order_by("-updated_at")[:8]
+        recent_objs = WorkOrder.objects.for_organization(org).select_related("assigned_to__user").order_by("-updated_at")[:8]
         recent = [ActivityEntry(f"Work Order [{w.status}]: {w.order_number}", w.updated_at or w.created_at, getattr(w.assigned_to.user, "email", "system") if w.assigned_to else "system", w.title) for w in recent_objs]
         activity_title = "Recent Field Job Transitions"
         activity_link = reverse("workorders:list")
@@ -1046,7 +1047,7 @@ def home(request):
             {"label": "Parts Catalog", "url": reverse(ROUTE_INVENTORY_PARTS), "icon": "box"},
             {"label": "Stock Ledger", "url": reverse(ROUTE_INVENTORY_STOCK), "icon": "grid"},
         ]
-        recent_objs = StockMovement.objects.for_organization(org).select_related("part").order_by("-created_at")[:8]
+        recent_objs = StockMovement.objects.for_organization(org).select_related("part", "actor").order_by("-created_at")[:8]
         recent = [ActivityEntry(f"Stock Movement [{m.movement_type}]: {m.quantity} units", m.created_at, getattr(m.actor, "email", "warehouse") if m.actor else "warehouse", m.part.name if m.part else "") for m in recent_objs]
         activity_title = "Recent Inventory & Stock Movements"
         activity_link = reverse("inventory:movements")
@@ -1076,7 +1077,7 @@ def home(request):
             {"label": "Incidents", "url": reverse(ROUTE_INCIDENTS_LIST), "icon": "bell"},
             {"label": "SLA Policies", "url": reverse("sla:trackings"), "icon": "clock"},
         ]
-        recent_objs = ServiceRequest.objects.for_organization(org).order_by("-created_at")[:8]
+        recent_objs = ServiceRequest.objects.for_organization(org).select_related("reported_by__user").order_by("-created_at")[:8]
         recent = [ActivityEntry(f"Service Request [{r.status}]: {r.number}", r.created_at, getattr(r.reported_by.user, "email", "system") if r.reported_by else "system", r.title) for r in recent_objs]
         activity_title = "Recent Incident & Service Escalations"
         activity_link = reverse(ROUTE_INCIDENTS_LIST)

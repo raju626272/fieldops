@@ -19,6 +19,7 @@ from django.views import View
 from apps.core.exceptions import DomainError, NotFound
 from apps.files import services as file_services
 from apps.rbac import services as rbac
+from apps.rbac.cache import prefetch_membership_rbac_bundles
 from apps.tenancy.models import Membership
 from apps.ui.mixins import TenantPermissionMixin
 from apps.ui.utils import TECHNICIAN_ROLE_KEYS, is_technician_membership
@@ -498,7 +499,10 @@ class ScheduleBoardView(TenantPermissionMixin, View):
                         WorkOrder.Status.IN_PROGRESS, WorkOrder.Status.ON_HOLD],
         ).exclude(pk__in=[order.pk for order in orders]).values_list("assigned_to_id", flat=True))
         can_assign_anywhere = rbac.has_permission_anywhere(request.membership, "work_order.assign")
-        technicians = [member for member in technician_members if member.pk in assigned_member_ids or (can_assign_anywhere and
+        technician_list = list(technician_members)
+        if can_assign_anywhere:
+            prefetch_membership_rbac_bundles(technician_list)
+        technicians = [member for member in technician_list if member.pk in assigned_member_ids or (can_assign_anywhere and
             member.status == Membership.Status.ACTIVE and member.user.is_active and
             any(rbac.has_permission(member, "work_order.start", site)
                                                     for site in visible_sites))]
