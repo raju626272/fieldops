@@ -33,7 +33,10 @@ services:
       # stays capped by the per-process semaphore (ARGON2_MAX_CONCURRENT=2);
       # fully closing 10-30 VU bursts still requires a non-Free instance plan.
       - {key: WEB_CONCURRENCY, value: "1"}
-      - {key: GUNICORN_THREADS, value: "10"}
+      - {key: GUNICORN_THREADS, value: "8"}
+      - {key: GUNICORN_KEEPALIVE, value: "75"}
+      - {key: DB_POOL_MIN_SIZE, value: "2"}
+      - {key: DB_POOL_MAX_SIZE, value: "10"}
       - {key: ARGON2_MAX_CONCURRENT, value: "2"}
       - {key: DB_CONN_MAX_AGE, value: "60"}
       - {key: CELERY_SLA_MONITOR_SECONDS, value: "180"}

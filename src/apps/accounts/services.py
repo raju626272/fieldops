@@ -51,12 +51,17 @@ def activate_pending_memberships(user, *, request=None) -> int:
     from apps.rbac import cache as rbac_cache
     from apps.tenancy.models import Membership
 
-    pending = list(
+    candidates = list(
         Membership.objects.unscoped()
-        .filter(user=user, status=Membership.Status.INVITED)
+        .filter(user=user, status__in=(Membership.Status.ACTIVE, Membership.Status.INVITED))
         .select_related("organization")
+        .order_by("organization__name")
     )
+    pending = [m for m in candidates if m.status == Membership.Status.INVITED]
     if not pending:
+        active = [m for m in candidates if m.status == Membership.Status.ACTIVE]
+        if active:
+            rbac_cache.prime_cached_user_memberships(user, active)
         return 0
 
     count = 0

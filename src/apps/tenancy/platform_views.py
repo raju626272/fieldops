@@ -287,8 +287,9 @@ def platform_overview(request):
     Exclusively displays platform governance, organization lifecycle, and security
     audit metrics. Completely isolates tenant-internal operations data (Rule D-008).
     """
-    from django.db.models import Q
+    from django.db.models import Count, Q
 
+    from apps.core import read_cache
     from apps.tenancy.models import Membership
 
     platform_filter = (
@@ -297,10 +298,36 @@ def platform_overview(request):
         | Q(action="portal.client_onboarding_requested")
     )
 
-    total_orgs = Organization.objects.count()
-    active_orgs = Organization.objects.filter(status=Organization.Status.ACTIVE).count()
-    suspended_orgs = Organization.objects.exclude(status=Organization.Status.ACTIVE).count()
-    scheduled_deletion_orgs = Organization.objects.filter(deletion_scheduled_at__isnull=False).count()
+    org_stats = Organization.objects.aggregate(
+        total=Count("pk"),
+        active=Count("pk", filter=Q(status=Organization.Status.ACTIVE)),
+        suspended=Count("pk", filter=~Q(status=Organization.Status.ACTIVE)),
+        scheduled_deletion=Count("pk", filter=Q(deletion_scheduled_at__isnull=False)),
+    )
+    total_orgs = org_stats["total"] or 0
+    active_orgs = org_stats["active"] or 0
+    suspended_orgs = org_stats["suspended"] or 0
+    scheduled_deletion_orgs = org_stats["scheduled_deletion"] or 0
+
+    ov_cache_key = None
+    if read_cache.is_enabled():
+        try:
+            plat_audit_ver = read_cache.get_versioned_entry("audit:plat_ver") or 0
+            ov_cache_key = (
+                f"rc:plat:ov:{plat_audit_ver}:{total_orgs}:{active_orgs}:{suspended_orgs}:{scheduled_deletion_orgs}"
+            )
+            cached = read_cache.get_versioned_entry(ov_cache_key)
+            if isinstance(cached, dict):
+                return render(request, "tenancy/platform_overview.html", {
+                    "total_orgs": total_orgs,
+                    "active_orgs": active_orgs,
+                    "suspended_orgs": suspended_orgs,
+                    "scheduled_deletion_orgs": scheduled_deletion_orgs,
+                    **cached,
+                })
+        except Exception:
+            ov_cache_key = None
+
     total_owners = (
         Membership.objects.unscoped()
         .filter(membership_roles__role__is_owner=True)
@@ -315,6 +342,13 @@ def platform_overview(request):
         .select_related("organization")
         .order_by("-occurred_at")[:10]
     )
+
+    if ov_cache_key:
+        read_cache.set_versioned_entry(ov_cache_key, {
+            "total_owners": total_owners,
+            "platform_audit_events": platform_audit_events,
+            "recent_activity": recent_activity,
+        }, timeout=min(read_cache.get_ttl(), 20))
 
     return render(
         request,

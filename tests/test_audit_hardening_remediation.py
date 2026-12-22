@@ -300,13 +300,19 @@ def test_f03_f05_prod_memory_guard_and_live_commit_hash(client, monkeypatch):
     """F-03 & F-05: prod.py guards against memory:// broker and /health/live/ exposes commit hash when set."""
     from pathlib import Path
 
+    from apps.rbac.role_templates import MATRIX_VERSION
+
     prod_src = Path("src/config/settings/prod.py").read_text(encoding="utf-8")
     assert 'CELERY_BROKER_URL.startswith("memory://")' in prod_src
 
     monkeypatch.setenv("RENDER_GIT_COMMIT", "abcdef1234567890")
     res = client.get("/health/live/")
     assert res.status_code == 200
-    assert res.json() == {"status": "ok", "commit": "abcdef123456"}
+    assert res.json() == {
+        "status": "ok",
+        "rbac_matrix_version": MATRIX_VERSION,
+        "commit": "abcdef123456",
+    }
 
 
 @pytest.mark.django_db

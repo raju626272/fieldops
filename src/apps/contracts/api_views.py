@@ -325,7 +325,7 @@ class AgreementViewSet(TenantAPIMixin, viewsets.ViewSet):
 
                 def render(self, data, accepted_media_type=None, renderer_context=None):
                     response = renderer_context.get("response") if renderer_context else None
-                    if (response is not None and getattr(response, "exception", False)) or isinstance(data, (dict, list)):
+                    if (response is not None and getattr(response, "exception", False)) or isinstance(data, dict | list):
                         if response is not None:
                             response["Content-Type"] = "application/json; charset=utf-8"
                         return JSONRenderer().render(data, "application/json", renderer_context)

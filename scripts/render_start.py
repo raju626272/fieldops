@@ -35,6 +35,7 @@ def build_children(env: dict[str, str] | None = None) -> dict[str, list[str]]:
     threads = _env_pos_int(cfg, "GUNICORN_THREADS", 12)
     timeout = _env_pos_int(cfg, "GUNICORN_TIMEOUT", 60)
     graceful_timeout = _env_pos_int(cfg, "GUNICORN_GRACEFUL_TIMEOUT", 20)
+    keepalive = _env_pos_int(cfg, "GUNICORN_KEEPALIVE", 75)
     celery_pool = (cfg.get("CELERY_POOL") or "solo").strip() or "solo"
 
     schedule_path = Path(cfg.get("CELERY_BEAT_SCHEDULE") or DEFAULT_CELERY_SCHEDULE)
@@ -46,13 +47,17 @@ def build_children(env: dict[str, str] | None = None) -> dict[str, list[str]]:
     if celery_pool != "solo" and cfg.get("CELERY_CONCURRENCY"):
         celery_cmd.extend(["--concurrency", str(_env_pos_int(cfg, "CELERY_CONCURRENCY", 1))])
 
+    web_cmd = [
+        py, "-m", "gunicorn", "config.wsgi:application", "--bind", f"0.0.0.0:{port}",
+        "--workers", str(workers), "--worker-class", "gthread", "--threads", str(threads),
+        "--timeout", str(timeout), "--graceful-timeout", str(graceful_timeout),
+        "--keep-alive", str(keepalive),
+        "--access-logfile", "-", "--forwarded-allow-ips", "*",
+    ]
+    if os.path.isdir("/dev/shm"):
+        web_cmd.extend(["--worker-tmp-dir", "/dev/shm"])
     return {
-        "web": [
-            py, "-m", "gunicorn", "config.wsgi:application", "--bind", f"0.0.0.0:{port}",
-            "--workers", str(workers), "--worker-class", "gthread", "--threads", str(threads),
-            "--timeout", str(timeout), "--graceful-timeout", str(graceful_timeout),
-            "--access-logfile", "-", "--forwarded-allow-ips", "*",
-        ],
+        "web": web_cmd,
         "celery": celery_cmd,
     }
 

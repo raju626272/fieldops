@@ -14,12 +14,14 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views import View
 
+from apps.core import read_cache
 from apps.core.apiutils import htmx_success
 from apps.core.exceptions import DomainError, NotFound, ValidationFailed
 from apps.rbac import services as rbac
 from apps.sites import selectors as site_selectors
 from apps.sites.views import need, or404
 from apps.ui.mixins import TenantPermissionMixin
+from apps.ui.pagination import CachedPageSummary, KnownCountPaginator
 
 from . import attributes, hierarchy, selectors, services
 from .forms import (
@@ -161,10 +163,24 @@ class AssetListView(AssetBase):
 
     def get(self, request):
         m, org = request.membership, request.organization
+        is_csv = request.GET.get("export") == "csv" or request.GET.get("format") == "csv"
+        is_table_htmx = (
+            request.headers.get("HX-Request") == "true"
+            and request.headers.get("HX-Target") == "asset-list-card"
+        )
+        cache_key = None
+        if not is_csv:
+            cache_key, cached_ctx = read_cache.view_cache_key(
+                request, "rc:assets:list", include_user_perm=True, extra=str(int(is_table_htmx))
+            )
+            if cached_ctx is not None:
+                cached_ctx["filters"] = request.GET
+                return render(request, "assets/list.html", cached_ctx)
+
         base_assets = selectors.assets_for(m, org)
         qs = selectors.filter_assets(base_assets.select_related("parent_link__parent"), request.GET)
         # CSV Export Handling
-        if request.GET.get("export") == "csv" or request.GET.get("format") == "csv":
+        if is_csv:
             response = HttpResponse(content_type="text/csv; charset=utf-8")
             timestamp = timezone.now().strftime("%Y%m%d_%H%M%S")
             response["Content-Disposition"] = f'attachment; filename="assets_export_{org.slug}_{timestamp}.csv"'
@@ -201,7 +217,32 @@ class AssetListView(AssetBase):
                 ])
             return response
 
-        page = Paginator(qs, 20).get_page(request.GET.get("page"))
+        if is_table_htmx:
+            kpis = {"total_count": 0, "active_count": 0, "maintenance_count": 0, "out_of_service_count": 0}
+            sites = []
+            categories = []
+            known_total = None
+        else:
+            kpis = base_assets.aggregate(
+                total_count=Count("pk"),
+                active_count=Count("pk", filter=Q(status=ACTIVE)),
+                maintenance_count=Count("pk", filter=Q(status=UNDER_MAINTENANCE)),
+                out_of_service_count=Count("pk", filter=Q(status=OUT_OF_SERVICE)),
+            )
+            unfiltered = not any(
+                (request.GET.get("site"), request.GET.get("zone"), request.GET.get("category"),
+                 request.GET.get("owner"), request.GET.get("status"), request.GET.get("q"))
+            )
+            known_total = kpis["total_count"] if unfiltered else None
+            sites = list(site_selectors.sites_for(m, org, "asset.view").order_by("code"))
+            categories = list(selectors.categories_for(org))
+
+        paginator = (
+            KnownCountPaginator(qs, 20, total_count=known_total)
+            if known_total is not None
+            else Paginator(qs, 20)
+        )
+        page = paginator.get_page(request.GET.get("page"))
         page_items = list(page)
         root_ids = [a.pk for a in page_items if getattr(a, "parent_link", None) is None]
         counts_by_parent = (
@@ -216,30 +257,27 @@ class AssetListView(AssetBase):
         for a in page_items:
             a.child_count = counts_by_parent.get(a.pk, 0)
 
-        is_table_htmx = (
-            request.headers.get("HX-Request") == "true"
-            and request.headers.get("HX-Target") == "asset-list-card"
-        )
-        if is_table_htmx:
-            kpis = {"total_count": 0, "active_count": 0, "maintenance_count": 0, "out_of_service_count": 0}
-            sites = []
-            categories = []
-        else:
-            kpis = base_assets.aggregate(
-                total_count=Count("pk"),
-                active_count=Count("pk", filter=Q(status=ACTIVE)),
-                maintenance_count=Count("pk", filter=Q(status=UNDER_MAINTENANCE)),
-                out_of_service_count=Count("pk", filter=Q(status=OUT_OF_SERVICE)),
-            )
-            sites = site_selectors.sites_for(m, org, "asset.view").order_by("code")
-            categories = selectors.categories_for(org)
+        can_create = rbac.has_permission_anywhere(m, "asset.create")
+        can_categories = rbac.has_permission_anywhere(m, "asset.category.manage")
+        read_cache.store_view_cache(cache_key, {
+            "page": CachedPageSummary(page, include_items=True),
+            "sites": sites,
+            "categories": categories,
+            "statuses": Asset.Status.choices,
+            "can_create": can_create,
+            "can_categories": can_categories,
+            "total_count": kpis["total_count"],
+            "active_count": kpis["active_count"],
+            "maintenance_count": kpis["maintenance_count"],
+            "out_of_service_count": kpis["out_of_service_count"],
+        })
 
         return render(request, "assets/list.html", {
             "page": page, "filters": request.GET,
             "sites": sites,
             "categories": categories, "statuses": Asset.Status.choices,
-            "can_create": rbac.has_permission_anywhere(m, "asset.create"),
-            "can_categories": rbac.has_permission_anywhere(m, "asset.category.manage"),
+            "can_create": can_create,
+            "can_categories": can_categories,
             "total_count": kpis["total_count"],
             "active_count": kpis["active_count"],
             "maintenance_count": kpis["maintenance_count"],

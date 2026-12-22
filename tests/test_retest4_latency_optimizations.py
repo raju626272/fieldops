@@ -247,3 +247,160 @@ def test_cached_page_summary_supports_elided_pagination():
     elided = list(summary.paginator.get_elided_page_range(summary.number, on_each_side=1, on_ends=1))
     assert 5 in elided
     assert summary.paginator.ELLIPSIS in elided
+
+
+@override_settings(
+    READ_CACHE_ENABLED=True,
+    AXES_HANDLER="axes.handlers.cache.AxesCacheHandler",
+    AXES_CACHE="default",
+)
+def test_login_primes_user_cache_for_zero_user_select_landing_and_invalidates_on_password_change(
+    client, org_a, make_member
+):
+    """POST /accounts/login/ primes cached user so immediate GET /app/ issues zero accounts_user SQL."""
+    member = make_member(org_a, "prime.user@alpha.test", "supervisor")
+    cache.clear()
+
+    login_resp = client.post("/accounts/login/", {"username": member.user.email, "password": PASSWORD})
+    assert login_resp.status_code == 302
+    assert login_resp["Location"] == "/app/"
+
+    with CaptureQueriesContext(connection) as q_land1:
+        land1 = client.get("/app/")
+    assert land1.status_code == 200
+    assert not any('FROM "accounts_user"' in q["sql"] for q in q_land1.captured_queries)
+
+    with CaptureQueriesContext(connection) as q_land2:
+        land2 = client.get("/app/")
+    assert land2.status_code == 200
+    non_sp = [q for q in q_land2.captured_queries if not q["sql"].lstrip().upper().startswith(("SAVEPOINT ", "RELEASE "))]
+    assert len(non_sp) == 0
+
+    # Password change bumps auth user version, causing session hash mismatch & immediate rejection.
+    user = User.objects.get(pk=member.user_id)
+    user.set_password("New-Strong-Password-2026!")
+    user.save()
+
+    stale_resp = client.get("/app/")
+    assert stale_resp.status_code == 302
+    assert "/accounts/login/" in stale_resp["Location"]
+
+
+@override_settings(READ_CACHE_ENABLED=True)
+def test_retest6_list_and_dashboard_views_use_warm_read_cache_and_invalidate(
+    client, org_a, site_a1, make_asset, make_member, owner_a, platform_admin
+):
+    """Retest-6 target list/dashboard views serve warm loads in <=1 query and invalidate on mutations."""
+    from apps.inventory import services as inv_services
+    from apps.sla import services as sla_services
+
+    cache.clear()
+    asset = make_asset(org_a, site_a1, "R6-PUMP-1")
+    inv_services.create_warehouse(org_a, site=site_a1, code="R6-WH1", name="Warehouse One", actor=owner_a)
+    prof = sla_services.create_profile(org_a, name="R6 SLA", applies_to="REQUEST", actor=owner_a)
+    sla_services.set_target(prof, priority="HIGH", response_minutes=15, resolution_minutes=120, actor=owner_a)
+
+    owner_m = Membership.objects.get(organization=org_a, user=owner_a)
+    wo_services.create_work_order(
+        org_a, site_id=site_a1.pk, asset=asset, title="R6 Initial WO",
+        work_type=WorkOrder.WorkType.CORRECTIVE, priority="HIGH",
+        actor=owner_a, membership=owner_m,
+    )
+
+    client.force_login(owner_a)
+    _set_fresh_activity_session(client)
+
+    for url in (
+        "/app/dashboards/",
+        "/app/inspections/",
+        "/app/sla/trackings/",
+        "/app/sla/breaches/",
+        "/app/work-orders/",
+        "/app/assets/",
+        "/app/inventory/warehouses/",
+        "/app/inventory/stock/",
+        "/app/inventory/reservations/",
+        "/app/inventory/requests/",
+        "/app/checklists/",
+        "/app/incidents/",
+        "/app/dashboards/snapshots/",
+        "/app/contracts/agreements/",
+        "/app/maintenance/plans/",
+        "/app/maintenance/history/",
+    ):
+        assert client.get(url).status_code == 200, f"Cold GET failed for {url}"
+        with CaptureQueriesContext(connection) as q_warm:
+            warm = client.get(url)
+        assert warm.status_code == 200, f"Warm GET failed for {url}"
+        non_sp = [q for q in q_warm.captured_queries if not q["sql"].lstrip().upper().startswith(("SAVEPOINT ", "RELEASE "))]
+        assert len(non_sp) == 0, f"Expected 0 warm queries on {url}, got {[q['sql'] for q in non_sp]}"
+
+    # Creating a new warehouse immediately invalidates /app/inventory/warehouses/
+    inv_services.create_warehouse(org_a, site=site_a1, code="R6-WH2", name="Warehouse Two", actor=owner_a)
+    refreshed = client.get("/app/inventory/warehouses/")
+    assert refreshed.status_code == 200
+    assert b"R6-WH2" in refreshed.content
+
+    # Platform overview also caches warm reads cleanly for admin
+    admin_client = client.__class__()
+    admin_client.force_login(platform_admin)
+    s = admin_client.session
+    s["_last_activity_ts"] = int(time.time())
+    s.save()
+    assert admin_client.get("/platform/overview/").status_code == 200
+    with CaptureQueriesContext(connection) as q_plat:
+        plat_warm = admin_client.get("/platform/overview/")
+    assert plat_warm.status_code == 200
+    assert len([q for q in q_plat.captured_queries if not q["sql"].lstrip().upper().startswith(("SAVEPOINT ", "RELEASE "))]) <= 1
+
+
+def test_render_start_keepalive_and_prod_pool_settings():
+    """Render startup configures proxy-safe Gunicorn keepalive and prod PG pool/keepalives."""
+    import importlib.util
+    import json
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    repo_root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location("render_start", repo_root / "scripts" / "render_start.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    cmd_default = mod.build_children({"PORT": "8000"})["web"]
+    assert cmd_default[cmd_default.index("--keep-alive") + 1] == "75"
+    cmd_custom = mod.build_children({"PORT": "8000", "GUNICORN_KEEPALIVE": "90"})["web"]
+    assert cmd_custom[cmd_custom.index("--keep-alive") + 1] == "90"
+
+    env = os.environ.copy()
+    env.update(
+        {
+            "PYTHONPATH": str(repo_root / "src"),
+            "DJANGO_SECRET_KEY": "test-prod-pool-secret",
+            "DATABASE_URL": "postgres://fieldops:fieldops@127.0.0.1:5432/fieldops",
+            "REDIS_URL": "redis://localhost:6379/0",
+            "CELERY_BROKER_URL": "redis://localhost:6379/0",
+            "DB_POOL": "true",
+            "DB_POOL_MAX_SIZE": "10",
+        }
+    )
+    probe = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import json; from config.settings import prod; print(json.dumps(prod.DATABASES['default']['OPTIONS']))",
+        ],
+        cwd=repo_root,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    opts = json.loads(probe.stdout.strip())
+    assert opts["connect_timeout"] >= 5
+    assert opts["keepalives"] == 1
+    assert opts["pool"]["max_size"] == 10
+    assert opts["pool"]["max_idle"] == 120
+    assert opts["pool"]["max_lifetime"] == 1800

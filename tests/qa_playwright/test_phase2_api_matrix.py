@@ -51,7 +51,7 @@ def test_api_endpoint_health_and_stability(page: Page, base_url: str, login_as, 
     res = page.request.get(f"{base_url}{endpoint}")
     assert res.status == 200, f"Endpoint {endpoint} returned unexpected status {res.status}: {res.text()[:200]}"
     data = res.json()
-    assert isinstance(data, (dict, list)), f"Endpoint {endpoint} did not return valid JSON data"
+    assert isinstance(data, dict | list), f"Endpoint {endpoint} did not return valid JSON data"
 
 
 def test_coverage_evaluation_api(page: Page, base_url: str, login_as):

@@ -41,12 +41,16 @@ def test_role_duplicate_name_shows_error(client, owner_a, org_a):
 
 
 def test_role_ui_requires_manage_permission(client, org_a, make_member):
-    viewer = make_member(org_a, "viewer@alpha.test", "auditor").user  # has role.view, not role.manage
+    viewer = make_member(org_a, "viewer@alpha.test", "service_dispatcher").user  # has role.view, not role.manage
     client.force_login(viewer)
     assert client.get("/app/roles/").status_code == 200
     assert client.get("/app/roles/new/").status_code == 403
     role = _role(org_a, "technician")
     assert client.post(f"/app/roles/{role.pk}/", {"action": "delete"}).status_code == 403
+
+    auditor = make_member(org_a, "auditor@alpha.test", "auditor").user  # excludes role.view in rbac-v2
+    client.force_login(auditor)
+    assert client.get("/app/roles/").status_code == 403
 
 
 def test_member_update_roles_via_ui(client, owner_a, org_a, tech_a):

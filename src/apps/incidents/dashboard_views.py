@@ -198,50 +198,74 @@ def _dashboard_context(request, *, platform=False):
                 line.available_stock = (balance.get("on_hand") or 0) - (balance.get("reserved") or 0)
                 line.shortage = max(line.remaining_to_issue - line.available_stock, 0)
 
-    if show_breakdown_panels:
-        # Aggregate on asset_id alone before joining Asset/Site metadata (avoids multi-table GROUP BY).
-        top_asset_rows = list(
+    if show_breakdown_panels or show_impact_panel:
+        dim_rows = list(
             active_requests.order_by()
-            .values("asset_id")
-            .annotate(report_count=Count("pk"))
-            .filter(report_count__gte=2)
-            .order_by("-report_count")[:24]
-        )
-        if top_asset_rows:
-            count_by_asset = {row["asset_id"]: row["report_count"] for row in top_asset_rows}
-            asset_meta = Asset.objects.filter(pk__in=count_by_asset.keys()).select_related("site").only(
-                "pk", "asset_tag", "name", "site__code"
+            .values(
+                "asset_id",
+                "asset__asset_tag",
+                "asset__name",
+                "site__code",
+                "asset__category__name",
+                "service_impact",
             )
-            repeated_assets = sorted(
-                (
-                    {
-                        "asset_id": a.pk,
-                        "asset__asset_tag": a.asset_tag,
-                        "asset__name": a.name,
-                        "site__code": a.site.code if a.site else None,
-                        "report_count": count_by_asset[a.pk],
+            .annotate(total=Count("pk"))
+        )
+    else:
+        dim_rows = []
+
+    if show_breakdown_panels:
+        asset_totals: dict = {}
+        cat_totals: dict = {}
+        site_totals: dict = {}
+        for row in dim_rows:
+            cnt = row["total"]
+            aid = row["asset_id"]
+            if aid is not None:
+                entry = asset_totals.get(aid)
+                if entry is None:
+                    asset_totals[aid] = {
+                        "asset_id": aid,
+                        "asset__asset_tag": row["asset__asset_tag"],
+                        "asset__name": row["asset__name"],
+                        "site__code": row["site__code"],
+                        "report_count": cnt,
                     }
-                    for a in asset_meta
-                ),
-                key=lambda item: (-item["report_count"], item["asset__asset_tag"] or ""),
-            )[:8]
-        else:
-            repeated_assets = []
+                else:
+                    entry["report_count"] += cnt
+            cat_name = row["asset__category__name"]
+            cat_totals[cat_name] = cat_totals.get(cat_name, 0) + cnt
+            s_code = row["site__code"]
+            site_totals[s_code] = site_totals.get(s_code, 0) + cnt
+
+        repeated_assets = sorted(
+            (item for item in asset_totals.values() if item["report_count"] >= 2),
+            key=lambda item: (-item["report_count"], item["asset__asset_tag"] or ""),
+        )[:8]
+        by_category = [
+            {"asset__category__name": k, "total": v}
+            for k, v in sorted(cat_totals.items(), key=lambda kv: -kv[1])[:8]
+        ]
+        by_site = [
+            {"site__code": k, "total": v}
+            for k, v in sorted(site_totals.items(), key=lambda kv: -kv[1])[:8]
+        ]
     else:
         repeated_assets = []
-    by_category = (
-        list(active_requests.order_by().values("asset__category__name").annotate(
-            total=Count("pk")).order_by("-total")[:8])
-        if show_breakdown_panels else []
-    )
-    by_site = (
-        list(active_requests.order_by().values("site__code").annotate(total=Count("pk")).order_by("-total")[:8])
-        if show_breakdown_panels else []
-    )
-    by_impact = (
-        list(active_requests.order_by().values("service_impact").annotate(total=Count("pk")).order_by("-total"))
-        if show_impact_panel else []
-    )
+        by_category = []
+        by_site = []
+
+    if show_impact_panel:
+        impact_totals: dict = {}
+        for row in dim_rows:
+            imp = row["service_impact"]
+            impact_totals[imp] = impact_totals.get(imp, 0) + row["total"]
+        by_impact = [
+            {"service_impact": k, "total": v}
+            for k, v in sorted(impact_totals.items(), key=lambda kv: -kv[1])
+        ]
+    else:
+        by_impact = []
     live_wo_subq = WorkOrder.objects.filter(source_request=OuterRef("pk")).exclude(
         status__in=(WorkOrder.Status.CANCELLED, WorkOrder.Status.CLOSED)
     )

@@ -225,6 +225,83 @@ def resolve_permitted_sites(
 # --- METRIC CALCULATION ENGINES -------------------------------------------------------------
 
 
+def _downtime_and_mttr_from_rows(
+    rows: list[tuple[datetime.datetime, datetime.datetime]],
+    start_dt: datetime.datetime,
+    end_dt: datetime.datetime,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Compute both overlapping downtime hours and MTTR from one Downtime query."""
+    now = timezone.now()
+    intervals = []
+    active_count = 0
+    closed_count = 0
+    mttr_seconds = 0.0
+    mttr_count = 0
+
+    for started_at, ended_at in rows:
+        if ended_at is None:
+            active_count += 1
+        else:
+            closed_count += 1
+            if started_at and start_dt <= ended_at <= end_dt:
+                dur = (ended_at - started_at).total_seconds()
+                if dur >= 0:
+                    mttr_seconds += dur
+                    mttr_count += 1
+
+        if started_at:
+            window_start = max(started_at, start_dt)
+            actual_end = ended_at or min(now, end_dt)
+            window_end = min(actual_end, end_dt)
+            if window_end > window_start:
+                intervals.append((window_start, window_end))
+
+    if intervals:
+        intervals.sort(key=lambda x: x[0])
+        merged = [intervals[0]]
+        for cur_start, cur_end in intervals[1:]:
+            prev_start, prev_end = merged[-1]
+            if cur_start <= prev_end:
+                merged[-1] = (prev_start, max(prev_end, cur_end))
+            else:
+                merged.append((cur_start, cur_end))
+        total_seconds = sum((end - start).total_seconds() for start, end in merged)
+    else:
+        total_seconds = 0.0
+
+    hours = round(total_seconds / 3600.0, 1)
+    dt_res = {
+        "value": f"{hours:.1f} h",
+        "numeric": hours,
+        "active_outages": active_count,
+        "closed_outages": closed_count,
+        "unit": "hours",
+    }
+    if mttr_count == 0:
+        mttr_res = {"value": "n/a", "numeric": None, "count": 0, "unit": "hours"}
+    else:
+        mttr_hours = round(mttr_seconds / (mttr_count * 3600.0), 2)
+        mttr_res = {"value": f"{mttr_hours:.2f} h", "numeric": mttr_hours, "count": mttr_count, "unit": "hours"}
+    return dt_res, mttr_res
+
+
+def _compute_downtime_and_mttr(
+    organization: Organization,
+    sites: list[Site],
+    start_dt: datetime.datetime,
+    end_dt: datetime.datetime,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    site_ids = [s.pk for s in sites]
+    rows = list(
+        Downtime.objects.filter(
+            organization=organization,
+            asset__site_id__in=site_ids,
+            started_at__lte=end_dt,
+        )
+        .filter(Q(ended_at__isnull=True) | Q(ended_at__gte=start_dt))
+        .values_list("started_at", "ended_at")
+    )
+    return _downtime_and_mttr_from_rows(rows, start_dt, end_dt)
 def compute_mttr(organization: Organization, sites: list[Site], start_dt: datetime.datetime, end_dt: datetime.datetime) -> dict[str, Any]:
     """Calculates Mean Time to Repair (MTTR) in hours."""
     site_ids = [s.pk for s in sites]
@@ -437,8 +514,12 @@ def compute_parts_consumption(organization: Organization, sites: list[Site], sta
         created_at__lte=end_dt,
     )
 
-    issued = float(movements.filter(movement_type=StockMovement.Type.ISSUE).aggregate(s=Sum("quantity"))["s"] or Decimal("0"))
-    returned = float(movements.filter(movement_type=StockMovement.Type.RETURN).aggregate(s=Sum("quantity"))["s"] or Decimal("0"))
+    agg = movements.aggregate(
+        issued=Sum("quantity", filter=Q(movement_type=StockMovement.Type.ISSUE)),
+        returned=Sum("quantity", filter=Q(movement_type=StockMovement.Type.RETURN)),
+    )
+    issued = float(agg["issued"] or Decimal("0"))
+    returned = float(agg["returned"] or Decimal("0"))
     net = max(0.0, issued - returned)
 
     # Top consumed parts
@@ -636,28 +717,36 @@ def compute_sla_breaches(organization: Organization, sites: list[Site], start_dt
         breached_at__gte=start_dt,
         breached_at__lte=end_dt,
     )
-    breach_agg = breaches.order_by().aggregate(
-        total_breaches=Count("id"),
-        open_breaches=Count("id", filter=Q(status=SLABreach.Status.OPEN)),
-        response_breaches=Count("id", filter=Q(target_kind="RESPONSE")),
-        resolution_breaches=Count("id", filter=Q(target_kind="RESOLUTION")),
+    grouped_rows = list(
+        breaches.order_by()
+        .annotate(day=TruncDate("breached_at", tzinfo=datetime.UTC))
+        .values("day", "priority", "site_id", "target_kind", "status")
+        .annotate(n=Count("id"))
     )
-    total_breaches = breach_agg["total_breaches"] or 0
-    open_breaches = breach_agg["open_breaches"] or 0
-    response_breaches = breach_agg["response_breaches"] or 0
-    resolution_breaches = breach_agg["resolution_breaches"] or 0
+    total_breaches = 0
+    open_breaches = 0
+    response_breaches = 0
+    resolution_breaches = 0
+    day_counts: dict[str, int] = {}
+    by_priority: dict[str, int] = {}
+    by_site: dict[str, int] = {}
+    for row in grouped_rows:
+        n = row["n"]
+        total_breaches += n
+        if row["status"] == SLABreach.Status.OPEN:
+            open_breaches += n
+        if row["target_kind"] == "RESPONSE":
+            response_breaches += n
+        elif row["target_kind"] == "RESOLUTION":
+            resolution_breaches += n
+        if row["day"] is not None:
+            d_iso = row["day"].isoformat()
+            day_counts[d_iso] = day_counts.get(d_iso, 0) + n
+        prio = row["priority"]
+        by_priority[prio] = by_priority.get(prio, 0) + n
+        sid = str(row["site_id"])
+        by_site[sid] = by_site.get(sid, 0) + n
 
-    day_counts = {
-        row["day"].isoformat(): row["n"]
-        for row in (
-            breaches.order_by()
-            .filter(breached_at__isnull=False)
-            .annotate(day=TruncDate("breached_at", tzinfo=datetime.UTC))
-            .values("day")
-            .annotate(n=Count("id"))
-        )
-        if row["day"]
-    }
     trend = []
     curr = start_dt.date()
     end_date = end_dt.date()
@@ -666,15 +755,6 @@ def compute_sla_breaches(organization: Organization, sites: list[Site], start_dt
         trend.append({"date": d_str, "count": day_counts.get(d_str, 0)})
         curr += datetime.timedelta(days=1)
 
-    breach_dim_rows = list(breaches.values("priority", "site_id").annotate(n=Count("id")))
-    by_priority: dict[str, int] = {}
-    by_site: dict[str, int] = {}
-    for row in breach_dim_rows:
-        prio = row["priority"]
-        sid = str(row["site_id"])
-        n = row["n"]
-        by_priority[prio] = by_priority.get(prio, 0) + n
-        by_site[sid] = by_site.get(sid, 0) + n
     compliance = compute_sla_compliance(organization, sites, start_dt, end_dt)
 
     return {
@@ -782,8 +862,7 @@ def get_operations_dashboard(organization: Organization, sites: list[Site], star
     """Consolidates Operations Section metrics."""
     def _compute() -> dict[str, Any]:
         wo_snap = compute_work_order_snapshots(organization, sites)
-        mttr_res = compute_mttr(organization, sites, start_dt, end_dt)
-        dt_res = compute_downtime_hours(organization, sites, start_dt, end_dt)
+        dt_res, mttr_res = _compute_downtime_and_mttr(organization, sites, start_dt, end_dt)
         util_res = compute_technician_utilization(organization, sites, start_dt, end_dt)
         pm_res = compute_pm_compliance(organization, sites, start_dt, end_dt)
         sla_res = compute_sla_breaches(organization, sites, start_dt, end_dt)

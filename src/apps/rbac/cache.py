@@ -272,7 +272,7 @@ def get_membership_nav_versions(membership) -> tuple[int, int]:
     """Return ``(org_rbac_ver, member_rbac_ver)`` so cached UI sidebars auto-invalidate on role changes."""
     pk = getattr(membership, "pk", None)
     org_id = getattr(membership, "organization_id", None)
-    if not (isinstance(pk, (uuid.UUID, int)) and isinstance(org_id, (uuid.UUID, int))):
+    if not (isinstance(pk, uuid.UUID | int) and isinstance(org_id, uuid.UUID | int)):
         return (0, 0)
     org_key = _org_rbac_ver_key(org_id)
     mem_key = _member_rbac_ver_key(pk)
@@ -369,7 +369,7 @@ def _has_valid_rbac_membership_ids(membership) -> tuple[bool, object, object]:
         return False, None, None
     pk = getattr(membership, "pk", None)
     org_id = getattr(membership, "organization_id", None)
-    valid = isinstance(pk, (uuid.UUID, int)) and isinstance(org_id, (uuid.UUID, int))
+    valid = isinstance(pk, uuid.UUID | int) and isinstance(org_id, uuid.UUID | int)
     return valid, pk, org_id
 
 
@@ -581,7 +581,7 @@ def get_cached_user_memberships(user, loader):
     if user is None or not getattr(user, "is_authenticated", False):
         return []
     user_id = getattr(user, "pk", None)
-    if not isinstance(user_id, (uuid.UUID, int)):
+    if not isinstance(user_id, uuid.UUID | int):
         return loader()
 
     req_mems = get_request_bucket("memberships")
@@ -606,5 +606,23 @@ def get_cached_user_memberships(user, loader):
         user._active_memberships_ver_cache = None
         return memberships
 
+    _store_user_memberships_cache(user, cache_key, user_ver, memberships)
+    return _remember_user_memberships(req_mems, mem_key, memberships)
+
+
+def prime_cached_user_memberships(user, memberships: list) -> list:
+    """Populate request, local, and Redis membership caches from an already-fetched active list."""
+    if user is None or not getattr(user, "is_authenticated", False):
+        return []
+    user_id = getattr(user, "pk", None)
+    if not isinstance(user_id, uuid.UUID | int):
+        return memberships
+    req_mems = get_request_bucket("memberships")
+    mem_key = str(user_id)
+    if not memberships:
+        user._active_memberships_ver_cache = None
+        return _remember_user_memberships(req_mems, mem_key, memberships)
+    user_ver = get_user_tenancy_version(user_id)
+    cache_key = f"tenancy:mems:{user_id}:v{user_ver}"
     _store_user_memberships_cache(user, cache_key, user_ver, memberships)
     return _remember_user_memberships(req_mems, mem_key, memberships)
