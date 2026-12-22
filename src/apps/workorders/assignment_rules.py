@@ -25,22 +25,61 @@ ACTIVE_ASSIGNMENT_STATES = [
 ]
 
 
-def schedule_warnings(work_order):
-    """Flag work scheduled outside the site's configured operating calendar or expiring coverage."""
+def _coverage_expiry_from_links(work_order, links) -> tuple[bool, str]:
+    """Check mid-job coverage expiry using prefetched CoveredAsset links (zero DB queries)."""
+    if not links or not work_order.planned_start or not work_order.planned_end:
+        return False, ""
+    try:
+        zone = ZoneInfo(work_order.site.timezone or "UTC")
+    except Exception:
+        zone = ZoneInfo("UTC")
+    start_date = work_order.planned_start.astimezone(zone).date()
+    end_date = work_order.planned_end.astimezone(zone).date()
+    work_type = getattr(work_order, "work_type", "") or ""
+    for link in links:
+        ag = link.agreement
+        if not ag.is_active or start_date < ag.start_date or start_date > ag.end_date:
+            continue
+        excluded = {e.work_type for e in ag.exclusions.all()}
+        if work_type and work_type in excluded:
+            continue
+        if start_date <= ag.end_date < end_date:
+            return True, (
+                f"{ag.get_kind_display()} {ag.reference} expires on {ag.end_date}, "
+                f"before scheduled completion on {end_date}."
+            )
+    return False, ""
+
+
+def schedule_warnings(work_order, *, calendars_by_site=None, coverage_links_by_asset=None):
+    """Flag work scheduled outside the site's configured operating calendar or expiring coverage.
+
+    Optional ``calendars_by_site`` (``{site_id: OperatingCalendar}`` with ``holidays`` prefetched)
+    and ``coverage_links_by_asset`` (``{asset_id: [CoveredAsset, ...]}`` with ``agreement`` and
+    ``agreement__exclusions`` prefetched) eliminate per-order queries on schedule boards.
+    """
     start, end = work_order.planned_start, work_order.planned_end
     if not start or not end:
         return ["Scheduled start and end are required."]
 
     warnings = []
     try:
-        from apps.contracts.services import check_coverage_expiry_mid_job
-        expires_mid, msg = check_coverage_expiry_mid_job(work_order)
+        if coverage_links_by_asset is not None:
+            expires_mid, msg = _coverage_expiry_from_links(
+                work_order, coverage_links_by_asset.get(work_order.asset_id, ())
+            )
+        else:
+            from apps.contracts.services import check_coverage_expiry_mid_job
+            expires_mid, msg = check_coverage_expiry_mid_job(work_order)
         if expires_mid:
             warnings.append(f"Coverage Warning: {msg}")
     except Exception:
         pass
 
-    calendar = OperatingCalendar.objects.filter(site=work_order.site, is_default=True).first()
+    if calendars_by_site is not None:
+        calendar = calendars_by_site.get(work_order.site_id)
+    else:
+        calendar = OperatingCalendar.objects.filter(site=work_order.site, is_default=True).first()
     if calendar is None:
         warnings.append("No default site operating calendar is configured; hours could not be checked.")
         return warnings
@@ -51,13 +90,17 @@ def schedule_warnings(work_order):
         return warnings
     zone = ZoneInfo(work_order.site.timezone or "UTC")
     local_start, local_end = timezone.localtime(start, zone), timezone.localtime(end, zone)
-    if local_start.date() != local_end.date():
+    start_date, end_date = local_start.date(), local_end.date()
+    if start_date != end_date:
         warnings.append("Scheduled window crosses calendar days; confirm site coverage.")
-    holidays = calendar.holidays.filter(date__gte=local_start.date(), date__lte=local_end.date())
+    if calendars_by_site is not None:
+        has_holiday = any(start_date <= h.date <= end_date for h in calendar.holidays.all())
+    else:
+        has_holiday = calendar.holidays.filter(date__gte=start_date, date__lte=end_date).exists()
     is_working_day = local_start.isoweekday() in calendar.working_days
     in_hours = (calendar.start_time <= local_start.timetz().replace(tzinfo=None)
                 and local_end.timetz().replace(tzinfo=None) <= calendar.end_time)
-    if not is_working_day or holidays.exists() or not in_hours:
+    if not is_working_day or has_holiday or not in_hours:
         warnings.append(f"Scheduled window falls outside {calendar.name} operating hours ({calendar.start_time:%H:%M}-{calendar.end_time:%H:%M}); confirm technician coverage.")
 
     return warnings
