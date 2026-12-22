@@ -347,7 +347,10 @@ def get_portal_dashboard_metrics(membership: Membership | None) -> dict:
     }
     if metrics_cache_key and rbac_cache.can_populate_shared_cache():
         try:
-            cache.set(metrics_cache_key, result, timeout=read_cache.get_ttl())
+            ov, mv = rbac_cache.get_membership_nav_versions(membership)
+            fresh_biz_ver = read_cache.get_org_biz_version(org.pk)
+            store_key = f"rc:portal:dash:{org.pk}:{membership.pk}:b{fresh_biz_ver}:o{ov}:m{mv}"
+            cache.set(store_key, result, timeout=read_cache.get_ttl())
         except Exception:
             pass
     return result

@@ -217,7 +217,14 @@ class PortalServiceRequestForm(BootstrapFormMixin, forms.Form):
 
                 if rbac_cache.can_populate_shared_cache():
                     try:
-                        cache.set(form_cache_key, (asset_rows, site_choices), timeout=read_cache.get_ttl())
+                        # sync_portal_grants_for_account may have bumped biz_ver if it auto-granted assets.
+                        ov, mv = rbac_cache.get_membership_nav_versions(membership)
+                        fresh_biz_ver = read_cache.get_org_biz_version(org.pk)
+                        store_key = (
+                            f"rc:portal:req_form:{org.pk}:{membership.pk}:"
+                            f"b{fresh_biz_ver}:o{ov}:m{mv}"
+                        )
+                        cache.set(store_key, (asset_rows, site_choices), timeout=read_cache.get_ttl())
                     except Exception:
                         pass
         elif organization:

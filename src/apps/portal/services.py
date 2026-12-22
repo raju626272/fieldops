@@ -898,18 +898,26 @@ def revoke_portal_asset(
     return False
 
 
+_PORTAL_SITE_IDS_SENTINEL = object()
+
+
 def _portal_account_site_ids(account: PortalAccount) -> list[uuid.UUID] | None:
     """Returns allowed site IDs for a site-scoped client account, or None if org-wide (request-memoized)."""
     from apps.rbac import cache as rbac_cache
 
+    cached = getattr(account, "_portal_site_ids_cache", _PORTAL_SITE_IDS_SENTINEL)
+    if cached is not _PORTAL_SITE_IDS_SENTINEL:
+        return cached
     bucket = rbac_cache.get_request_bucket("portal_site_ids")
     mem_id = account.membership_id
     if bucket is not None and mem_id in bucket:
+        account._portal_site_ids_cache = bucket[mem_id]
         return bucket[mem_id]
     site_ids = list(
         account.membership.membership_roles.values_list("site_id", flat=True)
     )
     resolved = None if (not site_ids or None in site_ids) else [sid for sid in site_ids if sid is not None]
+    account._portal_site_ids_cache = resolved
     if bucket is not None:
         bucket[mem_id] = resolved
     return resolved
