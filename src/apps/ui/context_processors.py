@@ -2,7 +2,6 @@ from django.conf import settings
 from django.urls import NoReverseMatch, reverse
 
 from apps.rbac import services as rbac
-from apps.rbac.models import MembershipRole
 from apps.tenancy import selectors
 
 from .utils import is_client_membership
@@ -88,9 +87,9 @@ def _filter_valid_nav_items(sections):
 
 
 def _build_tenant_nav(membership, is_owner):
-    role_keys = set(
-        MembershipRole.objects.filter(membership=membership).values_list("role__system_key", flat=True)
-    )
+    from apps.rbac import cache as rbac_cache
+
+    role_keys = rbac_cache.get_membership_rbac_bundle(membership)["role_keys"]
     is_admin = "admin" in role_keys or rbac.has_permission(membership, "role.manage")
     sections = {}
 

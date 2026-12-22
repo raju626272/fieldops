@@ -362,6 +362,31 @@ class ScheduleBoardView(TenantPermissionMixin, View):
         grouped = {}
         eligible_by_site = {}
         site_perm_cache = {}
+        # Batch-prefetch calendars/holidays and active coverage links for all orders on the board
+        # to eliminate 3+ per-order SQL queries inside schedule_warnings().
+        order_site_ids = {order.site_id for order in orders if order.site_id}
+        order_asset_ids = {order.asset_id for order in orders if order.asset_id}
+        calendars_by_site = {}
+        if order_site_ids:
+            from apps.sites.models import OperatingCalendar
+            for cal in (
+                OperatingCalendar.objects.filter(site_id__in=order_site_ids, is_default=True)
+                .prefetch_related("holidays")
+            ):
+                calendars_by_site.setdefault(cal.site_id, cal)
+        coverage_links_by_asset = {}
+        if order_asset_ids:
+            try:
+                from apps.contracts.models import CoveredAsset
+                for link in (
+                    CoveredAsset.objects.for_organization(request.organization)
+                    .filter(asset_id__in=order_asset_ids, agreement__is_active=True)
+                    .select_related("agreement")
+                    .prefetch_related("agreement__exclusions")
+                ):
+                    coverage_links_by_asset.setdefault(link.asset_id, []).append(link)
+            except Exception:
+                coverage_links_by_asset = {}
         for order in orders:
             site_pk = order.site_id
             if site_pk not in site_perm_cache:
@@ -390,7 +415,11 @@ class ScheduleBoardView(TenantPermissionMixin, View):
                 order.assignable_technicians = eligible_by_site[site_pk]
             else:
                 order.assignable_technicians = []
-            order.schedule_warnings = schedule_warnings(order)
+            order.schedule_warnings = schedule_warnings(
+                order,
+                calendars_by_site=calendars_by_site,
+                coverage_links_by_asset=coverage_links_by_asset,
+            )
             order.due_display = (timezone.localtime(order.due_at, _site_zone(order.site)).strftime("%d %b %Y, %H:%M")
                                  if order.due_at else "—")
             if order.schedule_start and order.schedule_end:
@@ -476,19 +505,33 @@ class ScheduleBoardView(TenantPermissionMixin, View):
             workload = workload_by_member.get(member.pk, {})
             member.active_job_count = workload.get("active_jobs", 0)
             member.workload_hours = workload.get("workload_hours") or 0
-        calendars = OperatingCalendar.objects.filter(site_id__in=visible_site_ids, is_default=True).select_related("site")
-        operating_calendars = {calendar.site_id: calendar for calendar in calendars}
+        operating_calendars = calendars_by_site
         for order in orders:
             order.operating_calendar = operating_calendars.get(order.site_id)
         for order in unassigned_orders:
-            order.can_assign = rbac.has_permission(request.membership, "work_order.assign", order.site)
-            order.assignable_technicians = eligible_technicians(order) if order.can_assign else []
+            site_pk = order.site_id
+            if site_pk not in site_perm_cache:
+                site_perm_cache[site_pk] = (
+                    rbac.has_permission(request.membership, "work_order.assign", order.site),
+                    rbac.has_permission(request.membership, "work_order.dispatch", order.site),
+                )
+            order.can_assign = site_perm_cache[site_pk][0]
+            if order.can_assign:
+                if site_pk not in eligible_by_site:
+                    eligible_by_site[site_pk] = list(eligible_technicians(order))
+                order.assignable_technicians = eligible_by_site[site_pk]
+            else:
+                order.assignable_technicians = []
             for member in order.assignable_technicians:
                 workload = workload_by_member.get(member.pk, {})
                 member.active_job_count = workload.get("active_jobs", 0)
                 member.workload_hours = workload.get("workload_hours") or 0
-            order.overdue = bool(order.due_at and order.due_at < timezone.now())
-            order.schedule_warnings = schedule_warnings(order)
+            order.overdue = bool(order.due_at and order.due_at < now)
+            order.schedule_warnings = schedule_warnings(
+                order,
+                calendars_by_site=calendars_by_site,
+                coverage_links_by_asset=coverage_links_by_asset,
+            )
             order.operating_calendar = operating_calendars.get(order.site_id)
             order.due_display = (timezone.localtime(order.due_at, _site_zone(order.site)).strftime("%d %b %Y, %H:%M")
                                  if order.due_at else "—")
