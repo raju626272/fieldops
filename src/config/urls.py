@@ -187,8 +187,10 @@ api_v1.append(re_path(r"^.*$", _ApiV1NotFoundView.as_view()))
 from django.http import HttpResponse  # noqa: E402
 from django.shortcuts import redirect  # noqa: E402
 from django.views import View  # noqa: E402
+from django.views.decorators.http import require_GET  # noqa: E402
 
 
+@require_GET
 def robots_txt(request):
     """Plain-text crawler policy avoiding unnecessary HTML 404 / CSRF cookies on /robots.txt."""
     return HttpResponse(
