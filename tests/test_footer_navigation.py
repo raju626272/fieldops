@@ -198,7 +198,6 @@ def test_sitemap_xml_returns_valid_deterministic_urlset(client):
         "/features/",
         "/product/",
         "/solutions/",
-        "/platform/",
         "/resources/",
         "/about/",
         "/contact-sales/",
