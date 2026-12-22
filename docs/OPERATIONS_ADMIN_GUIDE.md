@@ -83,7 +83,7 @@ FieldOps tables reside inside a dedicated `fieldops` schema (excluded from Supab
 - **Local Docker Compose (`docker-compose.yml`):** Dedicated `web` (Gunicorn), `worker` (`celery -A config worker -Q default,integrations -l info`), `beat` (`celery -A config beat -l info --schedule /tmp/celerybeat-schedule`), `nginx`, `db`, and `redis`.
 - **Render Free (`render.yaml` + `scripts/render_start.py`):** Runs both Gunicorn and a combined Celery worker + embedded Beat scheduler (`-Q default,integrations`, concurrency `1`) under a fail-fast supervisor inside one container (`512 MiB` RAM, `0.1 vCPU` shared).
   - Recommended `render.yaml` concurrency guards: `WEB_CONCURRENCY=1`, `GUNICORN_THREADS=10`, `ARGON2_MAX_CONCURRENT=2` (caps simultaneous `19 MiB` native Argon2id hashes to prevent OOM bursts).
-  - Keepalive: [`.github/workflows/keepalive.yml`](../.github/workflows/keepalive.yml) pings `https://fieldops-4rja.onrender.com/health/live/` every 5 minutes to reduce Render Free idle sleep windows.
+  - Keepalive: [`.github/workflows/keepalive.yml`](../.github/workflows/keepalive.yml) pings `https://fieldops-9j45.onrender.com/health/live/` every 5 minutes to reduce Render Free idle sleep windows.
 
 ### 3.2 Periodic Beat Schedule & Environment Controls
 

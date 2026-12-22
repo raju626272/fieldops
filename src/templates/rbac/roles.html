@@ -130,7 +130,8 @@
           <td class="text-end">
             {% if is_owner %}
               <button type="button" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
-                      data-bs-toggle="modal" data-bs-target="#editUserModal-{{ m.pk }}">
+                      data-bs-toggle="modal" data-bs-target="#editUserModal"
+                      hx-get="{% url 'rbac:roles' %}?edit={{ m.pk }}" hx-target="#perm-modal-content" hx-swap="innerHTML">
                 {% icon 'edit' 13 %} Edit Permissions
               </button>
             {% else %}
@@ -154,100 +155,32 @@
   {% include "components/_pagination.html" %}
 </div>
 
-<!-- Modals for Editing Permissions (Rendered when viewer is Owner) -->
+<!-- One permission editor dialog; its content is fetched for the chosen member when it is opened -->
 {% if is_owner %}
-  {% for m in page %}
-  <div class="modal fade" id="editUserModal-{{ m.pk }}" tabindex="-1" aria-labelledby="modalLabel-{{ m.pk }}" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
-      <div class="modal-content border-0 shadow">
-        <form method="post" action="{% url 'rbac:roles' %}">
-          {% csrf_token %}
-          <input type="hidden" name="action" value="update_member_permissions">
-          <input type="hidden" name="membership_id" value="{{ m.pk }}">
-
-          <div class="modal-header bg-light border-bottom">
-            <div>
-              <h5 class="modal-title h6 fw-bold mb-0" id="modalLabel-{{ m.pk }}">
-                Edit Permissions &middot; {{ m.user.display_name }}
-              </h5>
-              <div class="text-body-secondary small">{{ m.user.email }}</div>
-            </div>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
-
-          <div class="modal-body p-4">
-            <!-- Member Status & Quick Preset Bar -->
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 p-3 rounded bg-body-tertiary border mb-3">
-              <div class="d-flex align-items-center gap-2">
-                <label for="rolePresetSelect-{{ m.pk }}" class="form-label small fw-bold mb-0 text-nowrap">Apply Role Preset:</label>
-                <select id="rolePresetSelect-{{ m.pk }}" class="form-select form-select-sm" style="min-width: 230px; padding-right: 2.25rem;" data-action="apply-role-preset" data-member-id="{{ m.pk }}">
-                  <option value="">-- Select Role Preset --</option>
-                  {% for rp in role_presets %}
-                    <option value="{{ rp.pk }}" data-codes="{{ rp.codes_csv }}" {% if rp.pk in m.active_role_ids_str %}selected{% endif %}>{{ rp.name }}</option>
-                  {% endfor %}
-                </select>
-              </div>
-
-              <div class="d-flex align-items-center gap-2">
-                <label for="siteSelect-{{ m.pk }}" class="form-label small fw-bold mb-0 text-nowrap">Site Scope:</label>
-                <select id="siteSelect-{{ m.pk }}" name="site_id" class="form-select form-select-sm" style="min-width: 250px; padding-right: 2.25rem;">
-                  <option value="">Organization-wide (All sites)</option>
-                  {% for s in sites %}
-                    <option value="{{ s.pk }}" {% if m.primary_site_id == s.pk %}selected{% endif %}>
-                      Site: {{ s.name }} ({{ s.code }})
-                    </option>
-                  {% endfor %}
-                </select>
-              </div>
-
-              <div class="d-flex align-items-center gap-2 ms-auto">
-                <button type="button" class="btn btn-sm btn-outline-secondary" data-action="toggle-all-perms" data-member-id="{{ m.pk }}" data-check="true">Select All</button>
-                <button type="button" class="btn btn-sm btn-outline-secondary" data-action="toggle-all-perms" data-member-id="{{ m.pk }}" data-check="false">Clear All</button>
-              </div>
-            </div>
-
-            {% if m.is_owner_member and not m.can_remove_owner %}
-              <div class="alert alert-warning py-2 small mb-3">
-                <strong>Sole Organization Owner:</strong> This member is the only active owner in this organization. At least one owner must be maintained.
-              </div>
-            {% endif %}
-
-            <!-- Permissions Matrix (Two Columns) -->
-            <div class="border rounded p-3 bg-white" style="max-height: 480px; overflow-y: auto;">
-              <div class="fx-perm-grid" id="perm-grid-{{ m.pk }}">
-                {% for g in matrix %}
-                  <div class="fx-perm-group">
-                    <div class="text-uppercase small fw-bold text-dark mb-1">{{ g.module }}</div>
-                    {% for p in g.perms %}
-                      <div class="form-check mb-1">
-                        <input class="form-check-input" type="checkbox" name="permissions" value="{{ p.code }}"
-                               id="p-{{ m.pk }}-{{ p.code }}"
-                               {% if p.code in m.granted_permissions or m.is_owner_member %}checked{% endif %}>
-                        <label class="form-check-label small" for="p-{{ m.pk }}-{{ p.code }}">
-                          <code style="color: #D63384;">{{ p.code }}</code> <span class="text-body-secondary">{{ p.description }}</span>
-                        </label>
-                      </div>
-                    {% endfor %}
-                  </div>
-                {% endfor %}
-              </div>
-            </div>
-          </div>
-
-          <div class="modal-footer bg-light border-top d-flex justify-content-between">
-            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" class="btn btn-sm btn-primary px-4 fw-semibold">
-              {% icon 'shield' 14 %} Save Permissions
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+<div class="modal fade" id="editUserModal" tabindex="-1" aria-label="Edit member permissions" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow" id="perm-modal-content"></div>
   </div>
-  {% endfor %}
+</div>
+<template id="perm-modal-loading">
+  <div class="modal-body p-4 text-center text-body-secondary" role="status">Loading permissions&hellip;</div>
+  <div class="modal-footer"><button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Close</button></div>
+</template>
 {% endif %}
 
 <script nonce="{{ csp_nonce }}">
+// Never show the previous member's form while the next one is loading.
+(function () {
+  const modal = document.getElementById('editUserModal');
+  if (!modal) return;
+  const content = document.getElementById('perm-modal-content');
+  const loading = document.getElementById('perm-modal-loading');
+  modal.addEventListener('show.bs.modal', () => content.replaceChildren(loading.content.cloneNode(true)));
+  document.body.addEventListener('htmx:responseError', ev => {
+    if (ev.detail.target === content) content.querySelector('[role="status"]').textContent = 'Permissions could not be loaded. Close this dialog and try again.';
+  });
+})();
+
 window.applyRolePreset = function(memberId, selectEl) {
   const selectedOption = selectEl.options[selectEl.selectedIndex];
   const codesCsv = selectedOption.getAttribute('data-codes');

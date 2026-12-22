@@ -65,17 +65,14 @@ def database_from_url(url: str) -> dict:
 SECRET_KEY = env("DJANGO_SECRET_KEY", required=True)
 DEBUG = env_bool("DJANGO_DEBUG", False)
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver")
-for _host in (".onrender.com", "fieldops.onrender.com", "fieldops-qry5.onrender.com", "fieldops-vpd-nb4u.onrender.com", "fieldops-4rja.onrender.com"):
+for _host in (".onrender.com", "fieldops-9j45.onrender.com"):
     if _host not in ALLOWED_HOSTS:
         ALLOWED_HOSTS.append(_host)
 
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
 for _origin in (
     "https://*.onrender.com",
-    "https://fieldops.onrender.com",
-    "https://fieldops-qry5.onrender.com",
-    "https://fieldops-vpd-nb4u.onrender.com",
-    "https://fieldops-4rja.onrender.com",
+    "https://fieldops-9j45.onrender.com",
     "http://localhost:8000",
     "http://127.0.0.1:8000",
 ):
@@ -143,6 +140,8 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = "config.urls"
+# Same markup as Django's default renderer, far less CPU for long <select> lists.
+FORM_RENDERER = "apps.ui.renderers.FastSelectRenderer"
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 

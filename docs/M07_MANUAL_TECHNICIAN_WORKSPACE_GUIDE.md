@@ -26,7 +26,7 @@ That is **Module M07: The Technician Workspace**.
 Use these credentials to log in and test the technician experience:
 
 - **System URL (Local):** `http://127.0.0.1:8000/accounts/login/`
-- **System URL (Cloud):** `https://fieldops-vpd.onrender.com/accounts/login/`
+- **System URL (Cloud):** `https://fieldops-9j45.onrender.com/accounts/login/`
 - **Technician Login Email:** `lead.technician@apexindustrial.com`
 - **Universal Password:** `Password123!`
 - **Direct Workspace URL:** `/app/workspace/`

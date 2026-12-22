@@ -23,7 +23,7 @@ FieldOps Nexus gives every piece of equipment—from the 10-ton chiller down to 
 Use these accounts to test and operate the system:
 
 - **System URL (Local):** `http://127.0.0.1:8000/accounts/login/`
-- **System URL (Cloud):** `https://fieldops-vpd.onrender.com/accounts/login/`
+- **System URL (Cloud):** `https://fieldops-9j45.onrender.com/accounts/login/`
 - **Universal Password (All Accounts):** `Password123!`
 
 | Role | Login Email | What You Use It For |

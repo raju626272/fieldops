@@ -57,6 +57,13 @@ def build_children(env: dict[str, str] | None = None) -> dict[str, list[str]]:
     }
 
 
+def child_env(name: str, env: dict[str, str] | None = None) -> dict[str, str]:
+    """Environment for one child: the DB connection pool is for the threaded web process only."""
+    cfg = dict(os.environ if env is None else env)
+    cfg["DB_POOL"] = cfg.get("DB_POOL", "true") if name == "web" else "false"
+    return cfg
+
+
 def main() -> None:
     if os.environ.get("RUN_MIGRATIONS_ON_START", "").lower() in {"1", "true", "yes"}:
         subprocess.run([sys.executable, "manage.py", "migrate", "--noinput"], check=True)
@@ -80,7 +87,7 @@ def main() -> None:
     signal.signal(signal.SIGINT, stop_all)
 
     for name, cmd in children.items():
-        procs[name] = subprocess.Popen(cmd)
+        procs[name] = subprocess.Popen(cmd, env=child_env(name))
         print(f"[supervisor] started {name} pid={procs[name].pid}", flush=True)
 
     exit_code = 0

@@ -352,13 +352,15 @@ class ScheduleBoardView(TenantPermissionMixin, View):
             ).only("pk", "assigned_to_id"))
             if assigned_ids else []
         )
-        for index, first in enumerate(conflict_orders):
-            if not first.assigned_to_id or not first.conflict_start or not first.conflict_end:
-                continue
-            for second in conflict_orders[index + 1:]:
-                if (second.assigned_to_id == first.assigned_to_id and second.conflict_start and second.conflict_end
-                        and first.conflict_start < second.conflict_end and first.conflict_end > second.conflict_start):
-                    conflicts.update((first.pk, second.pk))
+        windows_by_technician = {}
+        for row in conflict_orders:
+            if row.assigned_to_id and row.conflict_start and row.conflict_end:
+                windows_by_technician.setdefault(row.assigned_to_id, []).append(row)
+        for windows in windows_by_technician.values():
+            for index, first in enumerate(windows):
+                for second in windows[index + 1:]:
+                    if first.conflict_start < second.conflict_end and first.conflict_end > second.conflict_start:
+                        conflicts.update((first.pk, second.pk))
         grouped = {}
         eligible_by_site = {}
         site_perm_cache = {}

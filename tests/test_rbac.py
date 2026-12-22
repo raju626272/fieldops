@@ -149,10 +149,12 @@ def test_new_member_permissions_displayed_in_roles_ui(client, owner_a, org_a):
     session = client.session
     session["tenant_org_id"] = str(org_a.pk)
     session.save()
-    res = client.get("/app/roles/")
+    assert client.get("/app/roles/").status_code == 200
+    # The permission editor is loaded on demand when the member's dialog opens
+    res = client.get(f"/app/roles/?edit={new_m.pk}")
     assert res.status_code == 200
     content = res.content.decode()
-    # Check that technician's permissions are checked in the modal
+    # Check that technician's permissions are checked in the editor
     assert f'id="p-{new_m.pk}-work_order.start"' in content
     # Verify the checkbox for work_order.start is checked
     idx = content.find(f'id="p-{new_m.pk}-work_order.start"')
