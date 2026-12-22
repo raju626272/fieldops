@@ -311,6 +311,7 @@ def public_contact_sales(request):
     return render(request, "public/contact_sales.html", {"active_page": "contact_sales"})
 
 
+@require_GET
 def public_sitemap_xml(request):
     """Generate XML sitemap covering public static and catalog pages."""
     base = f"{request.scheme}://{request.get_host()}"
