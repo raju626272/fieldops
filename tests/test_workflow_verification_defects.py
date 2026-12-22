@@ -199,7 +199,11 @@ def test_def007_and_def012_empty_title_and_different_fault_on_same_asset(client,
     client.force_login(ops.user)
     _set_session_org(client, org_a, ops)
 
-    # DEF-007: empty title with same text must return 400 field error (not 409 duplicate banner)
+    r_get = client.get(f"/app/incidents/new/?asset={asset.pk}")
+    assert r_get.status_code == 200
+    assert "Possible duplicate found" not in r_get.content.decode()
+
+    # DEF-007: empty title with same text must return 400 field error without duplicate banner text in HTML
     r_empty = client.post(
         f"/app/incidents/new/?asset={asset.pk}",
         {
@@ -214,22 +218,54 @@ def test_def007_and_def012_empty_title_and_different_fault_on_same_asset(client,
     assert r_empty.status_code == 400
     html_empty = r_empty.content.decode()
     assert "This field is required" in html_empty
+    assert "Possible duplicate found" not in html_empty
     dup_section = html_empty.split('id="duplicateAlert"', 1)[0].rsplit("<section", 1)[-1]
     assert "d-none" in dup_section
 
-    # DEF-012: second open incident with different title ('hydraulic leak') must be allowed even on generic note
+    # DEF-012: second open incident with different title ('hydraulic leak') and explicit 'Different ...'
+    # fault must both be allowed even with shared/generic description text
     r_diff = client.post(
         f"/app/incidents/new/?asset={asset.pk}",
         {
             "asset": str(asset.pk),
             "kind": "INCIDENT",
-            "title": "hydraulic leak",
+            "title": "Hydraulic leak",
             "description": "Observed during shift check",
             "severity": "MEDIUM",
             "service_impact": "NONE",
         },
     )
     assert r_diff.status_code == 302
+
+    # Live duplicate check returns alert_heading only when a match exists
+    chk_match = client.get(
+        f"/app/incidents/check-duplicate/?asset={asset.pk}&kind=INCIDENT&title=Hydraulic+leak"
+        "&description=Observed+during+shift+check"
+    )
+    assert chk_match.status_code == 200
+    assert chk_match.json()["duplicate_found"] is True
+    assert chk_match.json()["alert_heading"] == "Possible duplicate found"
+
+    chk_clear = client.get(
+        f"/app/incidents/check-duplicate/?asset={asset.pk}&kind=INCIDENT&title=Different+hydraulic+leak"
+        "&description=Observed+during+shift+check"
+    )
+    assert chk_clear.status_code == 200
+    assert chk_clear.json()["duplicate_found"] is False
+    assert "alert_heading" not in chk_clear.json()
+
+    r_contrast = client.post(
+        f"/app/incidents/new/?asset={asset.pk}",
+        {
+            "asset": str(asset.pk),
+            "kind": "INCIDENT",
+            "title": "Different hydraulic leak",
+            "description": "Observed during shift check",
+            "severity": "MEDIUM",
+            "service_impact": "NONE",
+        },
+    )
+    assert r_contrast.status_code == 302
 
 
 def test_def008_alphanumeric_asset_name_and_reasons_allowed_while_pure_digits_blocked(

@@ -116,15 +116,25 @@ def _report_text_matches(candidate: str, existing: str) -> bool:
     candidate, existing = _normalize_text(candidate), _normalize_text(existing)
     if not candidate or not existing:
         return False
-    if candidate == existing or candidate in existing or existing in candidate:
+    if candidate == existing:
         return True
-    if difflib.SequenceMatcher(None, candidate, existing).ratio() >= 0.72:
+
+    candidate_words = set(candidate.split())
+    existing_words = set(existing.split())
+    # Explicit contrast modifiers (e.g. "Different hydraulic leak" vs "Hydraulic leak") mark a distinct report.
+    contrastive_tokens = {"different", "separate", "unrelated", "distinct", "another", "second"}
+    if (candidate_words ^ existing_words) & contrastive_tokens:
+        return False
+
+    if candidate in existing or existing in candidate:
+        return True
+    if difflib.SequenceMatcher(None, candidate, existing).ratio() >= 0.78:
         return True
     ignored = {"the", "and", "for", "with", "from", "not", "this", "that", "has", "have", "been", "in", "on", "of", "to"}
-    left = {word for word in candidate.split() if len(word) >= 3 and word not in ignored}
-    right = {word for word in existing.split() if len(word) >= 3 and word not in ignored}
+    left = {word for word in candidate_words if len(word) >= 3 and word not in ignored}
+    right = {word for word in existing_words if len(word) >= 3 and word not in ignored}
     shared = left & right
-    return len(shared) >= 2 and len(shared) / max(len(left), len(right)) >= 0.5
+    return len(shared) >= 2 and len(shared) / max(len(left), len(right)) >= 0.70
 
 
 def find_duplicate_incidents(org, *, asset_id, kind: str = "INCIDENT", failure_category: str = "",
