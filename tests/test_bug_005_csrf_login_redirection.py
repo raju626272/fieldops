@@ -22,7 +22,7 @@ def test_bug_005_login_with_csrf_enforcement_and_logged_out_redirect():
 
     # 1. User arrives at login page after logout / redirect with query parameters
     url = "/accounts/login/?logged_out=1&next=/app/work-orders/"
-    get_resp = client.get(url, HTTP_HOST="fieldops-qry5.onrender.com")
+    get_resp = client.get(url, HTTP_HOST="fieldops-9j45.onrender.com")
     assert get_resp.status_code == 200
 
     html = get_resp.content.decode()
@@ -45,9 +45,9 @@ def test_bug_005_login_with_csrf_enforcement_and_logged_out_redirect():
             "csrfmiddlewaretoken": csrf_token,
             "next": "/app/work-orders/",
         },
-        HTTP_HOST="fieldops-qry5.onrender.com",
-        HTTP_REFERER="https://fieldops-qry5.onrender.com/accounts/login/?logged_out=1&next=/app/work-orders/",
-        HTTP_ORIGIN="https://fieldops-qry5.onrender.com",
+        HTTP_HOST="fieldops-9j45.onrender.com",
+        HTTP_REFERER="https://fieldops-9j45.onrender.com/accounts/login/?logged_out=1&next=/app/work-orders/",
+        HTTP_ORIGIN="https://fieldops-9j45.onrender.com",
     )
 
     # Must succeed (302 redirect), NOT throw 403 Forbidden CSRF verification failed
@@ -57,7 +57,7 @@ def test_bug_005_login_with_csrf_enforcement_and_logged_out_redirect():
 
 @pytest.mark.parametrize(
     "host",
-    ["fieldops-vpd-nb4u.onrender.com", "fieldops-4rja.onrender.com"],
+    ["fieldops-9j45.onrender.com", "preview-deploy.onrender.com"],
 )
 def test_bug_005_login_with_staging_origin_onrender(host):
     """Verify CSRF verification succeeds for .onrender.com deployment hosts."""

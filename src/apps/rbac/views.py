@@ -2,7 +2,7 @@ import uuid
 from itertools import groupby
 
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import ObjectDoesNotExist, PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import Http404
@@ -30,21 +30,84 @@ def _build_perm_matrix():
     return groups
 
 
+def _members_with_roles(org):
+    return (
+        selectors.organization_members(org)
+        .select_related("user")
+        .prefetch_related("membership_roles__role", "membership_roles__site")
+    )
+
+
+def _listed_roles(org):
+    """Roles offered on the page: Owner first, then primary system and custom roles."""
+    from apps.rbac.role_templates import PRIMARY_ROLE_KEYS
+
+    return (
+        Role.objects.for_organization(org)
+        .filter(Q(system_key__in=PRIMARY_ROLE_KEYS) | Q(system_key=""))
+        .order_by("-is_owner", "name")
+    )
+
+
+def _permission_editor(request, member_id):
+    """The permission editor of one member, fetched when its dialog is opened (Organization Owners only)."""
+    if not services.is_owner(request.membership):
+        raise PermissionDenied
+    org = request.organization
+    try:
+        member = _members_with_roles(org).get(pk=uuid.UUID(member_id))
+    except (ValueError, ObjectDoesNotExist) as exc:
+        raise Http404 from exc
+
+    all_roles = list(_listed_roles(org).prefetch_related("role_permissions__permission"))
+    role_perm_map = {r.pk: {rp.permission.code for rp in r.role_permissions.all()} for r in all_roles}
+    mrs = list(member.membership_roles.all())
+    missing = {mr.role_id for mr in mrs if mr.role_id not in role_perm_map}
+    if missing:
+        for r_id, code in RolePermission.objects.filter(role_id__in=missing).values_list(
+            "role_id", "permission__code"
+        ):
+            role_perm_map.setdefault(r_id, set()).add(code)
+
+    all_codes = set(catalog.all_codes())
+    member.is_owner_member = any(mr.role.is_owner or mr.role.system_key == "owner" for mr in mrs)
+    member.active_role_ids_str = {str(mr.role_id) for mr in mrs}
+    member.primary_site_id = next((mr.site_id for mr in mrs if mr.site_id), None)
+    # The only remaining owner cannot lose the Owner role.
+    member.can_remove_owner = not (member.is_owner_member and services.owner_memberships(org).count() <= 1)
+    if member.is_owner_member:
+        member.granted_permissions = all_codes
+    else:
+        granted = set()
+        for mr in mrs:
+            granted.update(role_perm_map.get(mr.role_id, ()))
+        member.granted_permissions = catalog.expand(granted)
+
+    role_presets = [{
+        "pk": str(r.pk),
+        "name": r.name,
+        "codes_csv": ",".join(sorted(all_codes if r.is_owner else role_perm_map.get(r.pk, ()))),
+    } for r in all_roles]
+
+    return render(request, "rbac/_member_permissions.html", {
+        "m": member,
+        "matrix": _build_perm_matrix(),
+        "role_presets": role_presets,
+        "sites": Site.objects.filter(organization=org).order_by("name"),
+    })
+
+
 class RoleListView(TenantPermissionMixin, View):
     required_permission = "role.view"
 
     def get(self, request):
+        member_id = request.GET.get("edit")
+        if member_id:
+            return _permission_editor(request, member_id)
+
         org = request.organization
         is_owner = services.is_owner(request.membership)
-
-        members_qs = (
-            selectors.organization_members(org)
-            .select_related("user")
-            .prefetch_related(
-                "membership_roles__role",
-                "membership_roles__site",
-            )
-        )
+        members_qs = _members_with_roles(org)
 
         q = (request.GET.get("q") or "").strip()
         role_filter = (request.GET.get("role") or "").strip()
@@ -56,15 +119,7 @@ class RoleListView(TenantPermissionMixin, View):
                 | Q(job_title__icontains=q)
             )
 
-        from apps.rbac.role_templates import PRIMARY_ROLE_KEYS
-
-        # Available roles in this organization (Owner first, system + custom roles)
-        all_roles = list(
-            Role.objects.for_organization(org)
-            .filter(Q(system_key__in=PRIMARY_ROLE_KEYS) | Q(system_key=""))
-            .prefetch_related("role_permissions__permission")
-            .order_by("-is_owner", "name")
-        )
+        all_roles = list(_listed_roles(org))
         custom_roles = [r for r in all_roles if not r.is_system]
 
         # Canonical role filter options: the 10 workflow roles in standard order, plus custom roles
@@ -106,67 +161,10 @@ class RoleListView(TenantPermissionMixin, View):
         page = Paginator(members_qs.order_by("user__full_name"), 25).get_page(
             request.GET.get("page")
         )
-
-        sites = list(Site.objects.filter(organization=org).order_by("name"))
-
-        # Precompute owner counts to protect sole owner from removal
-        owner_count = services.owner_memberships(org).count()
-
-        # Build role permission lookup directly from the already-prefetched RolePermission rows
-        # (avoids 1 query per role in role_presets and 1 query per member in the loop below).
-        role_perm_map = {
-            r.pk: {rp.permission.code for rp in r.role_permissions.all()}
-            for r in all_roles
-        }
-        all_codes_set = set(catalog.all_codes())
-        all_codes_sorted = sorted(all_codes_set)
-
-        page_members = list(page.object_list)
-        # Precompute owner status + site/global permissions from already-prefetched membership_roles
-        # instead of issuing 3-4 RBAC queries per member row.
-        missing_role_ids = {
-            mr.role_id
-            for m in page_members
-            for mr in m.membership_roles.all()
-            if mr.role_id not in role_perm_map
-        }
-        if missing_role_ids:
-            for r_id, p_code in RolePermission.objects.filter(role_id__in=missing_role_ids).values_list(
-                "role_id", "permission__code"
-            ):
-                role_perm_map.setdefault(r_id, set()).add(p_code)
-
-        for m in page_members:
-            mrs = list(m.membership_roles.all())
-            assigned_roles = [mr.role for mr in mrs]
-            m.is_owner_member = any(r.is_owner or r.system_key == "owner" for r in assigned_roles)
-            m.active_role_ids = {mr.role_id for mr in mrs}
-            m.active_role_ids_str = {str(rid) for rid in m.active_role_ids}
-            m.primary_site_id = next((mr.site_id for mr in mrs if mr.site_id), None)
-            # If member is an owner and there's only 1 owner, owner role cannot be removed
-            m.can_remove_owner = not (m.is_owner_member and owner_count <= 1)
-
-            if m.is_owner_member:
-                m.granted_permissions = set(all_codes_set)
-            else:
-                granted = set()
-                for rid in m.active_role_ids:
-                    granted.update(role_perm_map.get(rid, ()))
-                m.granted_permissions = catalog.expand(granted)
-
-        # Build permission matrix grouped by module
-        matrix = _build_perm_matrix()
-
-        # Prepare role presets for modal dropdown (reuse prefetched role_perm_map; zero extra queries)
-        role_presets = []
-        for r in all_roles:
-            codes = all_codes_sorted if r.is_owner else sorted(role_perm_map.get(r.pk, ()))
-            role_presets.append({
-                "pk": str(r.pk),
-                "name": r.name,
-                "is_owner": r.is_owner,
-                "codes_csv": ",".join(codes),
-            })
+        for m in page.object_list:
+            m.is_owner_member = any(
+                mr.role.is_owner or mr.role.system_key == "owner" for mr in m.membership_roles.all()
+            )
 
         return render(
             request,
@@ -178,9 +176,6 @@ class RoleListView(TenantPermissionMixin, View):
                 "roles": all_roles,
                 "filter_roles": filter_roles,
                 "custom_roles": custom_roles,
-                "role_presets": role_presets,
-                "matrix": matrix,
-                "sites": sites,
                 "is_owner": is_owner,
                 "can_manage": is_owner,
             },

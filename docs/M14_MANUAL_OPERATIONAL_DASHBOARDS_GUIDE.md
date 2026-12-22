@@ -32,7 +32,7 @@ A company director or plant manager cannot read through hundreds of separate ser
 Use these credentials to view the executive and management dashboards:
 
 - **System URL (Local):** `http://127.0.0.1:8000/accounts/login/`
-- **System URL (Cloud):** `https://fieldops-vpd.onrender.com/accounts/login/`
+- **System URL (Cloud):** `https://fieldops-9j45.onrender.com/accounts/login/`
 - **Universal Password:** `Password123!`
 - **Executive Mission Control Hub:** `/app/dashboards/`
 - **Technician Personal Cockpit:** `/app/dashboards/my-work/`

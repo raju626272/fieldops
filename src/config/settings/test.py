@@ -27,10 +27,7 @@ ALLOWED_HOSTS = [
     "testserver",
     "localhost",
     ".onrender.com",
-    "fieldops.onrender.com",
-    "fieldops-qry5.onrender.com",
-    "fieldops-vpd-nb4u.onrender.com",
-    "fieldops-4rja.onrender.com",
+    "fieldops-9j45.onrender.com",
 ]
 AXES_ENABLED = True
 RATE_LIMITING_ENABLED = True
