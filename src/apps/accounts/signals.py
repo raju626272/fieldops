@@ -5,7 +5,7 @@ from django.dispatch import receiver
 
 from apps.audit import services as audit
 
-from .jwt_revocation import invalidate_user_auth_cache
+from .jwt_revocation import invalidate_user_auth_cache, prime_cached_user
 from .models import User
 
 
@@ -41,6 +41,10 @@ def on_lockout(sender, request, username, ip_address, **kwargs):
 def _on_user_change(sender, instance, **kwargs):
     update_fields = kwargs.get("update_fields")
     if update_fields is not None and frozenset(update_fields) == frozenset({"last_login"}):
+        from django.conf import settings
+
+        if getattr(settings, "READ_CACHE_ENABLED", False):
+            prime_cached_user(instance)
         return
     from apps.core import read_cache
 

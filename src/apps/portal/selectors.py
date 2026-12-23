@@ -216,7 +216,7 @@ def granted_assets_for(membership: Membership | None):
             if cache.get(cache_key) is None:
                 from .services import sync_portal_grants_for_account
                 sync_portal_grants_for_account(account)
-                cache.set(cache_key, 1, timeout=60)
+                cache.set(cache_key, 1, timeout=900)
             if synced_bucket is not None:
                 synced_bucket[account.pk] = True
     from apps.assets.models import Asset
@@ -277,10 +277,22 @@ def get_portal_dashboard_metrics(membership: Membership | None) -> dict:
 
     from django.db.models import Avg, Count, Q
 
+    from apps.core import read_cache
     from apps.incidents.models import ServiceRequest, ServiceRequestHistory
     from apps.portal.models import PortalClosureConfirmation
 
     org = membership.organization
+    metrics_cache_key = None
+    if read_cache.is_enabled():
+        try:
+            ver_tag = read_cache.scoped_version_tag(org.pk, membership.pk)
+            metrics_cache_key = f"rc:portal:dash:{org.pk}:{membership.pk}:{ver_tag}"
+            cached = read_cache.get_versioned_entry(metrics_cache_key)
+            if isinstance(cached, dict):
+                return cached
+        except Exception:
+            metrics_cache_key = None
+
     base_qs = ServiceRequest.objects.for_organization(org).filter(reported_by=membership)
 
     aggregates = base_qs.aggregate(
@@ -312,7 +324,7 @@ def get_portal_dashboard_metrics(membership: Membership | None) -> dict:
 
     granted_count = granted_assets_for(membership).count()
 
-    return {
+    result = {
         "total": aggregates["total"] or 0,
         "open": aggregates["open"] or 0,
         "in_progress": aggregates["in_progress"] or 0,
@@ -323,6 +335,13 @@ def get_portal_dashboard_metrics(membership: Membership | None) -> dict:
         "recent_activity": recent_activity,
         "granted_assets_count": granted_count,
     }
+    if metrics_cache_key:
+        try:
+            store_key = f"rc:portal:dash:{org.pk}:{membership.pk}:{read_cache.scoped_version_tag(org.pk, membership.pk)}"
+            read_cache.set_versioned_entry(store_key, result)
+        except Exception:
+            pass
+    return result
 
 
 

@@ -7,10 +7,11 @@ from django.utils import timezone
 from django.utils.html import format_html
 from django.views import View
 
+from apps.core import read_cache
 from apps.core.exceptions import DomainError
 from apps.rbac import services as rbac
 from apps.ui.mixins import TenantPermissionMixin
-from apps.ui.pagination import paginate_dashboard_queryset
+from apps.ui.pagination import CachedPageSummary, paginate_dashboard_queryset
 from apps.workorders.models import WorkOrder
 
 from . import selectors, services
@@ -147,14 +148,20 @@ class MyJobsView(TenantPermissionMixin, View):
     def get(self, request):
         status_filter = request.GET.get("status", "active")
         search = request.GET.get("q", "").strip()
+        is_htmx = bool(request.headers.get("HX-Request"))
+        cache_key = None
+        if not is_htmx:
+            cache_key, cached_ctx = read_cache.view_cache_key(request, "rc:ws:my_jobs")
+            if cached_ctx is not None:
+                return render(request, "workspace/my_jobs.html", cached_ctx)
 
         jobs_qs = selectors.my_jobs(request.membership, status_filter=status_filter, search=search)
-        page_obj, preserved_params = paginate_dashboard_queryset(request, jobs_qs, page_param="page", per_page=12)
 
-        if request.headers.get("HX-Request"):
+        if is_htmx:
             # Partial HTMX swap only updates the jobs list table/grid; skip full counts & capacity summary
             active_count = upcoming_count = completed_count = all_count = 0
             capacity = None
+            page_obj, preserved_params = paginate_dashboard_queryset(request, jobs_qs, page_param="page", per_page=12)
         else:
             from django.db.models import Count, Q
             counts = (
@@ -197,6 +204,15 @@ class MyJobsView(TenantPermissionMixin, View):
             upcoming_count = counts["upcoming"]
             completed_count = counts["completed"]
             all_count = counts["total"]
+            known_count = None if search else {
+                "active": active_count,
+                "upcoming": upcoming_count,
+                "completed": completed_count,
+                "all": all_count,
+            }.get(status_filter.lower())
+            page_obj, preserved_params = paginate_dashboard_queryset(
+                request, jobs_qs, page_param="page", per_page=12, total_count=known_count
+            )
             capacity = selectors.daily_capacity_summary(request.membership)
 
         ctx = {
@@ -212,8 +228,14 @@ class MyJobsView(TenantPermissionMixin, View):
             "capacity": capacity,
         }
 
-        if request.headers.get("HX-Request"):
+        if is_htmx:
             return render(request, "workspace/_jobs_list_partial.html", ctx)
+        if cache_key:
+            cached_ctx = dict(ctx)
+            cached_page = CachedPageSummary(page_obj, include_items=True)
+            cached_ctx["page_obj"] = cached_page
+            cached_ctx["jobs"] = cached_page.object_list
+            read_cache.store_view_cache(cache_key, cached_ctx)
         return render(request, "workspace/my_jobs.html", ctx)
 
 

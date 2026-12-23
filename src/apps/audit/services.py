@@ -110,4 +110,11 @@ def record(
             cache.incr(ver_key)
         except ValueError:
             cache.set(ver_key, 1, timeout=300)
+    if action.startswith(("auth.", "organization.")) or action == "portal.client_onboarding_requested":
+        from django.core.cache import cache
+
+        try:
+            cache.incr("audit:plat_ver")
+        except ValueError:
+            cache.set("audit:plat_ver", 1, timeout=300)
     return entry

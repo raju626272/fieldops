@@ -301,9 +301,11 @@ class SessionIdleTimeoutMiddleware:
                         )
                     return redirect(redirect_url)
 
-            # Record activity only for active user interactions, ignoring passive background polls
+            # Record activity only for active user interactions, ignoring passive background polls.
+            # Refresh at most once per window (up to 45s) to avoid writing django_session on every GET.
             if not self._is_passive_poll(request):
-                if last_ts is None or (now_ts - last_ts) >= 15:
+                refresh_interval = min(45, max(1, idle_limit // 6))
+                if last_ts is None or (now_ts - last_ts) >= refresh_interval:
                     request.session[self.SESSION_ACTIVITY_KEY] = now_ts
 
         return self.get_response(request)

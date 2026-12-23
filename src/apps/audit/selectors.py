@@ -255,12 +255,15 @@ def filter_logs(qs, params):
 
 
 def _audit_scope_cache_key(membership, org, suffix: str) -> str:
+    import hashlib
+
     from django.core.cache import cache
 
     scope = rbac.site_scope(membership, "audit.view")
     scope_sig = "all" if scope.all_sites else ",".join(sorted(str(s) for s in scope.site_ids))
+    scope_digest = hashlib.sha256(scope_sig.encode("utf-8")).hexdigest()[:12]
     ver = cache.get(f"audit:org_ver:{org.pk}") or 0
-    return f"audit:{suffix}:{org.pk}:{ver}:{hash(scope_sig)}"
+    return f"audit:{suffix}:{org.pk}:{ver}:{scope_digest}"
 
 
 def entity_types(qs, *, membership=None, org=None):

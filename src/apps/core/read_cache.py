@@ -132,6 +132,48 @@ def get_org_biz_version(org_id) -> int:
     return rbac_cache._get_versions_many([_org_biz_ver_key(org_id)])[_org_biz_ver_key(org_id)]
 
 
+def scoped_version_tag(
+    org_id,
+    membership_id=None,
+    *,
+    include_biz: bool = True,
+    include_audit: bool = False,
+    include_user_perm: bool = False,
+) -> str:
+    """Build a monotonic version tag covering biz/audit, RBAC, and optional user/perm counters."""
+    ver_keys: list[tuple[str, str]] = []
+    if include_biz:
+        ver_keys.append(("b", _org_biz_ver_key(org_id)))
+    if include_audit:
+        ver_keys.append(("a", _org_audit_ver_key(org_id)))
+    ver_keys.append(("o", rbac_cache._org_rbac_ver_key(org_id)))
+    if membership_id is not None:
+        ver_keys.append(("m", rbac_cache._member_rbac_ver_key(membership_id)))
+    if include_user_perm:
+        ver_keys.append(("u", _global_user_ver_key()))
+        ver_keys.append(("p", _global_perm_ver_key()))
+    vers = rbac_cache._get_versions_many([k for _tag, k in ver_keys])
+    return ":".join(f"{tag}{vers[k]}" for tag, k in ver_keys)
+
+
+def get_versioned_entry(cache_key: str):
+    """Safely fetch a versioned cache entry, returning None on miss or cache transport errors."""
+    try:
+        return cache.get(cache_key)
+    except Exception:
+        return None
+
+
+def set_versioned_entry(cache_key: str | None, value, *, timeout: int | None = None) -> None:
+    """Safely store a versioned cache entry outside uncommitted database transactions."""
+    if not cache_key or not is_enabled() or not rbac_cache.can_populate_shared_cache():
+        return
+    try:
+        cache.set(cache_key, value, timeout=timeout or get_ttl())
+    except Exception:
+        pass
+
+
 def _resolve_org_id(instance):
     org_id = getattr(instance, "organization_id", None)
     if org_id is not None:
@@ -269,7 +311,7 @@ def lookup_api_response(view, request) -> tuple[HttpResponse | None, str | None]
 
     if isinstance(entry, tuple) and len(entry) == 2:
         body_bytes, content_type = entry
-        if isinstance(body_bytes, (bytes, bytearray)) and isinstance(content_type, str):
+        if isinstance(body_bytes, bytes | bytearray) and isinstance(content_type, str):
             resp = HttpResponse(bytes(body_bytes), content_type=content_type, status=200)
             resp._read_cache_hit = True
             return resp, cache_key
@@ -310,3 +352,42 @@ def schedule_store_api_response(cache_key: str, response, mut_flag: list[bool] |
         response.add_post_render_callback(lambda r: _store_rendered_response(cache_key, r, mut_flag))
     elif isinstance(response, HttpResponse):
         _store_rendered_response(cache_key, response, mut_flag)
+
+
+def view_cache_key(
+    request,
+    prefix: str,
+    *,
+    include_audit: bool = False,
+    include_user_perm: bool = False,
+    extra: str = "",
+) -> tuple[str | None, dict | None]:
+    """Return ``(cache_key, cached_context_copy)`` for tenant-scoped SSR views."""
+    if not is_enabled():
+        return None, None
+    org = getattr(request, "organization", None)
+    m = getattr(request, "membership", None)
+    if org is None or m is None:
+        return None, None
+    try:
+        ver_tag = scoped_version_tag(
+            org.pk,
+            m.pk,
+            include_audit=include_audit,
+            include_user_perm=include_user_perm,
+        )
+        raw_sig = f"{extra}|{request.GET.urlencode()}" if extra else request.GET.urlencode()
+        qs_sig = hashlib.sha256(raw_sig.encode("utf-8")).hexdigest()[:24]
+        key = f"{prefix}:{org.pk}:{m.pk}:{ver_tag}:{qs_sig}"
+        cached = get_versioned_entry(key)
+        if isinstance(cached, dict):
+            return key, dict(cached)
+        return key, None
+    except Exception:
+        return None, None
+
+
+def store_view_cache(cache_key: str | None, context: dict, *, timeout: int | None = None) -> None:
+    """Persist an SSR view context dict to read_cache when transaction guards allow."""
+    if cache_key and rbac_cache.can_populate_shared_cache():
+        set_versioned_entry(cache_key, context, timeout=timeout)

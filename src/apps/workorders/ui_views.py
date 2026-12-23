@@ -16,12 +16,14 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views import View
 
+from apps.core import read_cache
 from apps.core.exceptions import DomainError, NotFound
 from apps.files import services as file_services
 from apps.rbac import services as rbac
 from apps.rbac.cache import prefetch_membership_rbac_bundles
 from apps.tenancy.models import Membership
 from apps.ui.mixins import TenantPermissionMixin
+from apps.ui.pagination import CachedPageSummary, KnownCountPaginator
 from apps.ui.utils import TECHNICIAN_ROLE_KEYS, is_technician_membership
 
 from . import services
@@ -112,37 +114,45 @@ class WorkOrderListView(TenantPermissionMixin, View):
         return super().dispatch(request, *args, **kwargs)
 
     def get(self, request):
+        m, org = request.membership, request.organization
+        cache_key, cached_ctx = read_cache.view_cache_key(request, "rc:wo:list", include_user_perm=True)
+        if cached_ctx is not None:
+            return render(request, self.template_name, cached_ctx)
+
+        is_technician = is_technician_membership(m)
         base_qs = _orders(request)
         qs = base_qs
         counts = {
             row["status"]: row["total"]
-            for row in base_qs.select_related(None).values("status").annotate(total=Count("pk"))
+            for row in base_qs.select_related(None).order_by().values("status").annotate(total=Count("pk"))
         }
         has_visible_work_orders = any(counts.values())
-        visible_sites = set(base_qs.select_related(None).values_list("site_id", flat=True).distinct())
+        if is_technician and not request.GET.get("assignee"):
+            visible_sites = set(base_qs.select_related(None).order_by().values_list("site_id", flat=True).distinct())
+            assignee_ids = []
+            assignees = []
+            assignee_id = ""
+        else:
+            dim_pairs = list(base_qs.select_related(None).order_by().values_list("site_id", "assigned_to_id").distinct())
+            visible_sites = {sid for sid, _aid in dim_pairs if sid is not None}
+            assignee_ids = [aid for aid in {aid for _sid, aid in dim_pairs if aid is not None}]
+            assignees = list(
+                Membership.objects.for_organization(org)
+                .filter(pk__in=assignee_ids)
+                .select_related("user")
+                .order_by("user__full_name")
+            )
+            valid_assignee_ids = {str(member.pk) for member in assignees}
+            assignee_id = request.GET.get("assignee", "")
+            if assignee_id not in valid_assignee_ids:
+                assignee_id = ""
         from apps.sites.models import Site
-        sites = Site.objects.for_organization(request.organization).filter(pk__in=visible_sites).order_by("name")
+        sites = list(Site.objects.for_organization(org).filter(pk__in=visible_sites).order_by("name"))
         valid_site_ids = {str(site.pk) for site in sites}
         if request.GET.get("site") and request.GET["site"] not in valid_site_ids:
             site_id = ""
         else:
             site_id = request.GET.get("site", "")
-        assignee_ids = list(
-            base_qs.select_related(None)
-            .exclude(assigned_to_id__isnull=True)
-            .values_list("assigned_to_id", flat=True)
-            .distinct()
-        )
-        assignees = (
-            Membership.objects.for_organization(request.organization)
-            .filter(pk__in=assignee_ids)
-            .select_related("user")
-            .order_by("user__full_name")
-        )
-        valid_assignee_ids = {str(member.pk) for member in assignees}
-        assignee_id = request.GET.get("assignee", "")
-        if assignee_id not in valid_assignee_ids:
-            assignee_id = ""
         state = request.GET.get("status", "")
         if state not in dict(WorkOrder.Status.choices):
             state = ""
@@ -194,34 +204,42 @@ class WorkOrderListView(TenantPermissionMixin, View):
                         for code, label in card_statuses]
         only_status_or_none = not any((site_id, assignee_id, search, priority, work_type, overdue, source))
         known_wo_count = (counts.get(state, 0) if state else sum(counts.values())) if only_status_or_none else None
-        from apps.ui.pagination import KnownCountPaginator
         page_obj = KnownCountPaginator(qs.select_related("site", "assigned_to__user"), 25, total_count=known_wo_count).get_page(request.GET.get("page"))
-        for order in page_obj.object_list:
+        now = timezone.now()
+        work_orders = list(page_obj.object_list)
+        for order in work_orders:
             order.can_edit = (order.status in (WorkOrder.Status.DRAFT, WorkOrder.Status.PLANNED,
                                                 WorkOrder.Status.ASSIGNED)
-                              and rbac.has_permission(request.membership, "work_order.update", order.site))
+                              and rbac.has_permission(m, "work_order.update", order.site))
             order.can_update_work = (order.status in (WorkOrder.Status.IN_PROGRESS, WorkOrder.Status.ON_HOLD)
-                and rbac.has_permission(request.membership, "work_order.record", order.site)
-                and (order.assigned_to_id == request.membership.pk or
-                     rbac.has_permission(request.membership, "work_order.dispatch", order.site)))
-            order.allowed_actions = services.allowed_actions(order, request.membership)
-            order.is_overdue = bool(order.due_at and order.due_at < timezone.now()
+                and rbac.has_permission(m, "work_order.record", order.site)
+                and (order.assigned_to_id == m.pk or
+                     rbac.has_permission(m, "work_order.dispatch", order.site)))
+            order.allowed_actions = services.allowed_actions(order, m)
+            order.is_overdue = bool(order.due_at and order.due_at < now
                                     and order.status not in (WorkOrder.Status.CLOSED, WorkOrder.Status.CANCELLED))
-        is_technician = is_technician_membership(request.membership)
-        return render(request, self.template_name, {
-            "page_obj": page_obj, "work_orders": page_obj.object_list, "status_cards": status_cards,
-            "can_assign": rbac.has_permission_anywhere(request.membership, "work_order.assign"),
+        ctx = {
+            "page_obj": page_obj, "work_orders": work_orders, "status_cards": status_cards,
+            "can_assign": rbac.has_permission_anywhere(m, "work_order.assign"),
             "statuses": card_statuses, "priorities": WorkOrder.Priority.choices,
             "work_types": WorkOrder.WorkType.choices, "sites": sites, "assignees": assignees,
             "selected_status": state, "selected_priority": priority, "selected_work_type": work_type,
             "selected_site": site_id, "selected_assignee": assignee_id, "overdue": overdue,
             "selected_source": source, "source_types": WorkOrder.SourceType.distinct_choices(),
-              "selected_ordering": selected_ordering, "q": search,
-              "querystring": query.urlencode(),
-              "has_visible_work_orders": has_visible_work_orders,
-              "can_create": rbac.has_permission_anywhere(request.membership, "work_order.create"),
-              "is_technician": is_technician,
-            "workflow_steps": WORKFLOW_STEPS})
+            "selected_ordering": selected_ordering, "q": search,
+            "querystring": query.urlencode(),
+            "has_visible_work_orders": has_visible_work_orders,
+            "can_create": rbac.has_permission_anywhere(m, "work_order.create"),
+            "is_technician": is_technician,
+            "workflow_steps": WORKFLOW_STEPS,
+        }
+        if cache_key:
+            cacheable_ctx = dict(ctx)
+            cached_page = CachedPageSummary(page_obj, include_items=True)
+            cacheable_ctx["page_obj"] = cached_page
+            cacheable_ctx["work_orders"] = cached_page.object_list
+            read_cache.store_view_cache(cache_key, cacheable_ctx)
+        return render(request, self.template_name, ctx)
 
 
 class MyJobsView(TenantPermissionMixin, View):

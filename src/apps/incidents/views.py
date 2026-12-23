@@ -6,18 +6,19 @@ import logging
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.paginator import Paginator
 from django.db import IntegrityError, models
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.views import View
 
 from apps.assets import selectors as asset_selectors
+from apps.core import read_cache
 from apps.core.exceptions import DomainError
 from apps.rbac import services as rbac
 from apps.sites import selectors as site_selectors
 from apps.sites.views import need, or404
 from apps.ui.mixins import TenantPermissionMixin
+from apps.ui.pagination import CachedPageSummary, KnownCountPaginator
 
 from . import selectors, services
 from .forms import DowntimeForm, EvidenceForm, RequestForm, ServiceRequestCommentForm
@@ -60,39 +61,10 @@ class RequestListView(IncidentBase):
 
     def get(self, request):
         m, org = request.membership, request.organization
-        qs = selectors.filter_requests(selectors.requests_for(m, org), request.GET)
-        page = Paginator(qs, 20).get_page(request.GET.get("page"))
-
-        linked_wo_map = {}
-        from django.apps import apps
-        if apps.is_installed("apps.workorders"):
-            from apps.workorders.models import WorkOrder
-            req_numbers = [r.number for r in page]
-            req_ids = [r.pk for r in page]
-            for wo in WorkOrder.objects.for_organization(org).filter(
-                models.Q(source_request_id__in=req_ids) |
-                models.Q(source_id__in=req_ids) |
-                models.Q(source_reference__in=req_numbers,
-                         source_type__in=(WorkOrder.SourceType.REQUEST, WorkOrder.SourceType.INCIDENT))
-            ).order_by("created_at"):
-                if wo.source_request_id:
-                    linked_wo_map[str(wo.source_request_id)] = wo
-                if wo.source_id:
-                    linked_wo_map[str(wo.source_id)] = wo
-                if wo.source_reference:
-                    linked_wo_map[wo.source_reference] = wo
-
-        for r in page:
-            wo = linked_wo_map.get(str(r.pk)) or linked_wo_map.get(r.number)
-            r.linked_work_order = wo
-            r.can_triage = (r.status == "NEW" and rbac.has_permission(m, "incident.triage", r.site_id))
-            r.can_approve = (r.status == "TRIAGED" and rbac.has_permission(m, "incident.approve", r.site_id))
-            r.can_reject = (r.status == "TRIAGED" and rbac.has_permission(m, "incident.approve", r.site_id))
-            r.can_convert = (
-                r.status == "APPROVED" and
-                rbac.has_permission(m, "work_order.create", r.site_id) and
-                not wo
-            )
+        cache_key, cached_ctx = read_cache.view_cache_key(request, "rc:inc:list", include_user_perm=True)
+        if cached_ctx is not None:
+            cached_ctx["filters"] = request.GET
+            return render(request, "incidents/list.html", cached_ctx)
 
         base_reqs = selectors.requests_for(m, org)
         stats = base_reqs.order_by().aggregate(
@@ -106,12 +78,68 @@ class RequestListView(IncidentBase):
         critical_incidents = stats["critical"] or 0
         closed_incidents = stats["closed"] or 0
 
+        qs = selectors.filter_requests(base_reqs, request.GET)
+        unfiltered = not any(
+            (request.GET.get("status"), request.GET.get("severity"), request.GET.get("kind"),
+             request.GET.get("site"), request.GET.get("q"))
+        )
+        page = KnownCountPaginator(qs, 20, total_count=total_incidents if unfiltered else None).get_page(request.GET.get("page"))
+
+        linked_wo_map = {}
+        from django.apps import apps
+        if apps.is_installed("apps.workorders"):
+            from apps.workorders.models import WorkOrder
+            req_numbers = [r.number for r in page]
+            req_ids = [r.pk for r in page]
+            if req_ids or req_numbers:
+                for wo in WorkOrder.objects.for_organization(org).filter(
+                    models.Q(source_request_id__in=req_ids) |
+                    models.Q(source_id__in=req_ids) |
+                    models.Q(source_reference__in=req_numbers,
+                             source_type__in=(WorkOrder.SourceType.REQUEST, WorkOrder.SourceType.INCIDENT))
+                ).order_by("created_at"):
+                    if wo.source_request_id:
+                        linked_wo_map[str(wo.source_request_id)] = wo
+                    if wo.source_id:
+                        linked_wo_map[str(wo.source_id)] = wo
+                    if wo.source_reference:
+                        linked_wo_map[wo.source_reference] = wo
+
+        for r in page:
+            wo = linked_wo_map.get(str(r.pk)) or linked_wo_map.get(r.number)
+            r.linked_work_order = wo
+            r.can_triage = (r.status == "NEW" and rbac.has_permission(m, "incident.triage", r.site_id))
+            r.can_approve = (r.status == "TRIAGED" and rbac.has_permission(m, "incident.approve", r.site_id))
+            r.can_reject = (r.status == "TRIAGED" and rbac.has_permission(m, "incident.approve", r.site_id))
+            r.can_convert = (
+                r.status == "APPROVED" and
+                rbac.has_permission(m, "work_order.create", r.site_id) and
+                not wo
+            )
+
+        sites = list(site_selectors.sites_for(m, org, "incident.view").order_by("code"))
+        statuses_list = [(s, s.replace("_", " ").title()) for s in WORKFLOW_STATES]
+        can_create = (
+            rbac.has_permission_anywhere(m, "incident.create")
+            or selectors.is_owned_asset_reporter(m)
+        )
+        read_cache.store_view_cache(cache_key, {
+            "page": CachedPageSummary(page, include_items=True),
+            "statuses": statuses_list,
+            "severities": ServiceRequest.Severity.choices,
+            "kinds": ServiceRequest.Kind.choices,
+            "sites": sites,
+            "can_create": can_create,
+            "total_incidents": total_incidents,
+            "open_incidents": open_incidents,
+            "critical_incidents": critical_incidents,
+            "closed_incidents": closed_incidents,
+        })
         return render(request, "incidents/list.html", {
-            "page": page, "filters": request.GET, "statuses": [(s, s.replace("_", " ").title()) for s in WORKFLOW_STATES],
+            "page": page, "filters": request.GET, "statuses": statuses_list,
             "severities": ServiceRequest.Severity.choices, "kinds": ServiceRequest.Kind.choices,
-            "sites": site_selectors.sites_for(m, org, "incident.view").order_by("code"),
-            "can_create": (rbac.has_permission_anywhere(m, "incident.create") or
-                           selectors.is_owned_asset_reporter(m)),
+            "sites": sites,
+            "can_create": can_create,
             "total_incidents": total_incidents,
             "open_incidents": open_incidents,
             "critical_incidents": critical_incidents,

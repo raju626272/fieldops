@@ -8,7 +8,7 @@ from apps.core.exceptions import DomainError, NotFound, PermissionDenied
 from apps.rbac import services as rbac
 from apps.sites.models import Site
 from apps.ui.mixins import TenantPermissionMixin
-from apps.ui.pagination import KnownCountPaginator
+from apps.ui.pagination import CachedPageSummary, KnownCountPaginator
 
 from . import evidence, exports, selectors, services
 
@@ -31,7 +31,38 @@ class AuditListView(TenantPermissionMixin, View):
     required_permission = "audit.view"
 
     def get(self, request):
+        from apps.core import read_cache
+
         m, org = request.membership, request.organization
+        has_filters = any((request.GET.get(k) or "").strip() for k in FILTER_KEYS if k != "sort") or bool(request.GET.get("mutations"))
+        raw_page = (request.GET.get("page") or "1").strip()
+        sort_param = (request.GET.get("sort") or "").strip()
+        list_cache_key = None
+        biz_cache_key = None
+        can_export = rbac.has_permission_anywhere(m, "audit.export")
+
+        if read_cache.is_enabled():
+            try:
+                biz_ver = read_cache.get_org_biz_version(org.pk)
+                biz_cache_key = f"rc:audit:meta:{org.pk}:b{biz_ver}"
+                if not has_filters:
+                    ver_tag = read_cache.scoped_version_tag(org.pk, m.pk, include_audit=True)
+                    manual_audit_ver = read_cache.get_versioned_entry(f"audit:org_ver:{org.pk}") or 0
+                    list_cache_key = (
+                        f"rc:audit:list:{org.pk}:{m.pk}:{ver_tag}:av{manual_audit_ver}:"
+                        f"e{int(can_export)}:s{sort_param}:p{raw_page}"
+                    )
+                    cached_list = read_cache.get_versioned_entry(list_cache_key)
+                    if isinstance(cached_list, dict):
+                        render_ctx = dict(cached_list)
+                        render_ctx["filters"] = request.GET
+                        render_ctx["query"] = request.GET.urlencode()
+                        render_ctx["today_utc"] = timezone.now().date().isoformat()
+                        return render(request, "audit/list.html", render_ctx)
+            except Exception:
+                list_cache_key = None
+                biz_cache_key = None
+
         base = selectors.visible_logs(m, org)
         error = None
         try:
@@ -40,22 +71,46 @@ class AuditListView(TenantPermissionMixin, View):
             messages.error(request, exc.message)
             error, qs = exc.message, base.none()
         metrics = selectors.get_audit_dashboard_metrics(m, org, include_lists=False)
-        has_filters = any((request.GET.get(k) or "").strip() for k in FILTER_KEYS if k != "sort") or bool(request.GET.get("mutations"))
         known_count = None if (error or has_filters) else metrics["total_events"]
         page = KnownCountPaginator(qs, 25, total_count=known_count).get_page(request.GET.get("page"))
-        sites = {s.pk: s.code for s in Site.objects.for_organization(org)}
+
+        sites_and_wos = read_cache.get_versioned_entry(biz_cache_key) if biz_cache_key else None
+        if isinstance(sites_and_wos, tuple) and len(sites_and_wos) == 2:
+            sites, recent_work_orders = sites_and_wos
+        else:
+            sites = {s.pk: s.code for s in Site.objects.for_organization(org)}
+            from apps.workorders.models import WorkOrder
+            recent_work_orders = list(
+                WorkOrder.objects.for_organization(org)
+                .values("pk", "order_number", "title")
+                .order_by("-created_at")[:25]
+            )
+            read_cache.set_versioned_entry(biz_cache_key, (sites, recent_work_orders))
+
         for e in page:
             e.site_code = sites.get(e.site_id, "")
-        from apps.workorders.models import WorkOrder
-        recent_work_orders = list(
-            WorkOrder.objects.for_organization(org)
-            .values("pk", "order_number", "title")
-            .order_by("-created_at")[:25]
-        )
+        entity_type_list = selectors.entity_types(base, membership=m, org=org)
+        sorted_sites = sorted(sites.items(), key=lambda kv: kv[1])
+        categories_list = [(k, v[0]) for k, v in selectors.CATEGORIES.items()]
+
+        if list_cache_key and not error:
+            cacheable_ctx = {
+                "page": CachedPageSummary(page, include_items=True),
+                "categories": categories_list,
+                "entity_types": entity_type_list,
+                "sites": sorted_sites,
+                "can_export": can_export,
+                "error": None,
+                "total_hint": exports.EXPORT_LIMIT,
+                "metrics": metrics,
+                "recent_work_orders": recent_work_orders,
+            }
+            read_cache.set_versioned_entry(list_cache_key, cacheable_ctx)
+
         return render(request, "audit/list.html", {
-            "page": page, "filters": request.GET, "categories": [(k, v[0]) for k, v in selectors.CATEGORIES.items()],
-            "entity_types": selectors.entity_types(base, membership=m, org=org), "sites": sorted(sites.items(), key=lambda kv: kv[1]),
-            "can_export": rbac.has_permission_anywhere(m, "audit.export"), "error": error,
+            "page": page, "filters": request.GET, "categories": categories_list,
+            "entity_types": entity_type_list, "sites": sorted_sites,
+            "can_export": can_export, "error": error,
             "query": request.GET.urlencode(), "total_hint": exports.EXPORT_LIMIT, "metrics": metrics,
             "today_utc": timezone.now().date().isoformat(),
             "recent_work_orders": recent_work_orders})

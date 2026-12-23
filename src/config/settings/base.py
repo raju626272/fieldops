@@ -129,7 +129,7 @@ MIDDLEWARE = [
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
-    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.accounts.middleware.FieldOpsAuthenticationMiddleware",
     "apps.core.middleware.SessionIdleTimeoutMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -304,6 +304,10 @@ CELERY_TASK_ACKS_LATE = True
 CELERY_TASK_TIME_LIMIT = 60 * 10
 CELERY_TIMEZONE = "UTC"
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_BROKER_TRANSPORT_OPTIONS = {
+    "socket_connect_timeout": 2,
+    "socket_timeout": 5,
+}
 CELERY_TASK_DEFAULT_QUEUE = "default"
 CELERY_TASK_ROUTES = {
     "apps.core.tasks.process_integration_events": {"queue": "integrations"},
@@ -472,4 +476,4 @@ LOGGING = {
 
 # --- Read Response & Aggregation Cache --------------------------------------------------------
 READ_CACHE_ENABLED = env_bool("READ_CACHE_ENABLED", bool(REDIS_URL))
-READ_CACHE_TTL = int(env("READ_CACHE_TTL", "25"))
+READ_CACHE_TTL = int(env("READ_CACHE_TTL", "45"))

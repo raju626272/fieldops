@@ -11,12 +11,13 @@ from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 
+from apps.core import read_cache
 from apps.core.exceptions import DomainError
 from apps.rbac import services as rbac
 from apps.sites import selectors as site_selectors
 from apps.sites.views import form_page, need, or404
 from apps.ui.mixins import TenantPermissionMixin
-from apps.ui.pagination import KnownCountPaginator
+from apps.ui.pagination import CachedPageSummary, KnownCountPaginator
 from apps.workorders import selectors as wo_selectors
 
 from . import selectors, services
@@ -172,11 +173,24 @@ class WarehouseListView(InvBase):
 
     def get(self, request):
         m, org = request.membership, request.organization
+        cache_key, cached_ctx = read_cache.view_cache_key(request, "rc:inv:wh", include_user_perm=True)
+        if cached_ctx is not None:
+            cached_ctx["filters"] = request.GET
+            return render(request, "inventory/warehouses.html", cached_ctx)
+
         qs = selectors.filter_warehouses(selectors.warehouses_for(m, org), request.GET)
+        page = Paginator(qs, 25).get_page(request.GET.get("page"))
+        sites = list(site_selectors.sites_for(m, org, PERM_WAREHOUSE_VIEW).order_by("code"))
+        can_manage = rbac.has_permission_anywhere(m, "inventory.warehouse.manage")
+        read_cache.store_view_cache(cache_key, {
+            "page": CachedPageSummary(page, include_items=True),
+            "sites": sites,
+            "can_manage": can_manage,
+        })
         return render(request, "inventory/warehouses.html", {
-            "page": _paged(request, qs), "filters": request.GET,
-            "sites": site_selectors.sites_for(m, org, PERM_WAREHOUSE_VIEW).order_by("code"),
-            "can_manage": rbac.has_permission_anywhere(m, "inventory.warehouse.manage")})
+            "page": page, "filters": request.GET,
+            "sites": sites,
+            "can_manage": can_manage})
 
 
 class WarehouseCreateView(InvBase):
@@ -273,6 +287,11 @@ class WarehouseActiveView(InvBase):
 class StockListView(InvBase):
     def get(self, request):
         m, org = request.membership, request.organization
+        cache_key, cached_ctx = read_cache.view_cache_key(request, "rc:inv:stock", include_user_perm=True)
+        if cached_ctx is not None:
+            cached_ctx["filters"] = request.GET
+            return render(request, "inventory/stock.html", cached_ctx)
+
         base_balances = selectors.balances_for(m, org)
         qs = selectors.filter_balances(base_balances, request.GET)
         warehouses = list(selectors.warehouses_for(m, org).order_by("code"))
@@ -280,15 +299,25 @@ class StockListView(InvBase):
         warehouse_count = len(warehouses)
         has_filters = any((request.GET.get(k) or "").strip() for k in ("q", "warehouse", "part", "site", "low", "in_stock"))
         known_count = None if has_filters else total_items
-
+        page = KnownCountPaginator(qs, 25, total_count=known_count).get_page(request.GET.get("page"))
+        can_receive = rbac.has_permission_anywhere(m, "inventory.receive")
+        can_transfer = rbac.has_permission_anywhere(m, "inventory.transfer")
+        read_cache.store_view_cache(cache_key, {
+            "page": CachedPageSummary(page, include_items=True),
+            "warehouses": warehouses,
+            "total_items": total_items,
+            "warehouse_count": warehouse_count,
+            "can_receive": can_receive,
+            "can_transfer": can_transfer,
+        })
         return render(request, "inventory/stock.html", {
-            "page": KnownCountPaginator(qs, 25, total_count=known_count).get_page(request.GET.get("page")),
+            "page": page,
             "filters": request.GET,
             "warehouses": warehouses,
             "total_items": total_items,
             "warehouse_count": warehouse_count,
-            "can_receive": rbac.has_permission_anywhere(m, "inventory.receive"),
-            "can_transfer": rbac.has_permission_anywhere(m, "inventory.transfer")})
+            "can_receive": can_receive,
+            "can_transfer": can_transfer})
 
 
 class StockDetailView(InvBase):
@@ -442,6 +471,11 @@ class ReservationListView(InvBase):
         params = request.GET.copy()
         if "status" not in request.GET:
             params["status"] = "ACTIVE"
+        cache_key, cached_ctx = read_cache.view_cache_key(request, "rc:inv:res")
+        if cached_ctx is not None:
+            cached_ctx["filters"] = params
+            return render(request, "inventory/reservations.html", cached_ctx)
+
         base_reservations = selectors.reservations_for(m, org)
         qs = selectors.filter_reservations(base_reservations, params)
         warehouses = list(selectors.warehouses_for(m, org).order_by("code"))
@@ -451,16 +485,39 @@ class ReservationListView(InvBase):
             released=Count("id", filter=Q(status=PartReservation.Status.RELEASED)),
             fulfilled=Count("id", filter=Q(status=PartReservation.Status.FULFILLED)),
         )
-
+        total_count = agg["total"] or 0
+        active_count = agg["active"] or 0
+        released_count = agg["released"] or 0
+        fulfilled_count = agg["fulfilled"] or 0
+        has_extra = any((params.get(k) or "").strip() for k in ("warehouse", "part", "work_order", "q"))
+        st = (params.get("status") or "").strip().upper()
+        known_by_status = {
+            "": total_count,
+            "ALL": total_count,
+            "ACTIVE": active_count,
+            "RELEASED": released_count,
+            "FULFILLED": fulfilled_count,
+        }
+        known_count = known_by_status.get(st) if not has_extra else None
+        page = KnownCountPaginator(qs, 25, total_count=known_count).get_page(request.GET.get("page"))
+        read_cache.store_view_cache(cache_key, {
+            "page": CachedPageSummary(page, include_items=True),
+            "statuses": PartReservation.Status.choices,
+            "warehouses": warehouses,
+            "total_count": total_count,
+            "active_count": active_count,
+            "released_count": released_count,
+            "fulfilled_count": fulfilled_count,
+        })
         return render(request, "inventory/reservations.html", {
-            "page": _paged(request, qs),
+            "page": page,
             "filters": params,
             "statuses": PartReservation.Status.choices,
             "warehouses": warehouses,
-            "total_count": agg["total"] or 0,
-            "active_count": agg["active"] or 0,
-            "released_count": agg["released"] or 0,
-            "fulfilled_count": agg["fulfilled"] or 0,
+            "total_count": total_count,
+            "active_count": active_count,
+            "released_count": released_count,
+            "fulfilled_count": fulfilled_count,
         })
 
 
@@ -469,31 +526,51 @@ class PartRequestListView(InvBase):
     crumbs = [("Inventory", "/app/inventory/stock/"), ("Part Requests", None)]
 
     def get(self, request):
+        from django.db.models import Count
+
         m, org = request.membership, request.organization
         params = request.GET.copy()
         status_filter = params.get("status", "PENDING")
         q = (params.get("q") or "").strip()
+        cache_key, cached_ctx = read_cache.view_cache_key(request, "rc:inv:reqs")
+        if cached_ctx is not None:
+            cached_ctx["filters"] = params
+            return render(request, "inventory/requests.html", cached_ctx)
 
         base_lines = selectors.lines_visible(m, org).select_related(
             "part", "work_order", "work_order__site", "requested_by", "warehouse", "reservation"
         )
-
-        total_count = base_lines.count()
-        pending_count = base_lines.filter(status=WorkOrderPart.Status.REQUESTED).count()
-        reserved_count = base_lines.filter(status=WorkOrderPart.Status.RESERVED).count()
-        issued_count = base_lines.filter(status=WorkOrderPart.Status.ISSUED).count()
+        agg = base_lines.order_by().aggregate(
+            total=Count("pk"),
+            pending=Count("pk", filter=Q(status=WorkOrderPart.Status.REQUESTED)),
+            reserved=Count("pk", filter=Q(status=WorkOrderPart.Status.RESERVED)),
+            issued=Count("pk", filter=Q(status=WorkOrderPart.Status.ISSUED)),
+        )
+        total_count = agg["total"] or 0
+        pending_count = agg["pending"] or 0
+        reserved_count = agg["reserved"] or 0
+        issued_count = agg["issued"] or 0
 
         qs = base_lines
         if status_filter == "PENDING":
             qs = qs.filter(status=WorkOrderPart.Status.REQUESTED)
+            known_count = pending_count
         elif status_filter == "RESERVED":
             qs = qs.filter(status=WorkOrderPart.Status.RESERVED)
+            known_count = reserved_count
         elif status_filter == "ISSUED":
             qs = qs.filter(status=WorkOrderPart.Status.ISSUED)
-        elif status_filter and status_filter != "ALL":
+            known_count = issued_count
+        elif status_filter == "ALL":
+            known_count = total_count
+        elif status_filter:
             qs = qs.filter(status=status_filter)
+            known_count = None
+        else:
+            known_count = total_count
 
         if q:
+            known_count = None
             qs = qs.filter(
                 Q(part__part_number__icontains=q)
                 | Q(part__name__icontains=q)
@@ -503,9 +580,19 @@ class PartRequestListView(InvBase):
             )
 
         qs = qs.order_by("-created_at")
-
+        page = KnownCountPaginator(qs, 25, total_count=known_count).get_page(request.GET.get("page"))
+        read_cache.store_view_cache(cache_key, {
+            "page": CachedPageSummary(page, include_items=True),
+            "status_filter": status_filter,
+            "q": q,
+            "total_count": total_count,
+            "pending_count": pending_count,
+            "reserved_count": reserved_count,
+            "issued_count": issued_count,
+            "crumbs": self.crumbs,
+        })
         return render(request, "inventory/requests.html", {
-            "page": _paged(request, qs),
+            "page": page,
             "filters": params,
             "status_filter": status_filter,
             "q": q,
@@ -520,10 +607,22 @@ class PartRequestListView(InvBase):
 class MovementListView(InvBase):
     def get(self, request):
         m, org = request.membership, request.organization
+        cache_key, cached_ctx = read_cache.view_cache_key(request, "rc:inv:moves")
+        if cached_ctx is not None:
+            cached_ctx["filters"] = request.GET
+            return render(request, "inventory/movements.html", cached_ctx)
+
         qs = selectors.filter_movements(selectors.movements_for(m, org), request.GET)
+        page = Paginator(qs, 25).get_page(request.GET.get("page"))
+        warehouses = list(selectors.warehouses_for(m, org).order_by("code"))
+        read_cache.store_view_cache(cache_key, {
+            "page": CachedPageSummary(page, include_items=True),
+            "types": StockMovement.Type.choices,
+            "warehouses": warehouses,
+        })
         return render(request, "inventory/movements.html", {
-            "page": _paged(request, qs), "filters": request.GET, "types": StockMovement.Type.choices,
-            "warehouses": selectors.warehouses_for(m, org).order_by("code")})
+            "page": page, "filters": request.GET, "types": StockMovement.Type.choices,
+            "warehouses": warehouses})
 
 
 # --- work-order material view (M06 integration) ----------------------------------------------------------------------

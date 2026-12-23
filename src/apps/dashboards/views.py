@@ -5,12 +5,14 @@ from typing import Any
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.db.models import F, Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views import View
 
 from apps.assets.models import Asset
+from apps.core import read_cache
 from apps.dashboards import metrics, services
 from apps.incidents.models import ServiceRequest
 from apps.inventory.models import StockBalance, WorkOrderPart
@@ -19,7 +21,7 @@ from apps.rbac import services as rbac
 from apps.sites.models import Site
 from apps.sla.models import SLABreach
 from apps.ui.mixins import TenantPermissionMixin
-from apps.ui.pagination import paginate_dashboard_queryset
+from apps.ui.pagination import CachedPageSummary, paginate_dashboard_queryset
 from apps.ui.utils import is_technician_membership
 from apps.workorders.models import WorkOrder, WorkOrderLabor
 
@@ -129,8 +131,16 @@ class DashboardHubView(TenantPermissionMixin, View):
         to_str = request.GET.get("to")
         start_dt, end_dt = metrics.parse_date_window(from_str, to_str)
 
-        # 3. Permitted Sites Resolution
-        requested_site = request.GET.get("site")
+        # 3. Permitted Sites Resolution / Read Cache Check
+        requested_site = (request.GET.get("site") or "").strip()
+        extra_key = f"{section}:{start_dt.isoformat()}:{end_dt.isoformat()}"
+        hub_cache_key, cached_ctx = read_cache.view_cache_key(
+            request, "rc:dash:hub", include_user_perm=True, extra=extra_key
+        )
+        if cached_ctx is not None:
+            cached_ctx["filter_form"] = AnalyticsHubFilterForm(request.GET)
+            return render(request, self.template_name, cached_ctx)
+
         all_user_sites = metrics.resolve_permitted_sites(
             membership=request.membership,
             organization=request.organization,
@@ -191,7 +201,8 @@ class DashboardHubView(TenantPermissionMixin, View):
                 organization=request.organization,
                 site__in=permitted_sites,
             ).select_related("site", "asset", "assigned_to__user").order_by("-created_at")
-            page_obj, preserved_params = paginate_dashboard_queryset(request, qs, page_param="page", per_page=10)
+            op_total = sum(data["details"]["status_distribution"].values())
+            page_obj, preserved_params = paginate_dashboard_queryset(request, qs, page_param="page", per_page=10, total_count=op_total)
             trace_data["recent_orders"] = list(page_obj)
             trace_data["page_obj"] = page_obj
         elif section == "assets":
@@ -200,7 +211,7 @@ class DashboardHubView(TenantPermissionMixin, View):
                 organization=request.organization,
                 site__in=permitted_sites,
             ).select_related("site", "category").order_by("-created_at")
-            page_obj, preserved_params = paginate_dashboard_queryset(request, qs, page_param="page", per_page=10)
+            page_obj, preserved_params = paginate_dashboard_queryset(request, qs, page_param="page", per_page=10, total_count=data["kpis"]["total_assets"])
             trace_data["recent_assets"] = list(page_obj)
             trace_data["page_obj"] = page_obj
         elif section == "maintenance":
@@ -232,18 +243,21 @@ class DashboardHubView(TenantPermissionMixin, View):
             )
         elif section == "inventory":
             data = metrics.get_inventory_dashboard(request.organization, permitted_sites, start_dt, end_dt)
-            all_balances = StockBalance.objects.filter(
-                organization=request.organization,
-                warehouse__site__in=permitted_sites,
-            ).select_related("part", "warehouse", "warehouse__site")
-            low_stock = []
-            for b in all_balances:
-                try:
-                    if b.is_low:
-                        low_stock.append(b)
-                except Exception:
-                    continue
-            page_obj, preserved_params = paginate_dashboard_queryset(request, low_stock, page_param="page", per_page=10)
+            low_stock_filter = Q(min_level__isnull=False, on_hand__lte=F("min_level") + F("reserved")) | Q(
+                min_level__isnull=True,
+                part__min_stock__isnull=False,
+                on_hand__lte=F("part__min_stock") + F("reserved"),
+            )
+            low_stock_qs = (
+                StockBalance.objects.filter(
+                    organization=request.organization,
+                    warehouse__site__in=permitted_sites,
+                )
+                .filter(low_stock_filter)
+                .select_related("part", "warehouse", "warehouse__site")
+                .order_by("part__part_number", "warehouse__code")
+            )
+            page_obj, preserved_params = paginate_dashboard_queryset(request, low_stock_qs, page_param="page", per_page=10)
             trace_data["low_stock_lines"] = list(page_obj)
             trace_data["page_obj"] = page_obj
             trace_data["pending_parts_requests"] = list(
@@ -309,6 +323,14 @@ class DashboardHubView(TenantPermissionMixin, View):
             "preserved_params": preserved_params,
             "filter_form": filter_form,
         }
+        if hub_cache_key:
+            cacheable_ctx = dict(context)
+            cacheable_ctx.pop("filter_form", None)
+            cached_trace = dict(trace_data)
+            if "page_obj" in cached_trace and cached_trace["page_obj"] is not None:
+                cached_trace["page_obj"] = CachedPageSummary(cached_trace["page_obj"], include_items=True)
+            cacheable_ctx["trace_data"] = cached_trace
+            read_cache.store_view_cache(hub_cache_key, cacheable_ctx)
         return render(request, self.template_name, context)
 
     def _compute_css_bars(self, section: str, details: dict[str, Any]) -> dict[str, Any]:
@@ -443,6 +465,11 @@ class SnapshotListView(TenantPermissionMixin, View):
         filter_form.is_valid()
         sec_filter = filter_form.cleaned_data.get("section")
         type_filter = filter_form.cleaned_data.get("type")
+        cache_key, cached_ctx = read_cache.view_cache_key(request, "rc:dash:snaps")
+        if cached_ctx is not None:
+            cached_ctx["filter_form"] = filter_form
+            return render(request, self.template_name, cached_ctx)
+
         qs = services.get_snapshot_history(
             request.organization,
             snapshot_type=type_filter,
@@ -450,6 +477,16 @@ class SnapshotListView(TenantPermissionMixin, View):
             limit=None,
         )
         page, preserved_params = paginate_dashboard_queryset(request, qs, page_param="page", per_page=20)
+        cached_page = CachedPageSummary(page, include_items=True)
+        read_cache.store_view_cache(cache_key, {
+            "page": cached_page,
+            "snapshots": cached_page.object_list,
+            "sections": ReportSnapshot.Section.choices,
+            "types": ReportSnapshot.SnapshotType.choices,
+            "selected_section": sec_filter,
+            "selected_type": type_filter,
+            "preserved_params": preserved_params,
+        })
         return render(
             request,
             self.template_name,

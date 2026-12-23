@@ -194,10 +194,20 @@ class RequestListView(LoginRequiredMixin, View):
         return super().dispatch(request, *args, **kwargs)
 
     def get(self, request):
-        qs = selectors.client_requests_for(request.membership)
+        from apps.core import read_cache
+        from apps.ui.pagination import CachedPageSummary
 
         state_filter = request.GET.get("state", "").strip().lower()
         status_filter = request.GET.get("status", "").strip().upper()
+        search_query = request.GET.get("q", "").strip()
+        cache_key, cached_ctx = read_cache.view_cache_key(request, "rc:portal:reqs")
+        if cached_ctx is not None:
+            cached_ctx["account"] = self.account
+            cached_ctx["company_name"] = self.account.company_name or request.organization.name
+            cached_ctx["org"] = request.organization
+            return render(request, "portal/requests_list.html", cached_ctx)
+
+        qs = selectors.client_requests_for(request.membership)
         state_map = {
             "open": ["NEW", "TRIAGED", "APPROVED"],
             "in_progress": ["WORK_ORDER_CREATED", "IN_SERVICE", "IN_PROGRESS"],
@@ -209,12 +219,19 @@ class RequestListView(LoginRequiredMixin, View):
         elif state_filter in state_map:
             qs = qs.filter(status__in=state_map[state_filter])
 
-        search_query = request.GET.get("q", "").strip()
         if search_query:
             qs = qs.filter(Q(title__icontains=search_query) | Q(number__icontains=search_query))
 
         paginator = Paginator(qs, 15)
         page_obj = paginator.get_page(request.GET.get("page"))
+
+        read_cache.store_view_cache(cache_key, {
+            "page_obj": CachedPageSummary(page_obj, include_items=True),
+            "status_filter": status_filter,
+            "state_filter": state_filter,
+            "search_query": search_query,
+            "statuses": ServiceRequest.Status.choices,
+        })
 
         return render(
             request,
