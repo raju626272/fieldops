@@ -7,7 +7,7 @@ Part of **FieldOps Nexus ERP** (`HPE-PRD-2026-FOPS02`). Provides field technicia
 ## 1. Responsibilities & Core Architecture
 
 * **My Jobs & Execution Drawer (`selectors.py`, `views.py`, `api_views.py`):** Filters assigned work orders cleanly (`my_jobs`) and computes daily capacity summaries (`daily_capacity_summary`) against `TechnicianProfile` & `Shift` schedules.
-* **Authoritative Delegation (`services.py`):** Job actions (`start_job`, `pause_job`, `resume_job`, `complete_job`, `complete_job_with_signoff`, `consume_job_part`, `return_job_part`, `record_job_labor`, `record_job_material`, `upload_job_evidence`) orchestrate M06/M08/M09/M02 services without creating a duplicate work-order state machine (`D-041`).
+* **Delegation (`services.py`):** Job actions (`start_job`, `pause_job`, `resume_job`, `complete_job`, `complete_job_with_signoff`, `consume_job_part`, `return_job_part`, `record_job_labor`, `record_job_material`, `upload_job_evidence`) call M06/M08/M09/M02 services without creating a second work-order state machine (`D-041`).
 * **Travel, Notes & Rosters (`models.py`):** Owns `TravelLog`, append-only `WorkNote`, workspace `Shift`, and `TechnicianProfile` availability/shift eligibility checks.
 
 ---

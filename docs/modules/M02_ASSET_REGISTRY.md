@@ -37,7 +37,7 @@ purchase/commission dates, Site/Zone, owner, warranty reference, status,
 documents, notes and audit-related fields where supported.
 4. Lifecycle
 Confirmed broad lifecycle:
-ACTIVE → UNDER_MAINTENANCE → OUT_OF_SERVICE → ACTIVE / RETIRED / DISPOSED
+ACTIVE -> UNDER_MAINTENANCE -> OUT_OF_SERVICE -> ACTIVE / RETIRED / DISPOSED
 Statuses: - ACTIVE - UNDER_MAINTENANCE - OUT_OF_SERVICE -
 RETIRED - DISPOSED
 The complete transition matrix remains subject to HPE/team-lead

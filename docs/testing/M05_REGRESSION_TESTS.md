@@ -2,7 +2,7 @@
 
 **Module:** M05 Incident / Breakdown (failure reporting, severity, photos/files, asset linkage, downtime start/end, service impact)
 
-**Environment:** Python 3.13.14, Django 5.2.17, pytest 9.1.1, PostgreSQL 16.15 (Docker test container; dedicated test_* DB created by pytest). Branch dev @ 3a5899c plus the M05 commits. Run date 2026-10-06.
+**Environment:** Historical run: Python 3.13.14, Django 5.2.17, pytest 9.1.1, PostgreSQL 16.15 (current repo stack: Python 3.12, Django 5.2.20, DRF 3.18.3, PostgreSQL 16) (Docker test container; dedicated test_* DB created by pytest). Branch dev @ 3a5899c plus the M05 commits. Run date 2026-10-06.
 
 **Scope:** Full suite on current dev plus this module, run after the latest merge (PR #6 asset-hierarchy) to prove nothing regressed.
 

@@ -6,7 +6,7 @@ Part of **FieldOps Nexus ERP** (`HPE-PRD-2026-FOPS02`). Owns physical equipment 
 
 ## 1. Responsibilities & Core Architecture
 
-* **Asset Lifecycle (`workflow.py`, `services.py`):** Validated transitions `ACTIVE` $\leftrightarrow$ `UNDER_MAINTENANCE` $\rightarrow$ `OUT_OF_SERVICE` $\rightarrow$ `RETIRED` / `DISPOSED`. Automatic work-order coupling via `on_work_order_started` and `on_work_order_closed` moves active assets under maintenance and restores them only when no concurrent live work orders remain (`D-058`).
+* **Asset Lifecycle (`workflow.py`, `services.py`):** Validated transitions `ACTIVE` $\leftrightarrow$ `UNDER_MAINTENANCE` -> `OUT_OF_SERVICE` -> `RETIRED` / `DISPOSED`. Automatic work-order coupling via `on_work_order_started` and `on_work_order_closed` moves active assets under maintenance and restores them only when no concurrent live work orders remain (`D-058`).
 * **Custom Category Attributes (`attributes.py`):** Per-organization `AssetCategory.attribute_definitions` (`text`, `number`, `date`, `choice`) validated server-side into `Asset.attributes`.
 * **Equipment Hierarchy (`hierarchy.py`, `health.py`):** `AssetComponent` forest (`ASSEMBLY`, `COMPONENT`, `REPLACEABLE_PART`) with cycle protection, max depth 8, same-org/same-site enforcement, advisory locking, and batched subtree health rollups.
 * **Meters & History:** Monotonic `AssetMeterReading` counters driving meter-based PM schedules (M04), `AssetDocument` attachments via `apps.files`, and append-only `AssetStatusHistory` / `AssetLocationHistory`.

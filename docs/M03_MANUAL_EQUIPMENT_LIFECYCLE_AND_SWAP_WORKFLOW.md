@@ -127,7 +127,7 @@ Becomes standalone asset                                      Inherits position 
 2. **Dispatching a Work Order:**
    - The supervisor reviews the incident and clicks **`Create Work Order`**.
    - The work order automatically inherits the full machine location path:  
-     **`Chiller 01 › Compressor › Magnetic Bearing`**
+**`Chiller 01 › Compressor › Magnetic Bearing`**
    - The supervisor assigns the job to a field technician.
 3. **On-Site Mobile Scanning:**
    - The technician walks up to the physical machine on the factory floor.

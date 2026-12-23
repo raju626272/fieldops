@@ -3,17 +3,17 @@
 **Project:** FieldOps Nexus ERP (`HPE-PRD-2026-FOPS02`)  
 **Module Name:** M14 — Operational Dashboards API (`apps.dashboards.api_views`, `apps.dashboards.api_urls`)  
 **Audit Scope:** Live Headless REST API Endpoints, JWT Token Authentication, Multi-Tenant Boundary Gates, Query Filtering, and Response Payloads  
-**Target Host Environment:** Live Docker Container (`fieldops_nexus_internal-web-1` / Nginx `http://localhost:8080`)  
+**Target Host Environment:** Live Docker Container (`web` / Nginx `http://localhost:8080`)  
 **Database:** PostgreSQL 16 (`fieldops` transactional database)  
 **Lead QA Reviewer:** QA Engineering Lead  
 **Execution Timestamp:** 2026-10-13 15:55:00 UTC  
-**Overall API Test Verdict:** 🟢 **ALL TESTS PASSED (100% PASS RATE)**  
+**Overall API Test Verdict:****ALL TESTS PASSED (100% PASS RATE)**
 
 ---
 
-## 1. Executive Summary
+## 1. Summary
 
-This report delivers the comprehensive REST API test verification for **Module M14: Operational Dashboards**. The API layer provides a secure, high-performance interface powering field applications, external management integrations, and mobile dashboard views.
+This report delivers the full REST API test verification for **Module M14: Operational Dashboards**. The API layer provides a secure, high-performance interface powering field applications, external management integrations, and mobile dashboard views.
 
 Testing rigorously validates all operational endpoints, JWT token authentication, multi-tenant privacy boundaries, query filters (`site`, `from`, `to`), error envelopes, and sub-millisecond calculation speeds.
 
@@ -30,21 +30,21 @@ Testing rigorously validates all operational endpoints, JWT token authentication
 
 | Test ID | HTTP Method & Path | Query Params & Auth | Status Code | Latency | Expected Result | Actual Result | Status |
 | :---: | :--- | :--- | :---: | :---: | :--- | :--- | :---: |
-| **API-01** | `GET /api/v1/dashboards/` | Bearer JWT (Admin) | `200 OK` | 350.3 ms | Returns catalog of 9 KPI definitions with formulas and units | Full JSON catalog returned with all formulas | 🟢 **PASS** |
-| **API-02** | `GET /api/v1/dashboards/operations/` | Bearer JWT (Admin) | `200 OK` | 173.2 ms | Returns live operations metrics, open WOs, downtime, and SLA breaches | Real operational numbers returned accurately | 🟢 **PASS** |
-| **API-03** | `GET /api/v1/dashboards/assets/` | Bearer JWT (Admin) | `200 OK` | 25.2 ms | Returns machine counts, active assets, downtime hours, and MTBF | Asset health metrics returned with breakdown | 🟢 **PASS** |
-| **API-04** | `GET /api/v1/dashboards/maintenance/` | Bearer JWT (Admin) | `200 OK` | 18.1 ms | Returns PM compliance %, scheduled PMs, and workload mix | Maintenance compliance metrics returned | 🟢 **PASS** |
-| **API-05** | `GET /api/v1/dashboards/service/` | Bearer JWT (Admin) | `200 OK` | 35.7 ms | Returns open incident requests, new requests, and SLA breaches | Incident and SLA breach counters returned | 🟢 **PASS** |
-| **API-06** | `GET /api/v1/dashboards/inventory/` | Bearer JWT (Admin) | `200 OK` | 46.0 ms | Returns stock line count, low stock alert items, and net parts consumed | Inventory numbers returned with net ledger units | 🟢 **PASS** |
-| **API-07** | `GET /api/v1/dashboards/my-work/` | Bearer JWT (Technician)| `200 OK` | 24.1 ms | Returns technician's personal assigned jobs and logged hours | Personal cockpit numbers returned | 🟢 **PASS** |
-| **API-08** | `GET /api/v1/dashboards/operations/` | `?from=2026-09-01&to=2026-09-30` | `200 OK` | 33.9 ms | Calculates metrics filtered strictly to September 2026 UTC window | Windowed calculations filtered accurately | 🟢 **PASS** |
-| **API-09** | `GET /api/v1/dashboards/operations/` | `?site=BLR-DC-01` | `200 OK` | 31.8 ms | Calculates metrics scoped strictly to Bengaluru Data Center | Metrics scoped strictly to authorized site | 🟢 **PASS** |
-| **API-10** | `GET /api/v1/dashboards/operations/` | `?site={foreign_uuid}` | `403 Forbidden` | 13.7 ms | Intercepts attempt to access external plant location | Blocked with HTTP 403 Forbidden | 🟢 **PASS** |
-| **API-11** | `GET /api/v1/dashboards/` | None (Anonymous) | `401 Unauthorized`| 14.9 ms | Blocks unauthenticated request with JWT challenge | Blocked with HTTP 401 Unauthorized | 🟢 **PASS** |
-| **API-12** | `GET /api/v1/dashboards/` | Bearer JWT (Technician)| `403 Forbidden` | 13.0 ms | Blocks technician lacking `report.view` permission | Blocked with HTTP 403 Forbidden | 🟢 **PASS** |
-| **API-13** | `GET /api/v1/dashboards/unknown_sec/` | Bearer JWT (Admin) | `400 Bad Request` | 5.5 ms | Validates section name against registered sections list | Blocked with HTTP 400 Bad Request | 🟢 **PASS** |
-| **API-14** | `GET /api/v1/dashboards/operations/` | Ambiguous Tenant (No Header)| `403 Forbidden` | 4.0 ms | Intercepts ambiguous tenant context when user has multi-tenancy | Blocked with HTTP 403 Forbidden | 🟢 **PASS** |
-| **API-15** | `GET /api/v1/dashboards/operations/` | Bearer JWT (Tenant B) | `200 OK` | 37.0 ms | Tenant B query must return strictly 0 records from Tenant A | Complete tenant data isolation verified | 🟢 **PASS** |
+| **API-01** | `GET /api/v1/dashboards/` | Bearer JWT (Admin) | `200 OK` | 350.3 ms | Returns catalog of 9 KPI definitions with formulas and units | Full JSON catalog returned with all formulas | PASS |
+| **API-02** | `GET /api/v1/dashboards/operations/` | Bearer JWT (Admin) | `200 OK` | 173.2 ms | Returns live operations metrics, open WOs, downtime, and SLA breaches | Real operational numbers returned accurately | PASS |
+| **API-03** | `GET /api/v1/dashboards/assets/` | Bearer JWT (Admin) | `200 OK` | 25.2 ms | Returns machine counts, active assets, downtime hours, and MTBF | Asset health metrics returned with breakdown | PASS |
+| **API-04** | `GET /api/v1/dashboards/maintenance/` | Bearer JWT (Admin) | `200 OK` | 18.1 ms | Returns PM compliance %, scheduled PMs, and workload mix | Maintenance compliance metrics returned | PASS |
+| **API-05** | `GET /api/v1/dashboards/service/` | Bearer JWT (Admin) | `200 OK` | 35.7 ms | Returns open incident requests, new requests, and SLA breaches | Incident and SLA breach counters returned | PASS |
+| **API-06** | `GET /api/v1/dashboards/inventory/` | Bearer JWT (Admin) | `200 OK` | 46.0 ms | Returns stock line count, low stock alert items, and net parts consumed | Inventory numbers returned with net ledger units | PASS |
+| **API-07** | `GET /api/v1/dashboards/my-work/` | Bearer JWT (Technician)| `200 OK` | 24.1 ms | Returns technician's personal assigned jobs and logged hours | Personal cockpit numbers returned | PASS |
+| **API-08** | `GET /api/v1/dashboards/operations/` | `?from=2026-09-01&to=2026-09-30` | `200 OK` | 33.9 ms | Calculates metrics filtered strictly to September 2026 UTC window | Windowed calculations filtered accurately | PASS |
+| **API-09** | `GET /api/v1/dashboards/operations/` | `?site=BLR-DC-01` | `200 OK` | 31.8 ms | Calculates metrics scoped strictly to Bengaluru Data Center | Metrics scoped strictly to authorized site | PASS |
+| **API-10** | `GET /api/v1/dashboards/operations/` | `?site={foreign_uuid}` | `403 Forbidden` | 13.7 ms | Intercepts attempt to access external plant location | Blocked with HTTP 403 Forbidden | PASS |
+| **API-11** | `GET /api/v1/dashboards/` | None (Anonymous) | `401 Unauthorized`| 14.9 ms | Blocks unauthenticated request with JWT challenge | Blocked with HTTP 401 Unauthorized | PASS |
+| **API-12** | `GET /api/v1/dashboards/` | Bearer JWT (Technician)| `403 Forbidden` | 13.0 ms | Blocks technician lacking `report.view` permission | Blocked with HTTP 403 Forbidden | PASS |
+| **API-13** | `GET /api/v1/dashboards/unknown_sec/` | Bearer JWT (Admin) | `400 Bad Request` | 5.5 ms | Validates section name against registered sections list | Blocked with HTTP 400 Bad Request | PASS |
+| **API-14** | `GET /api/v1/dashboards/operations/` | Ambiguous Tenant (No Header)| `403 Forbidden` | 4.0 ms | Intercepts ambiguous tenant context when user has multi-tenancy | Blocked with HTTP 403 Forbidden | PASS |
+| **API-15** | `GET /api/v1/dashboards/operations/` | Bearer JWT (Tenant B) | `200 OK` | 37.0 ms | Tenant B query must return strictly 0 records from Tenant A | Complete tenant data isolation verified | PASS |
 
 ---
 
@@ -86,7 +86,7 @@ curl -X GET "http://localhost:8080/api/v1/dashboards/" \
       "name": "Mean Time Between Failures (MTBF)",
       "section": "assets",
       "unit": "hours",
-      "formula": "(assets in scope × window hours - downtime hours) / failures started in the window",
+      "formula": "(assets in scope x window hours - downtime hours) / failures started in the window",
       "description": "Average operating hours of machinery between breakdown incidents.",
       "source": "M02 Assets & M05 Incidents",
       "is_snapshot": false
@@ -122,7 +122,7 @@ curl -X GET "http://localhost:8080/api/v1/dashboards/" \
       "name": "Technician Utilization",
       "section": "operations",
       "unit": "%",
-      "formula": "(logged labor hours in window) / (active technicians × work days × 8 hours) × 100",
+      "formula": "(logged labor hours in window) / (active technicians x work days x 8 hours) x 100",
       "description": "Percentage of standard 8-hour workday capacity committed to productive job labor.",
       "source": "M06 Work Orders (WorkOrderLabor) & M07 Workspace",
       "is_snapshot": false
@@ -131,7 +131,7 @@ curl -X GET "http://localhost:8080/api/v1/dashboards/" \
       "name": "Preventive Maintenance Compliance",
       "section": "maintenance",
       "unit": "%",
-      "formula": "on_time_pm / (on_time_pm + late_pm + missed_pm) × 100",
+      "formula": "on_time_pm / (on_time_pm + late_pm + missed_pm) x 100",
       "description": "Percentage of scheduled preventive maintenance jobs completed on or before due date.",
       "source": "M04 & M06 Preventive Work Orders",
       "is_snapshot": false

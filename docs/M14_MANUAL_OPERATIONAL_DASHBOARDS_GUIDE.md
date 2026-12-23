@@ -124,8 +124,8 @@ Field engineers don't need to see factory-wide financial budgets or plant-wide t
 
 ```
 ┌────────────────────────────────────────────────────────┐
-│  My Assigned Jobs: 4      |  Currently In Progress: 1  │
-│  Logged Labor Today: 6.5h |  Shift Utilization: 81%   │
+│  My Assigned Jobs: 4      | Currently In Progress: 1  │
+│  Logged Labor Today: 6.5h | Shift Utilization: 81%   │
 └────────────────────────────────────────────────────────┘
 ```
 

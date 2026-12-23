@@ -4,7 +4,7 @@ This document provides the complete, step-by-step workflow covering the entire a
 
 ---
 
-## 📑 Table of Contents
+## Table of Contents
 1. [Core Terminology & Mental Model](#1-core-terminology--mental-model)
 2. [End-to-End Workflow Architecture Map](#2-end-to-end-workflow-architecture-map)
 3. [Phase 1: Asset Creation & Registration (M02)](#3-phase-1-asset-creation--registration-m02)
@@ -36,42 +36,42 @@ This document provides the complete, step-by-step workflow covering the entire a
 
 ```
   +----------------------------------------------------------------------------------------------------+
-  |                                 PHASE 1: ASSET REGISTRATION (M02)                                  |
-  |  1. Register Root Machine (e.g. AHU-01) at Site A                                                  |
-  |  2. Register Sub-Items (e.g. Fan Section, Motor, HEPA Filter) at Site A                            |
-  |  3. Set Initial Status (DRAFT -> ACTIVE / COMMISSIONED)                                            |
+  | PHASE 1: ASSET REGISTRATION (M02)                                  |
+  | 1. Register Root Machine (e.g. AHU-01) at Site A                                                  |
+  | 2. Register Sub-Items (e.g. Fan Section, Motor, HEPA Filter) at Site A                            |
+  | 3. Set Initial Status (DRAFT -> ACTIVE / COMMISSIONED)                                            |
   +----------------------------------------------------------------------------------------------------+
                                                    |
                                                    v
   +----------------------------------------------------------------------------------------------------+
-  |                                 PHASE 2: BUILD HIERARCHY TREE (M03)                                |
-  |  Option A: Attach existing assets via Detail > Hierarchy Tab ('Attach Child Component')           |
-  |  Option B: Register brand-new child directly under parent ('Register brand new child asset')       |
-  |  Define Relationship Type (ASSEMBLY, COMPONENT, REPLACEABLE_PART), Quantity & Part Number          |
+  | PHASE 2: BUILD HIERARCHY TREE (M03)                                |
+  | Option A: Attach existing assets via Detail > Hierarchy Tab ('Attach Child Component')           |
+  | Option B: Register brand-new child directly under parent ('Register brand new child asset')       |
+  | Define Relationship Type (ASSEMBLY, COMPONENT, REPLACEABLE_PART), Quantity & Part Number          |
   +----------------------------------------------------------------------------------------------------+
                                                    |
                                                    v
   +----------------------------------------------------------------------------------------------------+
-  |                                 PHASE 3: INSPECT & VERIFY HIERARCHY                                |
-  |  • Hierarchy Hub (/app/assets/hierarchy/): KPI cards, Root selector, Interactive Tree             |
-  |  • Tree Features: Expand/Collapse ▼, Role badges, Copy Part #, Parts Catalog link, Quick View ℹ   |
+  | PHASE 3: INSPECT & VERIFY HIERARCHY                                |
+  | • Hierarchy Hub (/app/assets/hierarchy/): KPI cards, Root selector, Interactive Tree             |
+  | • Tree Features: Expand/Collapse ▼, Role badges, Copy Part #, Parts Catalog link, Quick View ℹ   |
   +----------------------------------------------------------------------------------------------------+
                                                    |
                                                    v
   +----------------------------------------------------------------------------------------------------+
-  |                                 PHASE 4: LIFECYCLE & MAINTENANCE ACTIONS                            |
-  |  • Move / Re-parent component to a new machine                                                     |
-  |  • Edit relationship settings (Quantity, Part Number, Notes)                                       |
-  |  • Replace / Swap worn-out part with a fresh replacement asset                                     |
-  |  • Detach component safely (asset record preserved in Registry)                                   |
+  | PHASE 4: LIFECYCLE & MAINTENANCE ACTIONS                            |
+  | • Move / Re-parent component to a new machine                                                     |
+  | • Edit relationship settings (Quantity, Part Number, Notes)                                       |
+  | • Replace / Swap worn-out part with a fresh replacement asset                                     |
+  | • Detach component safely (asset record preserved in Registry)                                   |
   +----------------------------------------------------------------------------------------------------+
                                                    |
                                                    v
   +----------------------------------------------------------------------------------------------------+
-  |                              PHASE 5: DOWNSTREAM ERP CROSS-MODULE INTEGRATIONS                      |
-  |  • Work Orders (M06) & Incidents (M05): Upstream Machine Breadcrumbs (ROOT › SUB › COMPONENT)      |
-  |  • Inventory (M09): 1-Click Part Number Bridge to Warehouse Spares Catalog                         |
-  |  • Global Component Master List (/app/assets/components/): Search, Filter & CSV Export            |
+  | PHASE 5: DOWNSTREAM ERP CROSS-MODULE INTEGRATIONS                      |
+  | • Work Orders (M06) & Incidents (M05): Upstream Machine Breadcrumbs (ROOT › SUB › COMPONENT)      |
+  | • Inventory (M09): 1-Click Part Number Bridge to Warehouse Spares Catalog                         |
+  | • Global Component Master List (/app/assets/components/): Search, Filter & CSV Export            |
   +----------------------------------------------------------------------------------------------------+
 ```
 
@@ -92,7 +92,7 @@ We will register a 4-level equipment structure located at the **Austin Plant (`A
 
 ### Step 1.1: Register the Root Machine (`AHU-MAIN-01`)
 1. Log in to FieldOps Nexus (`http://localhost:8080/accounts/login/`) as `admin@demo.local` (`FieldOps-Dev-2026!`).
-2. Go to **Assets** $\rightarrow$ **Asset Registry** (`/app/assets/`) and click **`+ Register Asset`** (or go to `/app/assets/new/`).
+2. Go to **Assets** -> **Asset Registry** (`/app/assets/`) and click **`+ Register Asset`** (or go to `/app/assets/new/`).
 3. Fill out the form:
    - **Asset Tag:** `AHU-MAIN-01`
    - **Name:** `Primary Cleanroom Air Handling Unit`
@@ -172,7 +172,7 @@ AHU-MAIN-01 (Root Assembly)
 You can also register brand-new assets directly into the hierarchy without registering them first:
 1. On any parent asset's **Hierarchy** tab, click **`+ Register brand new child asset`** at the bottom of the right panel.
 2. Fill in the asset details and the **Hierarchy Relationship to Parent** section in one single screen.
-3. Click **Save Asset** $\rightarrow$ It is created and linked in one atomic step.
+3. Click **Save Asset** -> It is created and linked in one atomic step.
 
 ---
 
@@ -180,7 +180,7 @@ You can also register brand-new assets directly into the hierarchy without regis
 
 ### Goal: Inspect the complete tree structure, KPIs, and interactive controls.
 
-**Page URL:** `/app/assets/hierarchy/` (or via top navbar **Assets** $\rightarrow$ **Hierarchy Hub**)
+**Page URL:** `/app/assets/hierarchy/` (or via top navbar **Assets** -> **Hierarchy Hub**)
 
 1. **Verify KPI Summary Cards:**
    - **Root Assemblies:** Increases by 1 (`AHU-MAIN-01` is now recognized as a root).
@@ -196,8 +196,8 @@ You can also register brand-new assets directly into the hierarchy without regis
      - `Component` (Package icon) on `AHU-DRV-MTR`
      - `Replaceable Part` (Refresh icon) on `AHU-HEPA-FLTR`
    - **Part Number Pills:**
-     - On `AHU-HEPA-FLTR`, click **`📋 Part # FLTR-HEPA-200`** $\rightarrow$ Verify clipboard copy notification.
-     - Click the **`↗` (external link icon)** $\rightarrow$ Verify it opens the Inventory Parts Catalog filtered to that part.
+     - On `AHU-HEPA-FLTR`, click **` Part # FLTR-HEPA-200`** -> Verify clipboard copy notification.
+     - Click the **`↗` (external link icon)** -> Verify it opens the Inventory Parts Catalog filtered to that part.
    - **Quick Inspection Modal:**
      - Click the **`ℹ` (info icon)** on any tree node.
      - Verify the modal pop-up displays technical specs, serial number, site, parent link, and child components.
@@ -213,16 +213,16 @@ You can also register brand-new assets directly into the hierarchy without regis
 ---
 
 ### Step 4.1: Edit Relationship Settings
-1. Open the child asset `AHU-HEPA-FLTR` $\rightarrow$ click **Hierarchy** tab.
+1. Open the child asset `AHU-HEPA-FLTR` -> click **Hierarchy** tab.
 2. In the right panel under **Parent Asset**, click the **`Edit relationship settings`** accordion.
 3. Change **Quantity** from `2` to `4` and update **Notes** to *"Upgraded to 4-stage filter set"*.
 4. Click **Save changes**.
-5. **Verify:** The parent summary card and tree view update immediately to show `×4`.
+5. **Verify:** The parent summary card and tree view update immediately to show `x4`.
 
 ---
 
 ### Step 4.2: Move / Re-Parent a Component
-1. Open `AHU-DRV-MTR` $\rightarrow$ click **Hierarchy** tab.
+1. Open `AHU-DRV-MTR` -> click **Hierarchy** tab.
 2. Under the **Parent Asset** card, locate the **"Move to new parent:"** section.
 3. In the dropdown, select `AHU-MAIN-01` instead of `AHU-FAN-SECT`.
 4. Click the **Move** button.
@@ -231,7 +231,7 @@ You can also register brand-new assets directly into the hierarchy without regis
 ---
 
 ### Step 4.3: Atomic Part Replacement (Swap)
-1. On an installed part (e.g. `AHU-HEPA-FLTR`), click `•••` $\rightarrow$ **Replace Part / Swap** (or use the replace action).
+1. On an installed part (e.g. `AHU-HEPA-FLTR`), click `•••` -> **Replace Part / Swap** (or use the replace action).
 2. Select a fresh replacement asset from inventory.
 3. Submit the replacement.
 4. **Verify:** The old asset is detached and the new replacement asset is installed in its exact hierarchy slot in a single transaction.
@@ -239,12 +239,12 @@ You can also register brand-new assets directly into the hierarchy without regis
 ---
 
 ### Step 4.4: Detach a Component
-1. Open `AHU-HEPA-FLTR` $\rightarrow$ **Hierarchy** tab.
+1. Open `AHU-HEPA-FLTR` -> **Hierarchy** tab.
 2. Click the red **`Detach from parent`** button.
 3. Confirm the browser dialog: *"Detach AHU-HEPA-FLTR from AHU-MAIN-01? The asset itself is kept."*
 4. **Verify:**
    - The child link is removed from the hierarchy tree.
-   - Go to **Asset Registry** (`/app/assets/`) $\rightarrow$ Confirm `AHU-HEPA-FLTR` is still in the database as an active standalone asset.
+   - Go to **Asset Registry** (`/app/assets/`) -> Confirm `AHU-HEPA-FLTR` is still in the database as an active standalone asset.
 
 ---
 
@@ -254,11 +254,11 @@ You can also register brand-new assets directly into the hierarchy without regis
 
 | Test Case | Action to Perform | Expected Result |
 | :--- | :--- | :--- |
-| **1. Self-Parenting** | Open `AHU-MAIN-01` $\rightarrow$ Hierarchy tab $\rightarrow$ select `AHU-MAIN-01` in the **Child Asset** dropdown $\rightarrow$ Click Add. | ❌ Red alert banner: `Cannot attach an asset as a child of itself.` |
-| **2. Direct Loop ($A \to B \to A$)** | With `AHU-FAN-SECT` as child of `AHU-MAIN-01`, open `AHU-FAN-SECT` and try attaching `AHU-MAIN-01` as its child. | ❌ Red alert banner: `Hierarchy cycle detected: child is already an ancestor of parent.` |
-| **3. Cross-Site Isolation** | Create an asset at `DFW-01` (Dallas) and try attaching it to `AHU-MAIN-01` at `ATX-01` (Austin). | ❌ Red alert banner: `Asset and child must belong to the same physical site.` |
-| **4. Retired Parent Guardrail** | Transition an asset status to `RETIRED` or `DISPOSED`, then try attaching a child to it. | ❌ Red alert banner: `Cannot attach components to a retired or disposed asset.` |
-| **5. Invalid Quantity** | In the Attach Component form, enter `0` or `-2` in the **Quantity** field. | ❌ Form field error: `Ensure this value is greater than or equal to 1.` |
+| **1. Self-Parenting** | Open `AHU-MAIN-01` -> Hierarchy tab -> select `AHU-MAIN-01` in the **Child Asset** dropdown -> Click Add. | FAIL Red alert banner: `Cannot attach an asset as a child of itself.` |
+| **2. Direct Loop ($A \to B \to A$)** | With `AHU-FAN-SECT` as child of `AHU-MAIN-01`, open `AHU-FAN-SECT` and try attaching `AHU-MAIN-01` as its child. | FAIL Red alert banner: `Hierarchy cycle detected: child is already an ancestor of parent.` |
+| **3. Cross-Site Isolation** | Create an asset at `DFW-01` (Dallas) and try attaching it to `AHU-MAIN-01` at `ATX-01` (Austin). | FAIL Red alert banner: `Asset and child must belong to the same physical site.` |
+| **4. Retired Parent Guardrail** | Transition an asset status to `RETIRED` or `DISPOSED`, then try attaching a child to it. | FAIL Red alert banner: `Cannot attach components to a retired or disposed asset.` |
+| **5. Invalid Quantity** | In the Attach Component form, enter `0` or `-2` in the **Quantity** field. | FAIL Form field error: `Ensure this value is greater than or equal to 1.` |
 
 ---
 
@@ -267,12 +267,12 @@ You can also register brand-new assets directly into the hierarchy without regis
 ---
 
 ### 8.1 Upstream Lineage in Work Orders (M06) & Incidents (M05)
-1. Go to **Work Orders** (`/app/work-orders/`) $\rightarrow$ Click **`+ New Work Order`**.
+1. Go to **Work Orders** (`/app/work-orders/`) -> Click **`+ New Work Order`**.
 2. Select the nested component `AHU-DRV-MTR` as the target asset.
 3. Save and open the Work Order detail page.
 4. **Verify Header & Job Card:**
    $$\text{Machine Path: } \mathbf{AHU\text{-}MAIN\text{-}01} \ \mathbf{›} \ \mathbf{AHU\text{-}FAN\text{-}SECT} \ \mathbf{›} \ \mathbf{AHU\text{-}DRV\text{-}MTR}$$
-5. Click on `AHU-MAIN-01` in the breadcrumb $\rightarrow$ Verify it jumps directly to the parent machine's hierarchy view.
+5. Click on `AHU-MAIN-01` in the breadcrumb -> Verify it jumps directly to the parent machine's hierarchy view.
 
 ---
 
@@ -285,11 +285,11 @@ You can also register brand-new assets directly into the hierarchy without regis
 
 ## 9. Phase 7: Global Component Catalog & CSV Export
 
-**Page URL:** `/app/assets/components/` (Top navbar: **Assets** $\rightarrow$ **Component Catalog**)
+**Page URL:** `/app/assets/components/` (Top navbar: **Assets** -> **Component Catalog**)
 
 1. **Summary Metrics:** Verify the 3 top cards: **Total Installed Items**, **Replaceable Spare Parts**, and **Missing Part Number**.
 2. **Search & Filters:**
-   - **Search Box:** Type `HEPA` or `5HP` $\rightarrow$ table filters immediately.
+   - **Search Box:** Type `HEPA` or `5HP` -> table filters immediately.
    - **Site Filter:** Filter by `ATX-01` or `All Sites`.
    - **Role Filter:** Filter by `Assembly`, `Component`, or `Replaceable Part`.
    - **Part # Status:** Filter by `Has Part Number` vs `Missing Part Number`.
@@ -298,7 +298,7 @@ You can also register brand-new assets directly into the hierarchy without regis
    - Open the downloaded CSV and verify all filtered component rows, parent tags, roles, quantities, and part numbers are exported.
 4. **Row Actions:**
    - Click `ℹ` for the **Quick View Modal**.
-   - Click `🌲` (git-branch icon) to jump to that component's position in the hierarchy tree.
+   - Click `` (git-branch icon) to jump to that component's position in the hierarchy tree.
 
 ---
 

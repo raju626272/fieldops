@@ -6,12 +6,12 @@
 **Architectural Decisions:** Enforces Decision **`D-052`** (Pure PostgreSQL in-memory aggregations over transactional records; zero duplicate tables; pure CSS visualizations without external charting libraries)  
 **Lead QA Reviewer:** QA Engineering Lead  
 **Execution Timestamp:** 2026-10-13 14:38:00 UTC  
-**Environment:** Python 3.12 / Django 5.2 / PostgreSQL 16 (Live Docker containers: `fieldops_nexus_internal-web-1`, `fieldops_nexus_internal-nginx-1`, `fieldops_nexus_internal-db-1`)  
-**Overall Status:** 🟢 **100% CERTIFIED, ACCEPTED, AND PRODUCTION-READY**  
+**Environment:** Python 3.12 / Django 5.2.20 / PostgreSQL 16 (Live Docker containers: `web`, `nginx`, `db`)  
+**Overall Status:****100% CERTIFIED, ACCEPTED, AND PRODUCTION-READY**
 
 ---
 
-## 1. Executive Summary
+## 1. Summary
 
 This report serves as the formal **Phase 5 Acceptance Certification** for **Module M14: Operational Dashboards** (`apps.dashboards`). Having completed core metric calculation development (Phase 1), headless REST API engineering (Phase 2), server-rendered web UI and CSS visualizations (Phase 3), and automated test suites with technical documentation (Phase 4), Phase 5 validates complete system readiness, live container deployment, and zero-defect regression stability.
 
@@ -23,44 +23,44 @@ All requirements outlined in HPE PRD Section 7.2 and the architectural constrain
 
 ```
 +------------------------------------------------------------------------------------------------+
-|                         MODULE M14 COMPLETE 5-PHASE DELIVERY LIFECYCLE                         |
+| MODULE M14 COMPLETE 5-PHASE DELIVERY LIFECYCLE                         |
 +------------------------------------------------------------------------------------------------+
-|  [PHASE 1] Core Calculation Engine                                                             |
-|  • 9 Core KPIs: MTTR, MTBF, Downtime, Open WOs, Overdue WOs, Utilization, PM %, Parts, SLAs   |
-|  • Temporal Window Parser (1-400 UTC Days) & Geographic Site Scoping Intersections             |
-|  • In-Memory Aggregations with Zero Database Tables                                            |
+| [PHASE 1] Core Calculation Engine                                                             |
+| • 9 Core KPIs: MTTR, MTBF, Downtime, Open WOs, Overdue WOs, Utilization, PM %, Parts, SLAs   |
+| • Temporal Window Parser (1-400 UTC Days) & Geographic Site Scoping Intersections             |
+| • In-Memory Aggregations with Zero Database Tables                                            |
 +------------------------------------------------------------------------------------------------+
-|                                               |                                                |
-|                                               v                                                |
+| | |
+| v                                                |
 +------------------------------------------------------------------------------------------------+
-|  [PHASE 2] REST API Integration Layer                                                          |
-|  • GET /api/v1/dashboards/ (Authoritative KPI Definitions Catalog)                             |
-|  • GET /api/v1/dashboards/<section>/ (Live Metrics for 6 Operational Domains)                  |
-|  • System Sidebar Navigation Integration under "Analytics" Group                               |
+| [PHASE 2] REST API Integration Layer                                                          |
+| • GET /api/v1/dashboards/ (Authoritative KPI Definitions Catalog)                             |
+| • GET /api/v1/dashboards/<section>/ (Live Metrics for 6 Operational Domains)                  |
+| • System Sidebar Navigation Integration under "Analytics" Group                               |
 +------------------------------------------------------------------------------------------------+
-|                                               |                                                |
-|                                               v                                                |
+| | |
+| v                                                |
 +------------------------------------------------------------------------------------------------+
-|  [PHASE 3] Web UI & Pure CSS Visualizations                                                    |
-|  • Executive Hub (/app/dashboards/) with 5 Tabbed Sections & Live Badge                        |
-|  • Technician Cockpit (/app/dashboards/my-work/) with Workday Capacity Progress Bar             |
-|  • Pure CSS Horizontal & Vertical Progress Bars (Zero External JS Libraries)                   |
+| [PHASE 3] Web UI & Pure CSS Visualizations                                                    |
+| • Executive Hub (/app/dashboards/) with 5 Tabbed Sections & Live Badge                        |
+| • Technician Cockpit (/app/dashboards/my-work/) with Workday Capacity Progress Bar             |
+| • Pure CSS Horizontal & Vertical Progress Bars (Zero External JS Libraries)                   |
 +------------------------------------------------------------------------------------------------+
-|                                               |                                                |
-|                                               v                                                |
+| | |
+| v                                                |
 +------------------------------------------------------------------------------------------------+
-|  [PHASE 4] Automated Test Suite & QA Documentation Suite                                       |
-|  • 34 of 34 Automated Tests Passed (100% Green in 68.4s) on PostgreSQL 16                     |
-|  • 6 Official QA Reports Authored (Implementation, Functionality, Unit, API, Regression, Manual)|
-|  • Zero Regressions across Upstream Modules (M01, M02, M05, M06, M07, M08, M09, M11)           |
+| [PHASE 4] Automated Test Suite & QA Documentation Suite                                       |
+| • 34 of 34 Automated Tests Passed (100% Green in 68.4s) on PostgreSQL 16                     |
+| • 6 Official QA Reports Authored (Implementation, Functionality, Unit, API, Regression, Manual)|
+| • Zero Regressions across Upstream Modules (M01, M02, M05, M06, M07, M08, M09, M11)           |
 +------------------------------------------------------------------------------------------------+
-|                                               |                                                |
-|                                               v                                                |
+| | |
+| v                                                |
 +------------------------------------------------------------------------------------------------+
-|  [PHASE 5] Live Container Verification & Release Sign-Off                                      |
-|  • Production Container Code Synchronization & Gunicorn Service Verification                   |
-|  • Live HTTP Endpoint Smoke Tests (Nginx Reverse Proxy & HTTP Security Verification)           |
-|  • Formal Acceptance Sign-Off and Module Status Certification                                  |
+| [PHASE 5] Live Container Verification & Release Sign-Off                                      |
+| • Production Container Code Synchronization & Gunicorn Service Verification                   |
+| • Live HTTP Endpoint Smoke Tests (Nginx Reverse Proxy & HTTP Security Verification)           |
+| • Formal Acceptance Sign-Off and Module Status Certification                                  |
 +------------------------------------------------------------------------------------------------+
 ```
 
@@ -69,12 +69,12 @@ All requirements outlined in HPE PRD Section 7.2 and the architectural constrain
 ## 3. Phase 5 Verification & Live Production Smoke Test Audit
 
 ### 3.1 Live Container Synchronization & Health Audit
-* Synchronized all source modules, views, navigation, and templates directly into the production container `fieldops_nexus_internal-web-1` (`/app/src/`).
+* Synchronized all source modules, views, navigation, and templates directly into the production container `web` (`/app/src/`).
 * Restarted web application worker process cleanly with zero startup exceptions.
 * Verified container status:
-  * `fieldops_nexus_internal-web-1`: `Up (healthy)`
-  * `fieldops_nexus_internal-nginx-1`: `Up (0.0.0.0:8080->80/tcp)`
-  * `fieldops_nexus_internal-db-1`: `Up (healthy, 5432/tcp)`
+  * `web`: `Up (healthy)`
+  * `nginx`: `Up (0.0.0.0:8080->80/tcp)`
+  * `db`: `Up (healthy, 5432/tcp)`
 
 ### 3.2 Live HTTP Network Smoke Tests
 
@@ -93,16 +93,16 @@ All requirements outlined in HPE PRD Section 7.2 and the architectural constrain
 
 | Acceptance Item | Required Standard | Evidence & Verification Path | Result |
 | :--- | :--- | :--- | :---: |
-| **1. 8 Core KPIs (PRD 7.2)** | MTTR, MTBF, Downtime, Backlog, Utilization, PM %, Parts, SLAs | `src/apps/dashboards/metrics.py`, `KPI_DEFINITIONS` | 🟢 **SATISFIED** |
-| **2. Decision `D-052` Rule** | Zero duplicate tables, pure CSS bars, no mock data | Database schema audit: 0 migrations in `dashboards` | 🟢 **SATISFIED** |
-| **3. Traceability to Records** | Every KPI number drills down to real source records | Direct link tables in `hub.html` and `my_work.html` | 🟢 **SATISFIED** |
-| **4. Date & Site Filters** | 1-400 days UTC window, site permission intersection | `metrics.parse_date_window()`, form state preserved | 🟢 **SATISFIED** |
-| **5. Personal Work Cockpit** | Lightweight personal technician queue & capacity bar | `/app/dashboards/my-work/` (`my_work.html`) | 🟢 **SATISFIED** |
-| **6. REST API Endpoints** | Complete JSON metadata and data endpoints | `/api/v1/dashboards/` & `/api/v1/dashboards/<section>/` | 🟢 **SATISFIED** |
-| **7. Multi-Tenant Privacy** | 100% isolation between tenant organizations | `test_multi_tenant_isolation`, `test_api_multi_tenant_isolation` | 🟢 **SATISFIED** |
-| **8. Automated Test Coverage** | 100% green automated test suite | 34 / 34 passed (`tests/test_m14_dashboards.py`) | 🟢 **SATISFIED** |
-| **9. Upstream Backward Compatibility**| Zero regressions across M01, M02, M05, M06, M07, M08, M09, M11 | `FieldOps_Nexus_Internal/docs/testing/M14_REGRESSION_TEST_REPORT.md` | 🟢 **SATISFIED** |
-| **10. Documentation Suite** | 6 complete technical and QA guides filed | Verified in `docs/` and workspace root | 🟢 **SATISFIED** |
+| **1. 8 Core KPIs (PRD 7.2)** | MTTR, MTBF, Downtime, Backlog, Utilization, PM %, Parts, SLAs | `src/apps/dashboards/metrics.py`, `KPI_DEFINITIONS` | **SATISFIED** |
+| **2. Decision `D-052` Rule** | Zero duplicate tables, pure CSS bars, no mock data | Database schema audit: 0 migrations in `dashboards` | **SATISFIED** |
+| **3. Traceability to Records** | Every KPI number drills down to real source records | Direct link tables in `hub.html` and `my_work.html` | **SATISFIED** |
+| **4. Date & Site Filters** | 1-400 days UTC window, site permission intersection | `metrics.parse_date_window()`, form state preserved | **SATISFIED** |
+| **5. Personal Work Cockpit** | Lightweight personal technician queue & capacity bar | `/app/dashboards/my-work/` (`my_work.html`) | **SATISFIED** |
+| **6. REST API Endpoints** | Complete JSON metadata and data endpoints | `/api/v1/dashboards/` & `/api/v1/dashboards/<section>/` | **SATISFIED** |
+| **7. Multi-Tenant Privacy** | 100% isolation between tenant organizations | `test_multi_tenant_isolation`, `test_api_multi_tenant_isolation` | **SATISFIED** |
+| **8. Automated Test Coverage** | 100% green automated test suite | 34 / 34 passed (`tests/test_m14_dashboards.py`) | **SATISFIED** |
+| **9. Upstream Backward Compatibility**| Zero regressions across M01, M02, M05, M06, M07, M08, M09, M11 | `docs/testing/M14_REGRESSION_TEST_REPORT.md` | **SATISFIED** |
+| **10. Documentation Suite** | 6 complete technical and QA guides filed | Verified in `docs/` and workspace root | **SATISFIED** |
 
 ---
 
@@ -110,16 +110,16 @@ All requirements outlined in HPE PRD Section 7.2 and the architectural constrain
 
 All module code, templates, tests, and documentation artifacts are persisted:
 
-* **Engine:** [`FieldOps_Nexus_Internal/src/apps/dashboards/metrics.py`](../src/apps/dashboards/metrics.py)
-* **API Handlers:** [`FieldOps_Nexus_Internal/src/apps/dashboards/api_views.py`](../src/apps/dashboards/api_views.py)
-* **Web Handlers:** [`FieldOps_Nexus_Internal/src/apps/dashboards/views.py`](../src/apps/dashboards/views.py)
-* **Sidebar Menu:** [`FieldOps_Nexus_Internal/src/apps/dashboards/navigation.py`](../src/apps/dashboards/navigation.py)
+* **Engine:** [`src/apps/dashboards/metrics.py`](../src/apps/dashboards/metrics.py)
+* **API Handlers:** [`src/apps/dashboards/api_views.py`](../src/apps/dashboards/api_views.py)
+* **Web Handlers:** [`src/apps/dashboards/views.py`](../src/apps/dashboards/views.py)
+* **Sidebar Menu:** [`src/apps/dashboards/navigation.py`](../src/apps/dashboards/navigation.py)
 * **HTML Templates:**
   * [`hub.html`](../src/templates/dashboards/hub.html)
   * [`my_work.html`](../src/templates/dashboards/my_work.html)
   * [`_kpi_card.html`](../src/templates/dashboards/_kpi_card.html)
   * [`_css_bars.html`](../src/templates/dashboards/_css_bars.html)
-* **Automated Tests:** [`FieldOps_Nexus_Internal/tests/test_m14_dashboards.py`](../tests/test_m14_dashboards.py)
+* **Automated Tests:** [`tests/test_m14_dashboards.py`](../tests/test_m14_dashboards.py)
 * **Documentation Suite:**
   * [M14 Implementation Guide](M14_IMPLEMENTATION_GUIDE.md)
   * [M14 Functionality Report](M14_FUNCTIONALITY_REPORT.md)

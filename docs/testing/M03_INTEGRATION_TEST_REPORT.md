@@ -1,12 +1,12 @@
-# Senior QA Integration Test Report: Module M03 (Asset Hierarchy)
+# Integration Test Report: Module M03 (Asset Hierarchy)
 
 **Project:** FieldOps Nexus ERP  
 **Module:** M03 — Asset Hierarchy Cross-Module Integration  
-**Test Suite Script:** `FieldOps_Nexus_Internal/scripts/run_m03_integration_tests.py`  
-**Test Lead:** Senior QA / Test Engineering Specialist  
+**Historical Script:** `scripts/run_m03_integration_tests.py` (removed in PR #83, `f08bd36`; current tests in `tests/test_hierarchy_phases.py` and `tests/test_hierarchy_ui.py`)  
+**Test Lead:** QA  
 **Execution Timestamp:** 2026-10-09 12:15:00 UTC  
 **Target Environment:** Production PostgreSQL (Supabase Connected)  
-**Overall Integration Status:** 🟢 **ALL 6 CROSS-MODULE INTEGRATION TESTS PASSED (100% SUCCESS)**
+**Overall Integration Status:****ALL 6 CROSS-MODULE INTEGRATION TESTS PASSED (100% SUCCESS)**
 
 ---
 
@@ -14,12 +14,12 @@
 
 | Integration Scenario ID | Module Integration Pair | Interfacing Components / Touchpoints | Invariant / Expected Behavior | Actual Result | Status |
 | :--- | :--- | :--- | :--- | :--- | :---: |
-| **INT-01** | **M03 $\leftrightarrow$ M01 (Sites & Tenancy)** | `apps.sites.models.Site`, `apps.tenancy.models.Organization`, `hierarchy.check_link()` | Parent and child assets must reside within identical physical site and tenant boundaries | Cross-site (`site_mismatch`) and cross-tenant (`cross_tenant`) links blocked | 🟢 **PASS** |
-| **INT-02** | **M03 $\leftrightarrow$ M02 (Asset Master & Lifecycle)** | `apps.assets.models.Asset`, `apps.assets.workflow.TERMINAL_STATES` | Assets in terminal states (`RETIRED`, `DISPOSED`) cannot participate in hierarchy links | Rejects link operations on decommissioned/disposed assets (`asset_terminal`) | 🟢 **PASS** |
-| **INT-03** | **M03 $\leftrightarrow$ M05 (Incidents / Breakdowns)** | `apps.incidents.models.ServiceRequest`, `apps.ui.templatetags.ui_tags.hierarchy_trail` | Service requests and incident tickets on leaf components render upstream machine paths | Incident detail UI dynamically renders `ROOT › SUB › COMP` with 1-click jumps | 🟢 **PASS** |
-| **INT-04** | **M03 $\leftrightarrow$ M06 (Work Orders)** | `apps.workorders.models.WorkOrder`, `apps.ui.templatetags.ui_tags.hierarchy_trail` | Work order execution on sub-components renders direct equipment hierarchy context | WO views display ancestor trail; root/standalone assets produce clean empty string | 🟢 **PASS** |
-| **INT-05** | **M03 $\leftrightarrow$ M09 (Inventory & Parts Catalog)** | `apps.inventory.models.Part`, `_tree_node.html`, `_detail_modal.html` | Installed component `part_number` acts as a seamless navigation bridge to `/app/inventory/parts/` | Tree nodes & quick-view modals link to parts search with sanitized URL encoding | 🟢 **PASS** |
-| **INT-06** | **M03 $\leftrightarrow$ Audit Trail (`apps/audit`)** | `apps.audit.models.AuditLog`, `hierarchy.move_component()` | Every structural modification creates immutable before/after delta records with user attribution | Verified `asset.component_moved` logs with before/after parent UUID snapshots | 🟢 **PASS** |
+| **INT-01** | **M03 $\leftrightarrow$ M01 (Sites & Tenancy)** | `apps.sites.models.Site`, `apps.tenancy.models.Organization`, `hierarchy.check_link()` | Parent and child assets must reside within identical physical site and tenant boundaries | Cross-site (`site_mismatch`) and cross-tenant (`cross_tenant`) links blocked | PASS |
+| **INT-02** | **M03 $\leftrightarrow$ M02 (Asset Master & Lifecycle)** | `apps.assets.models.Asset`, `apps.assets.workflow.TERMINAL_STATES` | Assets in terminal states (`RETIRED`, `DISPOSED`) cannot participate in hierarchy links | Rejects link operations on decommissioned/disposed assets (`asset_terminal`) | PASS |
+| **INT-03** | **M03 $\leftrightarrow$ M05 (Incidents / Breakdowns)** | `apps.incidents.models.ServiceRequest`, `apps.ui.templatetags.ui_tags.hierarchy_trail` | Service requests and incident tickets on leaf components render upstream machine paths | Incident detail UI dynamically renders `ROOT › SUB › COMP` with 1-click jumps | PASS |
+| **INT-04** | **M03 $\leftrightarrow$ M06 (Work Orders)** | `apps.workorders.models.WorkOrder`, `apps.ui.templatetags.ui_tags.hierarchy_trail` | Work order execution on sub-components renders direct equipment hierarchy context | WO views display ancestor trail; root/standalone assets produce clean empty string | PASS |
+| **INT-05** | **M03 $\leftrightarrow$ M09 (Inventory & Parts Catalog)** | `apps.inventory.models.Part`, `_tree_node.html`, `_detail_modal.html` | Installed component `part_number` acts as a direct navigation bridge to `/app/inventory/parts/` | Tree nodes & quick-view modals link to parts search with sanitized URL encoding | PASS |
+| **INT-06** | **M03 $\leftrightarrow$ Audit Trail (`apps/audit`)** | `apps.audit.models.AuditLog`, `hierarchy.move_component()` | Every structural modification creates immutable before/after delta records with user attribution | Verified `asset.component_moved` logs with before/after parent UUID snapshots | PASS |
 
 ---
 
@@ -74,11 +74,11 @@ graph TD
 2. **Immutable Traceability:**
    - Moves, replacements, additions, and removals emit audit events capturing full deltas (`before` vs. `after` parent links).
 3. **URL Sanitization Bridge:**
-   - Catalog queries with slashes (e.g. `VALVE/HYD-100` $\to$ `VALVE%2FHYD-100`) resolve cleanly without routing or search query exceptions.
+   - Catalog queries with slashes (e.g. `VALVE/HYD-100` -> `VALVE%2FHYD-100`) resolve cleanly without routing or search query exceptions.
 
 ---
 
 ## 4. Senior QA Verdict
 
-> **MODULE M03 CROSS-MODULE INTEGRATION: 100% VERIFIED & PRODUCTION READY** 🚀  
-> The M03 Asset Hierarchy module seamlessly interfaces with Sites, Asset Registry, Incidents, Work Orders, Inventory, and the Audit Subsystem with zero regressions.
+> **MODULE M03 CROSS-MODULE INTEGRATION: 100% VERIFIED & PRODUCTION READY**
+> The M03 Asset Hierarchy module directly interfaces with Sites, Asset Registry, Incidents, Work Orders, Inventory, and the Audit Subsystem with zero regressions.

@@ -19,11 +19,11 @@
 
 | Suite | Result |
 |---|---|
-| `tests/test_advanced_performance_report_fixes.py` (9 tests) | ✅ **9 passed** |
-| `test_security_audit_remediation` (web-login throttle) + `tests/checklists/` | ✅ **61 passed** |
-| Dashboard-filtered tests (`-k "my_work or dashboard"`) | ✅ **145 passed** |
-| `tests/test_workorders.py` | ⚠️ 51 passed, **1 pre-existing failure** |
-| `py_compile` + Django system check | ✅ No issues |
+| `tests/test_advanced_performance_report_fixes.py` (9 tests) | PASS **9 passed** |
+| `test_security_audit_remediation` (web-login throttle) + `tests/checklists/` | PASS **61 passed** |
+| Dashboard-filtered tests (`-k "my_work or dashboard"`) | PASS **145 passed** |
+| `tests/test_workorders.py` | WARN 51 passed, **1 pre-existing failure** |
+| `py_compile` + Django system check | PASS No issues |
 
 ### Bug caught during verification
 
@@ -37,17 +37,17 @@ The first bulk-write version of `save_responses` routed new answers to `bulk_upd
 
 | Defect | Severity | Status | Evidence |
 |---|---|---|---|
-| DEF-001 — 502s at 10–15 VUs | High / P1 | 🟡 Mitigated | Threads 6→10 (`render.yaml:36`). Root cause (Free tier, 1 worker, 512 MB, web+Celery in one container) remains — full closure needs a non-Free plan. Live retest required. |
-| DEF-002 — capacity knee ~5 VUs | High / P1 | 🟡 Mitigated | Query consolidation (DEF-003/004/005/011) + thread bump. Live 5–15 VU retest required. |
-| DEF-003 — `/app/work-orders/mine/` 32–60 s | High / P1 | ✅ Fixed, test passed | `Paginator(qs, 25)`, `annotate(evidence_count_val=Count(...))`, batched `get_checklist_summaries()`, per-site memo (`src/apps/workorders/ui_views.py:223-240`). ≤15 queries, zero writes on GET asserted. |
-| DEF-004 — slow operational pages | Medium / P2 | ✅ Fixed, test passed | Checklists annotate + single aggregate, incident-dashboard short-circuit, portal form write removal (PR #67) + **my-work single filtered aggregate** (`src/apps/dashboards/metrics.py:1033`); my-work metrics ≤4 queries asserted. |
-| DEF-005 — write-step latency | Medium / P2 | ✅ Fixed in targeted paths, test passed | Bulk checklist answers: 1 INSERT / 1 UPDATE (`src/apps/checklists/services.py:549-551`); bulk evidence links on convert (`src/apps/incidents/services.py:583`); single-query assignment validation (`src/apps/workorders/assignment_rules.py:192`). Start/complete were already lean single-transition paths. |
-| DEF-006 — concurrent assign HTTP 400 | Medium / P2 | ✅ Fixed, test passed | `eligible_technicians` vs `available_technicians` split; bound POSTs validate against eligible set (`src/apps/workorders/forms.py:498`). |
-| DEF-007 — trivial responses slow @20–30 parallel | Medium / P2 | 🟡 Mitigated | Threads 6→10 (`render.yaml:36`) reduces queueing for I/O-bound requests. Full closure needs more workers/CPU. |
-| DEF-008 — unbounded SR description | Low / P3 | ✅ Fixed, test passed | 5,000-char cap at service, API serializers, staff form, portal forms (`src/apps/incidents/services.py:71`). |
-| DEF-009 — shared-IP login throttle | Low / P3 | ✅ Fixed (web + API), tests passed | Web: known accounts bucketed per IP+account (`src/apps/accounts/views.py:73`), cleared on success (`:88`); unknown identifiers keep the pure-IP spray bucket, so the previous security behaviour/test still passes. API: per IP+login-id (`src/apps/accounts/api.py:56-57`). |
-| DEF-010 — login 0.9–3.95 s vs 1 s target | Low / P3 | ❌ Not fixed (by design) | OWASP Argon2id unchanged (`src/apps/accounts/hashers.py:40-41`, `time_cost=2`, `memory_cost=19456`, semaphore = 2). Hitting ≤1 s on Render Free would require weakening password hashing (not acceptable) or more CPU. |
-| DEF-011 — reservations conn error / spike | Medium / P2 | ✅ Fixed in code, test passed | 4 counts → 1 aggregate + materialised warehouses (`src/apps/inventory/views.py:439-444`). Transient spike needs live re-sampling. |
+| DEF-001 — 502s at 10–15 VUs | High / P1 | PARTIAL Mitigated | Threads 6->10 (`render.yaml:36`). Root cause (Free tier, 1 worker, 512 MB, web+Celery in one container) remains — full closure needs a non-Free plan. Live retest required. |
+| DEF-002 — capacity knee ~5 VUs | High / P1 | PARTIAL Mitigated | Query consolidation (DEF-003/004/005/011) + thread bump. Live 5–15 VU retest required. |
+| DEF-003 — `/app/work-orders/mine/` 32–60 s | High / P1 | PASS Fixed, test passed | `Paginator(qs, 25)`, `annotate(evidence_count_val=Count(...))`, batched `get_checklist_summaries()`, per-site memo (`src/apps/workorders/ui_views.py:223-240`). ≤15 queries, zero writes on GET asserted. |
+| DEF-004 — slow operational pages | Medium / P2 | PASS Fixed, test passed | Checklists annotate + single aggregate, incident-dashboard short-circuit, portal form write removal (PR #67) + **my-work single filtered aggregate** (`src/apps/dashboards/metrics.py:1033`); my-work metrics ≤4 queries asserted. |
+| DEF-005 — write-step latency | Medium / P2 | PASS Fixed in targeted paths, test passed | Bulk checklist answers: 1 INSERT / 1 UPDATE (`src/apps/checklists/services.py:549-551`); bulk evidence links on convert (`src/apps/incidents/services.py:583`); single-query assignment validation (`src/apps/workorders/assignment_rules.py:192`). Start/complete were already lean single-transition paths. |
+| DEF-006 — concurrent assign HTTP 400 | Medium / P2 | PASS Fixed, test passed | `eligible_technicians` vs `available_technicians` split; bound POSTs validate against eligible set (`src/apps/workorders/forms.py:498`). |
+| DEF-007 — trivial responses slow @20–30 parallel | Medium / P2 | PARTIAL Mitigated | Threads 6->10 (`render.yaml:36`) reduces queueing for I/O-bound requests. Full closure needs more workers/CPU. |
+| DEF-008 — unbounded SR description | Low / P3 | PASS Fixed, test passed | 5,000-char cap at service, API serializers, staff form, portal forms (`src/apps/incidents/services.py:71`). |
+| DEF-009 — shared-IP login throttle | Low / P3 | PASS Fixed (web + API), tests passed | Web: known accounts bucketed per IP+account (`src/apps/accounts/views.py:73`), cleared on success (`:88`); unknown identifiers keep the pure-IP spray bucket, so the previous security behaviour/test still passes. API: per IP+login-id (`src/apps/accounts/api.py:56-57`). |
+| DEF-010 — login 0.9–3.95 s vs 1 s target | Low / P3 | FAIL Not fixed (by design) | OWASP Argon2id unchanged (`src/apps/accounts/hashers.py:40-41`, `time_cost=2`, `memory_cost=19456`, semaphore = 2). Hitting ≤1 s on Render Free would require weakening password hashing (not acceptable) or more CPU. |
+| DEF-011 — reservations conn error / spike | Medium / P2 | PASS Fixed in code, test passed | 4 counts -> 1 aggregate + materialised warehouses (`src/apps/inventory/views.py:439-444`). Transient spike needs live re-sampling. |
 
 ## Score Summary
 
@@ -68,12 +68,12 @@ Login POST measured 0.9–3.95 s against a provisional ≤1 s target. Login cost
 | File | Change |
 |---|---|
 | `src/apps/accounts/views.py` | DEF-009 web-login throttle partition (IP+account for known users, IP spray bucket for unknown identifiers, clear on success) |
-| `src/apps/dashboards/metrics.py` | DEF-004 my-work KPI counts → single filtered aggregate |
+| `src/apps/dashboards/metrics.py` | DEF-004 my-work KPI counts -> single filtered aggregate |
 | `src/apps/checklists/services.py` | DEF-005 `save_responses` bulk_create/bulk_update |
 | `src/apps/incidents/services.py` | DEF-005 bulk evidence linking on convert (`ignore_conflicts`) |
-| `src/apps/workorders/assignment_rules.py` | DEF-005 overlap + active-jobs → single aggregate |
-| `render.yaml` | DEF-001/002/007 mitigation: `GUNICORN_THREADS` 6→10, explicit `WEB_CONCURRENCY=1` |
-| `docs/DEPLOYMENT.md`, `docs/OPERATIONS_ADMIN_GUIDE.md` | Thread-value sync (6→10) |
+| `src/apps/workorders/assignment_rules.py` | DEF-005 overlap + active-jobs -> single aggregate |
+| `render.yaml` | DEF-001/002/007 mitigation: `GUNICORN_THREADS` 6->10, explicit `WEB_CONCURRENCY=1` |
+| `docs/DEPLOYMENT.md`, `docs/OPERATIONS_ADMIN_GUIDE.md` | Thread-value sync (6->10) |
 | `tests/test_advanced_performance_report_fixes.py` | +3 regression tests (web DEF-009, my-work DEF-004, bulk DEF-005) |
 
 ## Remaining Actions

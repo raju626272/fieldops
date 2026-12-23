@@ -1,87 +1,46 @@
 # M03 Asset Hierarchy
 
-Part of the ONE integrated FieldOps Nexus ERP.
+Part of FieldOps Nexus (`src/apps/assets/`).
 
-- **Answers:** How are assets and components physically or logically related across parent machines, sub-assemblies, and replaceable parts?
-- **Scope:** Parent-child assemblies, components, replaceable parts, interactive tree exploration, cycle/depth/site/tenant integrity guardrails, relationship audit trails, upstream breadcrumb navigation, and M09 parts catalog navigation bridge.
-- **Team Owner:** Veeresh
-- **Authoritatively Owns:** `AssetComponent` relationships (`ASSEMBLY`, `COMPONENT`, `REPLACEABLE_PART`), tree structure, cyclic graph prevention, depth limits, site/tenant consistency, and relationship audit logging.
-- **Consumes:** M02 (authoritative Asset registry), M01 (Site and location boundaries).
-- **Provides:** Tree and ancestor context to maintenance (M04), incidents (M05), and work order (M06) contexts; `part_number` search bridge to Inventory (M09).
-- **Boundary Rules:** Never creates duplicate Asset masters. Same organization and same site strictly enforced. No self-parenting, no cyclic relationships ($A \to B \to C \to A$ strictly rejected), and all hierarchy modifications immutably audited.
-- **Status:** **COMPLETED & FULLY VERIFIED (100% Sign-Off)**
+- **Purpose:** Track physical/logical parent-child relationships between machines, assemblies, components, and replaceable parts.
+- **Owns:** `AssetComponent` edges (`ASSEMBLY`, `COMPONENT`, `REPLACEABLE_PART`), tree traversal, cycle/depth/site/tenant checks, and hierarchy audit events.
+- **Depends on:** M02 (`Asset` registry), M01 (`Site` boundaries).
+- **Used by:** M04 (maintenance), M05 (incidents), M06 (work orders) via `{% hierarchy_trail %}` breadcrumbs, and M09 (inventory) via `part_number` catalog search links (`/app/inventory/parts/?q=<part_number>`).
+- **Boundary rules:** No duplicate asset records. Parent and child must share the same organization and site. Self-parenting and cycles (`A -> B -> C -> A`) are rejected. Hierarchy changes are written to `AuditLog`.
 
----
+## Implementation (`src/apps/assets/`)
 
-## Architecture & Implementation Summary
+- **`models.py` (`AssetComponent`):** Directed parent -> child link (`child` is `OneToOneField`, so each node has at most one parent), with `relationship_type`, `quantity` (`1..10000`), `part_number`, and `notes`.
+- **`hierarchy.py`:**
+  - `_lock_org()`: Per-organization PostgreSQL transaction lock (`pg_advisory_xact_lock(org.pk.int & 0x7FFFFFFFFFFFFFFF)`) with `SET LOCAL lock_timeout = '3s'`. Raises `hierarchy_lock_timeout` on contention.
+  - `add_component()`, `move_component()`, `replace_component()`, `remove_component()`: Atomic operations with audit logging.
+  - `ancestors()` / `subtree_height()`: Bounded traversal guarding against cycles and runaway depth.
+  - `check_link()`: Enforces all structural rules using the actual error codes below.
+- **`views.py`:** `HierarchyHubView` (`/app/assets/hierarchy/`), `ComponentListView` (`/app/assets/components/`), `AssetTreeView` (`/app/assets/<pk>/tree/`), `AssetQuickViewModal` (`/app/assets/<pk>/quick-view/`), plus add/move/replace/edit/remove POST views that display validation errors as flash messages.
+- **Breadcrumbs & M09 bridge:** `{% hierarchy_trail %}` in `src/apps/ui/templatetags/ui_tags.py` renders upstream links on work order and incident detail pages (escaped with `format_html`). Tree nodes, detail cards, quick-view modals, and the component list link `part_number` to `/app/inventory/parts/?q=<part_number>` using `|urlencode`.
 
-### 1. Core Models & Services (`apps/assets/`)
-- **`AssetComponent` (`models.py`)**: Models directed parent-child edges with `relationship_type` (`ASSEMBLY`, `COMPONENT`, `REPLACEABLE_PART`), `quantity` (positive integer), `part_number` (string/catalog reference), and optional `notes`.
-- **`hierarchy.py`**:
-  - `add_component()`: Atomically links child under parent with full validation and PostgreSQL transaction-level advisory locking (`pg_advisory_xact_lock(hashtext('asset_hierarchy_lock'))`).
-  - `move_component()`: Safely re-parents components while preventing self-loops and multi-node cycles.
-  - `replace_component()`: Atomically swaps an installed part with a new asset, automatically detaching the old part, attaching the new part, and updating status to `UNDER_MAINTENANCE` / `ACTIVE`.
-  - `remove_component()`: Detaches component link while preserving the child asset record.
-  - `ancestors()` / `descendants()`: Computes lineage paths with cycle-breaking safeguards.
-  - `check_link()`: Comprehensive domain validation engine enforcing 10 distinct structural invariants.
-- **`views.py`**:
-  - `ComponentAddView`, `ComponentMoveView`, `ComponentReplaceView`, `ComponentEditView`, `ComponentRemoveView`, `AssetCreateView`: Complete handling of all domain exceptions (`ValidationFailed`, `Conflict`, `ObjectNotFound`) with rich, contextual flash messages for UI users.
-  - `HierarchyHubView` (`/app/assets/hierarchy/`): Equipment hierarchy command center with live search, role filtering pills, KPIs, and density controls.
-  - `ComponentListView` (`/app/assets/components/`): Global component search, part number filtering, and site/role filtering.
-  - `AssetTreeView` (`/app/assets/<pk>/tree/`): Dynamic HTMX tree renderer.
-  - `AssetQuickViewModal` (`/app/assets/<pk>/quick-view/`): Instant hierarchy and technical inspection modal.
+## Validation Rules (`check_link` in `hierarchy.py`)
 
----
+1. No self-parenting (`self_parent`).
+2. Same organization (`cross_tenant`).
+3. Same site (`site_mismatch`).
+4. Parent and child cannot be `RETIRED` or `DISPOSED` (`asset_terminal`).
+5. No direct or multi-hop cycles (`hierarchy_cycle`).
+6. Child cannot already have a parent when adding (`already_has_parent`); use move instead.
+7. Maximum nesting depth `MAX_DEPTH = 8` (`hierarchy_too_deep`).
+8. Whole-number quantity from `1` to `10000` (`invalid_quantity`).
+9. Type checks prevent invalid nesting (`child_cannot_be_parent`, `parent_cannot_be_child`).
 
-## Multi-Phase Execution & Delivery Breakdown
+## Tests
 
-### Phase 1: Domain Integrity & Negative Guardrails (100% Complete)
-Enforced and verified all 10 domain guardrails with clear error messages:
-1. **Self-Parent Rejection**: Prevents an asset from being attached to itself (`ASSET_SELF_PARENT`).
-2. **Cross-Tenant Isolation**: Prevents linking assets across different organizations (`ASSET_TENANT_MISMATCH`).
-3. **Site Consistency**: Prevents linking parent and child across different physical sites (`ASSET_SITE_MISMATCH`).
-4. **Terminal Status Guardrail**: Prevents attaching children to `RETIRED` or `DISPOSED` parents (`ASSET_PARENT_TERMINAL`).
-5. **Direct Cycle Rejection**: Prevents immediate two-node cyclic loops ($A \to B \to A$) (`HIERARCHY_CYCLE_DETECTED`).
-6. **Multi-Level Deep Cycle Rejection**: Prevents multi-hop cyclic loops ($A \to B \to C \to A$) (`HIERARCHY_CYCLE_DETECTED`).
-7. **Single-Parent Integrity**: Prevents attaching a child that already has an active parent without moving it (`ASSET_ALREADY_HAS_PARENT`).
-8. **Max Depth Enforcement**: Limits equipment nesting depth to `MAX_DEPTH = 10` (`HIERARCHY_TOO_DEEP`).
-9. **Quantity Validation**: Enforces positive quantity $\ge 1$ (`INVALID_QUANTITY`).
-10. **Web UI Flash Messages**: Handled across all 6 entry points to display user-friendly error banners on invalid actions.
+The original standalone M03 verification scripts (`verify_phase1_error_handling.py`, `verify_hierarchy_phases.py`, `verify_phase2_breadcrumbs.py`, `verify_phase3_parts_bridge.py`, `verify_hierarchy_ui.py`) were removed in PR #83 (`f08bd36`). Active automated tests live in:
 
-### Phase 2: Upstream Ancestor Breadcrumbs in Maintenance & Work Orders (100% Complete)
-- Implemented `{% hierarchy_trail %}` UI helper in `apps/ui/templatetags/ui_tags.py`.
-- Integrated into Work Orders (`workorders/detail.html` header and Job card) and Incidents (`incidents/detail.html` header).
-- Displays full upstream machine lineage for nested components:
-  `Machine Path: ROOT-MACHINE › SUB-ASSEMBLY › COMPONENT`
-- Each ancestor item links directly to `/app/assets/<pk>/?tab=hierarchy` for 1-click machine navigation.
-- Standalone and top-level root assets output clean empty strings (`""`) to prevent visual clutter.
-- **Zero code or business logic changes in other modules (`workorders`, `incidents`, `maintenance`).**
+- `tests/test_hierarchy_phases.py`
+- `tests/test_hierarchy_ui.py`
+- `tests/test_assets.py`
+- `src/apps/assets/tests.py`
 
-### Phase 3: M09 Parts Catalog Navigation Bridge (100% Complete)
-- **Tree Node Cards (`_tree_node.html`)**: Direct 1-click navigation icon linking to `/app/inventory/parts/?q=<part_number>` + dropdown action + copy button.
-- **Asset Detail Parent Card (`detail.html`)**: Direct 1-click parts catalog search link.
-- **Quick-View Inspection Modal (`_detail_modal.html`)**: Interactive catalog links for installed parent and child parts, with graceful `None specified` fallback.
-- **Component Master List (`component_list.html`)**: Active catalog links and fallback `Unassigned` badges.
-- **Universal URL Encoding**: Fully sanitized search query parameters using `|urlencode` (e.g. `VALVE/HYD-100` $\to$ `VALVE%2FHYD-100`).
-
-### Phase 4: Full Verification Suite & Sign-Off Evidence (100% PASS)
-All 5 automated test suites executed with a **100% success rate**:
-
-| Test Suite | Test Script | Verified Scope | Result |
-| :--- | :--- | :--- | :---: |
-| **Domain Guardrails** | `scripts/verify_phase1_error_handling.py` | 10 Negative & Boundary Domain Rules | ✅ 10/10 PASS |
-| **Business Workflows** | `scripts/verify_hierarchy_phases.py` | Re-parenting, Cycle Prevention, Advisory Locks, Audit Logs | ✅ 5/5 PASS |
-| **Upstream Breadcrumbs** | `scripts/verify_phase2_breadcrumbs.py` | Work Orders & Incidents Hierarchy Paths | ✅ 100% PASS |
-| **M09 Parts Bridge** | `scripts/verify_phase3_parts_bridge.py` | Tree, Detail, Modal, Table & Catalog Search Resolution | ✅ 100% PASS |
-| **UI & Tree Renderer** | `scripts/verify_hierarchy_ui.py` | SVG Icons, Hub KPIs, Search Filter, Density, Modals | ✅ 5/5 PASS |
-
----
-
-## Sign-Off Checklist
-
-- [x] **Requirement & HPE Scope (7.2)**: Parent-child assemblies, components, replaceable parts, tree renderer.
-- [x] **Database & Concurrency**: PostgreSQL transaction advisory locking, indexed foreign keys, immutable audit trails.
-- [x] **Domain Security & Isolation**: Tenant isolation, site boundaries, and RBAC permissions (`asset.hierarchy.manage`, `asset.view`).
-- [x] **Presentation & UX**: Modern glassmorphic tree cards, search filter, role badges, copy buttons, quick inspect modal.
-- [x] **Cross-Module Integrations**: M05/M06 upstream machine breadcrumbs, M09 parts catalog navigation bridge.
-- [x] **Automated Test Coverage**: 100% automated test coverage across positive, negative, and UI execution paths.
+Run them with:
+```powershell
+python -m pytest tests/test_hierarchy_phases.py tests/test_hierarchy_ui.py tests/test_assets.py src/apps/assets/tests.py -q
+```

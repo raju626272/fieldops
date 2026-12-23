@@ -42,12 +42,12 @@
                            M07 TECHNICIAN WORKSPACE MANUAL TEST FLOW
                            
    +--------------------+       +----------------------+       +-------------------------+
-   |  Workspace Cockpit | ----> |   Job Detail View    | ----> |    Execution Drawer     |
-   |  /app/workspace/   |       |  /app/workspace/     |       |  /app/workspace/        |
-   |  • Status Tabs     |       |   jobs/<id>/         |       |   jobs/<id>/drawer/     |
-   |  • Priority Badges |       |  • Asset Dossier     |       |  • Start / Pause / Resume|
-   |  • Job Cards       |       |  • Route & Maps Link |       |  • Travel & Labor Logs  |
-   +--------------------+       |  • Emergency Contact |       |  • Parts & Photos       |
+   | Workspace Cockpit | ----> | Job Detail View    | ----> | Execution Drawer     |
+   | /app/workspace/   | | /app/workspace/     | | /app/workspace/        |
+   | • Status Tabs     | | jobs/<id>/         | | jobs/<id>/drawer/     |
+   | • Priority Badges | | • Asset Dossier     | | • Start / Pause / Resume|
+   | • Job Cards       | | • Route & Maps Link | | • Travel & Labor Logs  |
+   +--------------------+       | • Emergency Contact | | • Parts & Photos       |
                                 +----------------------+       +-------------------------+
 ```
 
@@ -208,27 +208,27 @@
 
 ---
 
-## 5. Comprehensive QA Sign-Off Checklist
+## 5. Full QA Sign-Off Checklist
 
 | # | Test Verification Item | Manual Test Result | Sign-Off |
 | :---: | :--- | :---: | :---: |
-| **1** | My Jobs feed displays only assigned work orders for active tenant organization | 🟢 Verified | [x] |
-| **2** | Status filter tabs (Active, Upcoming, Completed) correctly partition job list | 🟢 Verified | [x] |
-| **3** | Priority badges (Critical, High, Medium, Low) render appropriate color styling | 🟢 Verified | [x] |
-| **4** | Google Maps link opens external navigation with accurate address query | 🟢 Verified | [x] |
-| **5** | Zone hierarchy breadcrumbs display full physical machinery location | 🟢 Verified | [x] |
-| **6** | Emergency plant contact phone link initiates click-to-call mobile dialer | 🟢 Verified | [x] |
-| **7** | Travel log persists duration, distance, and auto-creates M06 labor entry | 🟢 Verified | [x] |
-| **8** | Negative travel validation rejects negative hours, $> 24$ hours, and future dates | 🟢 Verified | [x] |
-| **9** | "Start Job" transitions status `DISPATCHED` &rarr; `IN_PROGRESS` and logs audit event | 🟢 Verified | [x] |
-| **10** | Pausing requires non-empty reason; sets status `ON_HOLD` | 🟢 Verified | [x] |
-| **11** | "Resume Job" restores status `IN_PROGRESS` and clears hold reason | 🟢 Verified | [x] |
-| **12** | Append-only work notes enforce $1 \le \text{length} \le 2000$ chars; no edit/delete | 🟢 Verified | [x] |
-| **13** | On-site wrench time persists into M06 `WorkOrderLabor` | 🟢 Verified | [x] |
-| **14** | Materials consumed persist into M06 `WorkOrderMaterial` | 🟢 Verified | [x] |
-| **15** | Photo evidence uploads, stores in `apps.files`, and links to work order | 🟢 Verified | [x] |
-| **16** | M08 checklist closure blocker physically stops completion when items pending | 🟢 Verified | [x] |
-| **17** | Final completion sets `COMPLETED` status, saves resolution notes, updates feed | 🟢 Verified | [x] |
-| **18** | Cross-tenant access is rejected fail-closed with HTTP 404 | 🟢 Verified | [x] |
-| **19** | Unassigned technicians cannot execute lifecycle actions (HTTP 403) | 🟢 Verified | [x] |
-| **20** | Immutable M15 audit trail records all 8 field execution actions | 🟢 Verified | [x] |
+| **1** | My Jobs feed displays only assigned work orders for active tenant organization | Verified | [x] |
+| **2** | Status filter tabs (Active, Upcoming, Completed) correctly partition job list | Verified | [x] |
+| **3** | Priority badges (Critical, High, Medium, Low) render appropriate color styling | Verified | [x] |
+| **4** | Google Maps link opens external navigation with accurate address query | Verified | [x] |
+| **5** | Zone hierarchy breadcrumbs display full physical machinery location | Verified | [x] |
+| **6** | Emergency plant contact phone link initiates click-to-call mobile dialer | Verified | [x] |
+| **7** | Travel log persists duration, distance, and auto-creates M06 labor entry | Verified | [x] |
+| **8** | Negative travel validation rejects negative hours, $> 24$ hours, and future dates | Verified | [x] |
+| **9** | "Start Job" transitions status `DISPATCHED` &rarr; `IN_PROGRESS` and logs audit event | Verified | [x] |
+| **10** | Pausing requires non-empty reason; sets status `ON_HOLD` | Verified | [x] |
+| **11** | "Resume Job" restores status `IN_PROGRESS` and clears hold reason | Verified | [x] |
+| **12** | Append-only work notes enforce $1 \le \text{length} \le 2000$ chars; no edit/delete | Verified | [x] |
+| **13** | On-site wrench time persists into M06 `WorkOrderLabor` | Verified | [x] |
+| **14** | Materials consumed persist into M06 `WorkOrderMaterial` | Verified | [x] |
+| **15** | Photo evidence uploads, stores in `apps.files`, and links to work order | Verified | [x] |
+| **16** | M08 checklist closure blocker physically stops completion when items pending | Verified | [x] |
+| **17** | Final completion sets `COMPLETED` status, saves resolution notes, updates feed | Verified | [x] |
+| **18** | Cross-tenant access is rejected fail-closed with HTTP 404 | Verified | [x] |
+| **19** | Unassigned technicians cannot execute lifecycle actions (HTTP 403) | Verified | [x] |
+| **20** | Immutable M15 audit trail records all 8 field execution actions | Verified | [x] |

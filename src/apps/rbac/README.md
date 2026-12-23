@@ -6,14 +6,14 @@ Part of **FieldOps Nexus ERP** (`HPE-PRD-2026-FOPS02`). Owns the permission cata
 
 ## 1. Responsibilities & Core Architecture
 
-* **Autodiscovered Permission Catalog (`catalog.py`, `apps.py`):** Collects all `99` registered permissions declared across app `<app>/permissions.py` modules, supporting one-level permission implication (`expand()`, e.g., `work_order.view` $\rightarrow$ `work_order.view_assigned`, `incident.view` $\rightarrow$ `incident.view_assigned`) and `site_scoped` boundaries.
+* **Autodiscovered Permission Catalog (`catalog.py`, `apps.py`):** Collects all `102` registered permissions declared across `<app>/permissions.py` modules (`93` site-scoped, `9` org-wide), supporting one-level implication (`expand()`: `work_order.view` -> `work_order.view_assigned`, `incident.view` -> `incident.view_assigned`).
 * **12 System Role Templates (`role_templates.py`):** Defines `owner` (`is_owner=True`) plus `11` departmental and external personas (`admin`, `operations_manager`, `asset_manager`, `maintenance_planner`, `service_dispatcher`, `technician`, `supervisor`, `stores_manager`, `service_manager`, `client_requester`, `auditor`) resolved via `fnmatch` patterns and explicit `excludes`.
 * **Additive Template Sync (`services.py`):** `seed_system_roles` and `resync_system_roles` safely add new permissions to system roles without overwriting admin customizations; enforces owner invariants (`assert_not_last_owner`).
 * **Short-TTL Permission Caching (`cache.py`, `signals.py`):** Caches membership role keys, effective org/site permission maps, and portal state (`get_membership_rbac_bundle`) with request-local memoization and automatic signal invalidation on `Role`, `RolePermission`, `MembershipRole`, `Membership`, or `PortalAccount` changes.
 
 ---
 
-## 2. Models & Schema (`2` migrations)
+## 2. Models & Schema (`3` migrations)
 
 | Model | DB Table | Purpose |
 |---|---|---|

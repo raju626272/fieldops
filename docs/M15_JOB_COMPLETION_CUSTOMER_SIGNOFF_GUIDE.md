@@ -63,8 +63,8 @@ If any blocker exists, the completion screen highlights the missing item in a wa
 
 ## 4. Digital Signature Canvas Features
 - **High DPI Crisp Rendering**: Automatically compensates for device pixel ratio (`window.devicePixelRatio`) to render razor-sharp lines on Retina and high-resolution displays.
-- **Cross-Input Compatibility**: Handles stylus, finger touch, and mouse input seamlessly with zero lag.
-- **Visual Feedback**: Real-time status badge indicates `✍️ Please sign in box` until drawn upon, switching to `✓ Signature Captured` with a green border.
+- **Cross-Input Compatibility**: Handles stylus, finger touch, and mouse input directly with zero lag.
+- **Visual Feedback**: Real-time status badge indicates ` Please sign in box` until drawn upon, switching to `[x] Signature Captured` with a green border.
 - **Signature Reset**: 1-click **Clear Signature** button resets the pad for retries.
 - **Client-Side Validation**: Form submission is blocked if the canvas is empty, scrolling the signature pad into view with an explicit alert.
 

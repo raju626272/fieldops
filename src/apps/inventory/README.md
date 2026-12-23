@@ -13,7 +13,7 @@ The **Spare Parts & Inventory Management** module (`FON-M09`) provides centraliz
 - **Warehouse Management**: Site-bound physical stores and mobile stock locations with active stock locking and deletion safeguards.
 - **Append-Only Stock Ledger**: Immutable `StockMovement` records capturing every stock transition (`RECEIPT`, `ISSUE`, `RETURN`, `ADJUSTMENT`, `SCRAP`, `TRANSFER_OUT`, `TRANSFER_IN`).
 - **Stock Invariant Guarantees**: Enforces `available = on_hand - reserved >= 0` and `reserved <= on_hand` via PostgreSQL check constraints and row-level pessimistic locking (`SELECT ... FOR UPDATE`).
-- **6-Stage Work Order Part Lifecycle**: `REQUESTED` $\rightarrow$ `RESERVED` $\rightarrow$ `ISSUED` $\rightarrow$ `CONSUMED` / `RETURNED` $\rightarrow$ `RECONCILED`.
+- **6-Stage Work Order Part Lifecycle**: `REQUESTED` -> `RESERVED` -> `ISSUED` -> `CONSUMED` / `RETURNED` -> `RECONCILED`.
 - **Automated Min-Max Alerts**: Periodic Celery tasks evaluating low stock conditions and notifying stores managers.
 - **Audit & Compliance**: Every stock mutation is audited in `apps.audit.models.AuditLog` with actor attribution and metadata.
 

@@ -2,7 +2,7 @@
 
 **Module:** FON-M08 Inspection & Checklist Engine (Cross-module Work Order integration, Asset history immutability, REST APIs, RBAC, Multi-tenancy, and HTML UI views)
 
-**Environment:** Python 3.14 / Django 5.2.18, pytest 9.1.1, PostgreSQL 16 (Docker container; dedicated `test_*` DB). Branch: `feature/m08-checklists` / `dev`.
+**Environment:** Historical run: Python 3.14, Django 5.2.18, pytest 9.1.1, PostgreSQL 16 (current repo stack: Python 3.12, Django 5.2.20, DRF 3.18.3, PostgreSQL 16) (Docker container; dedicated `test_*` DB). Branch: `feature/m08-checklists` / `dev`.
 
 **Scope:** End-to-end integration between M08 (Checklists), M06 (Work Orders), M02 (Assets), and M15 (Audit Trail). Covers REST API endpoints, Role-Based Access Control (RBAC), multi-tenant isolation, site scoping, and Web UI execution screens.
 

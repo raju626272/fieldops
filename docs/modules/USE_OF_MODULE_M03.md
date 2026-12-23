@@ -1,6 +1,6 @@
 # Use of Module M03 (Asset Hierarchy) in FieldOps Nexus
 
-## 1. Executive Summary & Core Purpose
+## 1. Summary & Core Purpose
 
 **Module M03 (Asset Hierarchy)** is the foundational structural backbone for complex physical equipment and machinery within the **FieldOps Nexus Enterprise Operations & Field Service Management ERP**.
 
@@ -106,7 +106,7 @@ Module M03 does not operate in isolation; it bridges asset master data with dail
   - Swapping a defective coil automatically updates its asset status for calibration/repair while putting the new coil into active rotation.
 
 ### Scenario C: Renewable Energy / Wind Turbine Fleet
-- **Setup**: Wind Turbine WTG-08 (Root) $\to$ Nacelle Sub-Assembly $\to$ High-Speed Gearbox $\to$ Bearing Lubrication Sensor.
+- **Setup**: Wind Turbine WTG-08 (Root) -> Nacelle Sub-Assembly -> High-Speed Gearbox -> Bearing Lubrication Sensor.
 - **M03 Value**:
   - The sensor failure triggers an alert in M05.
   - The field technician arriving at the remote site reads the exact breadcrumb lineage on mobile, grabs the exact replacement bearing from site inventory, and executes the replacement directly in the system.
@@ -118,7 +118,7 @@ Module M03 does not operate in isolation; it bridges asset master data with dail
 1. **Elimination of Data Fragmentation**: Assets are no longer disconnected rows in a database; they reflect their real physical assembly structure.
 2. **Reduced Mean Time to Repair (MTTR)**: Field technicians instantly know where a component sits within a complex machine and what replacement part is needed.
 3. **Rock-Solid Data Integrity**: Mathematical graph invariants prevent invalid topologies, circular dependencies, or cross-tenant data leaks.
-4. **Unified Operations**: Seamless integration with Work Orders, Incidents, Maintenance, and Inventory delivers a cohesive, enterprise-grade ERP experience.
+4. **Unified Operations**: Direct integration with Work Orders, Incidents, Maintenance, and Inventory delivers a cohesive, ERP experience.
 
 ---
 *Reference Standards: ISO 55000 (Asset Management), ISO 14224 (Reliability and Maintenance Data for Equipment).*

@@ -6,7 +6,7 @@ Part of **FieldOps Nexus ERP** (`HPE-PRD-2026-FOPS02`). Owns failure reporting, 
 
 ## 1. Responsibilities & Core Architecture
 
-* **State Machine (`workflow.py`, `services.py`):** Enforces `NEW` $\rightarrow$ `TRIAGED` $\rightarrow$ `APPROVED` / `REJECTED` $\rightarrow$ `WORK_ORDER_CREATED` $\rightarrow$ `IN_SERVICE` $\rightarrow$ `RESOLVED` $\rightarrow$ `CONFIRMED` $\rightarrow$ `CLOSED` (with controlled reopen back to `APPROVED`). System hooks (`on_work_order_*`) keep request state synchronized with linked M06 work orders without duplicating work-order logic.
+* **State Machine (`workflow.py`, `services.py`):** Enforces `NEW` -> `TRIAGED` -> `APPROVED` / `REJECTED` -> `WORK_ORDER_CREATED` -> `IN_SERVICE` -> `RESOLVED` -> `CONFIRMED` -> `CLOSED` (with controlled reopen back to `APPROVED`). System hooks (`on_work_order_*`) keep request state synchronized with linked M06 work orders without duplicating work-order logic.
 * **Duplicate Detection & Downtime:** Detects similar open requests on the same asset (`find_duplicate_incidents`, `link_duplicate_request`); records open/closed `Downtime` intervals supporting MTTR/MTBF calculations in M14.
 * **Client Integration:** Serves as the single authoritative intake store for both internal staff and M13 Client Portal requests (`reported_by`).
 
