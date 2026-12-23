@@ -2,9 +2,9 @@
 
 Multi-tenant asset, maintenance, and field service management application built with Django and PostgreSQL.
 
-- Python: `3.12` (`.python-version` = `3.12.8`, Docker = `python:3.12-slim`, `requires-python >= 3.11`)
+- Python: `3.12` (`requires-python >= 3.11`, tested on `3.12.8`, Docker = `python:3.12-slim`)
 - Django: `5.2.20` (`djangorestframework==3.18.3`, `drf-spectacular==0.30.0`, `celery==5.7.0`)
-- Database / Cache: PostgreSQL `16` (`postgres:16-alpine` locally, Supabase PG `17` in production), Redis `7` (`redis:7-alpine`, Python client `redis==8.2.0`)
+- Database / Cache: PostgreSQL `16` (`postgres:16-alpine` locally, Supabase PG `17` **free tier** on live deployment), Redis `7` (`redis:7-alpine` locally, Render Key Value **free tier**, Python client `redis==8.2.0`)
 - Frontend: server-rendered Django templates, Bootstrap `5.3.3`, HTMX `2.0.4`, inline SVG icons (no runtime CDN)
 - Spec reference: `HPE-PRD-2026-FOPS02`
 
@@ -111,6 +111,8 @@ k6 run scripts/k6_load_test.js
 Test layout: `tests/` contains `173` non-Playwright `test_*.py` files, `tests/qa_playwright/` contains `16` `test_*.py` files (`18` Python files total), and `src/apps/{assets,sla,workspace}/tests.py` hold app-level suites. Note that `tests/test_db_role_hardening.py::test_postgres_truncate_privilege_removal_verified` skips locally when the DB role lacks `SUPERUSER`/`CREATEROLE`.
 
 CI note: `.github/workflows/ci.yml` currently runs SonarQube Cloud analysis when `SONAR_TOKEN` is configured; `.github/workflows/keepalive.yml` pings `/health/live/` every 5 minutes. Run lint, migration, OpenAPI, and pytest checks locally before pushing.
+
+Hosting note: The live Render deployment (`https://fieldops-9j45.onrender.com`), Redis Key Value store, and Supabase database run on **free tiers** (`0.1 vCPU`, `512 MiB` RAM, idle sleep after ~15 min). **Always-on Celery worker & Beat background jobs do not run reliably on Render Free** because they share the web container and stop whenever it sleeps; upgrade to paid dedicated web and Celery worker services for production workloads.
 
 ## Docs
 
