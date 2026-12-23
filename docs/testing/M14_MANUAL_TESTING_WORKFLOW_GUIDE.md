@@ -3,10 +3,10 @@
 **Project:** FieldOps Nexus ERP (`HPE-PRD-2026-FOPS02`)  
 **Module:** M14 — Operational Dashboards (`apps.dashboards`)  
 **Author / Test Lead:** QA Engineering Lead  
-**Target Environments:**  
+**Target Environments:**
 * **Docker Container:** `http://localhost:8080`  
 * **Local Python Runserver:** `http://localhost:8000`  
-**Status:** **100% Implemented, Verified, and Production-Ready**  
+**Status:** **100% Implemented, Verified, and Production-Ready**
 
 ---
 
@@ -46,18 +46,18 @@
                    EXECUTIVE DASHBOARDS HUB WORKFLOW (/app/dashboards/)
                    
   +--------------------+      +--------------------+      +--------------------+
-  | Operations Section | ---> |   Assets Section   | ---> | Maintenance Section|
-  | • Open & Overdue WO|      | • Fleet Counters   |      | • PM Compliance %  |
-  | • MTTR & Downtime  |      | • MTBF Hours       |      | • Work Type Mix    |
-  | • CSS Priority Mix |      | • Top Failing List |      | • Due PM Schedule  |
+  | Operations Section | ---> | Assets Section   | ---> | Maintenance Section|
+  | • Open & Overdue WO| | • Fleet Counters   | | • PM Compliance %  |
+  | • MTTR & Downtime  | | • MTBF Hours       | | • Work Type Mix    |
+  | • CSS Priority Mix | | • Top Failing List | | • Due PM Schedule  |
   +--------------------+      +--------------------+      +--------------------+
-            |                                                       |
+            | |
             v                                                       v
   +--------------------+      +--------------------+      +--------------------+
-  |  Service Section   |      | Inventory Section  |      | Filter Controls    |
-  | • Open SR Incidents|      | • SKU Lines        |      | • Site Dropdown    |
-  | • SLA Breaches     |      | • Low Stock SKU    |      | • Date From / To   |
-  | • Target Deadlines |      | • Net Parts Units  |      | • Live Persistence |
+  | Service Section   | | Inventory Section  | | Filter Controls    |
+  | • Open SR Incidents| | • SKU Lines        | | • Site Dropdown    |
+  | • SLA Breaches     | | • Low Stock SKU    | | • Date From / To   |
+  | • Target Deadlines | | • Net Parts Units  | | • Live Persistence |
   +--------------------+      +--------------------+      +--------------------+
 ```
 
@@ -135,22 +135,22 @@
                   TECHNICIAN WORK COCKPIT (/app/dashboards/my-work/)
                   
   +------------------------------------------------------------------------+
-  |  Kasun Perera (Field Technician)                                       |
-  |                                                                        |
-  |  [Open Jobs: 2]   [Active In-Progress: 1]   [Completed (30d): 4]       |
-  |  [Logged Hours: 28.5 h]                                                |
+  | Kasun Perera (Field Technician)                                       |
+  | |
+  | [Open Jobs: 2]   [Active In-Progress: 1]   [Completed (30d): 4]       |
+  | [Logged Hours: 28.5 h]                                                |
   +------------------------------------------------------------------------+
                                      |
                                      v
   +------------------------------------------------------------------------+
-  |  Workday Capacity Utilization Bar                                      |
-  |  [====================== 78% =====================                     ]
+  | Workday Capacity Utilization Bar                                      |
+  | [====================== 78% =====================                     ]
   +------------------------------------------------------------------------+
                                      |
                                      v
   +------------------------------------------------------------------------+
-  |  Actionable Assigned Work Orders Table                                 |
-  |  - WO-000003 | Booster Pump Overhaul | HIGH | [Execute Job in M07 ->]  |
+  | Actionable Assigned Work Orders Table                                 |
+  | - WO-000003 | Booster Pump Overhaul | HIGH | [Execute Job in M07 ->]  |
   +------------------------------------------------------------------------+
 ```
 
@@ -264,4 +264,4 @@ Module M14 Operational Dashboards has completed all manual and automated testing
 
 * **Lead QA Sign-Off:** QA Engineering Lead
 * **Date:** 2026-10-13
-* **Approval Status:** **APPROVED FOR PRODUCTION RELEASE**
+* **Approval Status:** **APPROVED**

@@ -2,7 +2,7 @@
 
 **Module:** FON-M09 Spare Parts & Inventory (RESTful API endpoints, Serializers, RBAC, IDOR protection, and Site Scoping)
 
-**Environment:** Python 3.14 / Django 5.2.17, DRF 3.15, OpenAPI / drf-spectacular, PostgreSQL 16. Branch: `feature/m09-inventory`.
+**Environment:** Historical run: Python 3.14, Django 5.2.17, DRF 3.15 (current repo stack: Python 3.12, Django 5.2.20, DRF 3.18.3), OpenAPI / drf-spectacular, PostgreSQL 16. Branch: `feature/m09-inventory`.
 
 ---
 

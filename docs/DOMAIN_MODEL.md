@@ -54,7 +54,7 @@ ChecklistTemplate (key = family, version, status DRAFT/ACTIVE/INACTIVE, work_typ
    `---< ChecklistItem (position, prompt, item_type TEXT/NUMERIC/BOOLEAN/SELECTION, required, options, exception_options, min/max/unit, evidence_required)
    `---< Inspection (template version, work_order nullable, asset, site, status IN_PROGRESS/COMPLETED, started_by / completed_by = Membership)
               |---< InspectionResponse (item, value_text | value_number | value_bool, is_exception) - one per item
-              |       `- Attachment (evidence)
+              | `- Attachment (evidence)
               `---< Finding (item?, work_order?, asset, site, severity, status OPEN/RESOLVED, resolution)  `- Attachment (evidence)
 WorkOrder ---< WorkNote (M07, append-only technician note)
 ```
@@ -191,9 +191,9 @@ erDiagram
 
 ## Schema & Migration Inventory
 
-- **Runtime Engine:** Django `5.2.20` + PostgreSQL 16/17 (`TenantOwnedModel` fail-closed isolation across tenant tables)
-- **Model Count:** `77` first-party models across `21` `src/apps/*` packages (`87` total registered Django models including auth/Axes/JWT token blacklist internals)
-- **Migration Files:** `124` migrations synchronized with zero pending drift (`python manage.py makemigrations --check --dry-run`)
+- **Runtime Engine:** Django `5.2.20` + PostgreSQL 16/17 (`TenantOwnedModel` isolation across tenant tables)
+- **Model Count:** `77` concrete first-party models across `21` `src/apps/*` packages (`80` classes including abstract `BaseModel`, `TenantOwnedModel`, and `_AppendOnly`)
+- **Migration Files:** `125` migrations across `src/apps/*/migrations/` (`python manage.py makemigrations --check --dry-run`)
 
 | App Package | Models | Migrations | Primary Domain Entities |
 |---|---:|---:|---|
@@ -211,7 +211,7 @@ erDiagram
 | `maintenance` | 3 | 9 | `MaintenancePlan`, `MaintenanceSchedule`, `MaintenanceCycle` |
 | `notifications` | 1 | 1 | `Notification` |
 | `portal` | 3 | 8 | `PortalAccount`, `PortalAssetGrant`, `PortalClosureConfirmation` |
-| `rbac` | 4 | 2 | `Role`, `Permission`, `RolePermission`, `MembershipRole` |
+| `rbac` | 4 | 3 | `Role`, `Permission`, `RolePermission`, `MembershipRole` |
 | `sites` | 6 | 4 | `Site`, `Zone`, `OperatingCalendar`, `CalendarHoliday`, `SiteContact`, `Shift` |
 | `sla` | 7 | 10 | `SLAProfile`, `SLATarget`, `EscalationRule`, `SLATracking`, `SLAEvent`, `SLABreach`, `SLAPauseEvent` |
 | `tenancy` | 2 | 2 | `Organization`, `Membership` |
@@ -239,4 +239,4 @@ For production Supabase/PostgreSQL deployments, apply [scripts/provision_supabas
   Override the default local password (`FieldOps-Dev-2026!`) via `FIELDOPS_DEMO_PASSWORD`.
 - **Additional module-specific seed commands & scripts (optional granular population):**
   - Management commands: `seed_user_roles`, `resync_system_roles`, `seed_phase1_demo`, `seed_m05_demo`, `seed_checklists_demo`, `seed_sla_demo`, `seed_workorders`, `grant_portal_assets`
-  - Standalone scripts: `scripts/seed_demo_data.py`, `scripts/seed_demo_asset.py`
+  - Standalone script: `scripts/seed_demo_data.py`

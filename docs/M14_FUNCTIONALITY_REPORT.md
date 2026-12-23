@@ -5,11 +5,11 @@
 **Scope:** Functional Feature Groups, UI Controllers, REST APIs, Security Model, Real-Time Aggregation Invariants  
 **Architectural Decisions:** Enforces Decision **`D-052`** (Pure PostgreSQL aggregations, zero fake data, pure CSS bars, site scope intersection)  
 **Lead QA Reviewer:** Lead QA Test Engineering Specialist  
-**Status:** **100% Implemented, Verified, and Production-Ready**  
+**Status:** **100% Implemented, Verified, and Production-Ready**
 
 ---
 
-## 1. Executive Summary
+## 1. Summary
 
 Module M14 delivers the operational intelligence and performance monitoring hub for FieldOps Nexus. Operating strictly on real transactional records across Maintenance, Assets, Incidents, Work Orders, and Inventory, M14 provides role-scoped visibility for plant managers, operations executives, and field technicians without introducing duplicate tables or background data synchronization queues.
 
@@ -53,7 +53,7 @@ mindmap
 ```
 
 ### Feature Group 1: Executive Dashboard Hub (`/app/dashboards/`)
-* **Multi-Tab Architecture:** Accessible via `/app/dashboards/?section=<name>`. Seamlessly switches between 5 operational sections without page bloat.
+* **Multi-Tab Architecture:** Accessible via `/app/dashboards/?section=<name>`. Directly switches between 5 operational sections without page bloat.
 * **Operations Section:**
   * Displays Open Work Orders, Overdue Orders, MTTR (Mean Time To Repair), Total Downtime Hours, Technician Utilization (%), PM Compliance (%), and SLA Breaches.
   * Renders status and priority mix CSS bars.
@@ -125,14 +125,14 @@ mindmap
 
 | Metric Name | Calculation Type | Affected by Date Window Filter? | Rule Rationale |
 | :--- | :---: | :---: | :--- |
-| **Open Work Orders** | Snapshot | ❌ No | Reflects current live backlog queued in operations. |
-| **Overdue Work Orders** | Snapshot | ❌ No | Reflects currently overdue jobs requiring immediate attention. |
-| **Active / Maintenance Assets** | Snapshot | ❌ No | Current machine operational state. |
-| **Low Stock SKU Alerts** | Snapshot | ❌ No | Current inventory levels below minimum reorder point. |
-| **Mean Time To Repair (MTTR)** | Windowed | ✅ Yes | Average repair duration for outages restored within window. |
-| **Mean Time Between Failures (MTBF)** | Windowed | ✅ Yes | Machine operating time per breakdown occurred in window. |
-| **Total Equipment Downtime** | Windowed | ✅ Yes | Overlapping outage hours within selected start/end dates. |
-| **Technician Utilization (%)** | Windowed | ✅ Yes | Recorded labor hours compared to capacity in window. |
-| **PM Compliance (%)** | Windowed | ✅ Yes | On-time ratio for preventive orders due in window. |
-| **Parts Consumed** | Windowed | ✅ Yes | Net physical parts issued to work orders in window. |
-| **SLA Breaches** | Windowed | ✅ Yes | SLA target commitments missed within window. |
+| **Open Work Orders** | Snapshot | FAIL No | Reflects current live backlog queued in operations. |
+| **Overdue Work Orders** | Snapshot | FAIL No | Reflects currently overdue jobs requiring immediate attention. |
+| **Active / Maintenance Assets** | Snapshot | FAIL No | Current machine operational state. |
+| **Low Stock SKU Alerts** | Snapshot | FAIL No | Current inventory levels below minimum reorder point. |
+| **Mean Time To Repair (MTTR)** | Windowed | PASS Yes | Average repair duration for outages restored within window. |
+| **Mean Time Between Failures (MTBF)** | Windowed | PASS Yes | Machine operating time per breakdown occurred in window. |
+| **Total Equipment Downtime** | Windowed | PASS Yes | Overlapping outage hours within selected start/end dates. |
+| **Technician Utilization (%)** | Windowed | PASS Yes | Recorded labor hours compared to capacity in window. |
+| **PM Compliance (%)** | Windowed | PASS Yes | On-time ratio for preventive orders due in window. |
+| **Parts Consumed** | Windowed | PASS Yes | Net physical parts issued to work orders in window. |
+| **SLA Breaches** | Windowed | PASS Yes | SLA target commitments missed within window. |

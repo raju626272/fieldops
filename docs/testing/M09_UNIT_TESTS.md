@@ -2,7 +2,7 @@
 
 **Module:** FON-M09 Spare Parts & Inventory (StockBalance, StockMovement append-only ledger, Part catalog, Warehouse model, and transactional service rules)
 
-**Environment:** Python 3.14 / Django 5.2.17, pytest 9.1.1, PostgreSQL 16 (Docker container; dedicated `test_*` DB). Branch: `feature/m09-inventory`.
+**Environment:** Historical run: Python 3.14, Django 5.2.17, pytest 9.1.1, PostgreSQL 16 (current repo stack: Python 3.12, Django 5.2.20, DRF 3.18.3, PostgreSQL 16) (Docker container; dedicated `test_*` DB). Branch: `feature/m09-inventory`.
 
 **Scope:** Service layer rules, database models, constraint validation, ledger invariants, row-locking serialization, and mathematical stock calculations.
 
@@ -25,7 +25,7 @@ uv run pytest tests/test_inventory.py tests/test_m09_inventory.py -k "not test_i
 | 3 | `test_scrap_deducts_on_hand_and_creates_scrap_movement` | test_inventory.py | Scrap deducts `on_hand` stock and writes immutable `SCRAP` movement | PASS |
 | 4 | `test_transfer_between_warehouses_writes_dual_movements` | test_inventory.py | Inter-warehouse transfer creates balanced `TRANSFER_OUT` and `TRANSFER_IN` | PASS |
 | 5 | `test_set_levels_and_low_stock_thresholds` | test_inventory.py | Minimum and reorder level configuration and `is_low` property flag | PASS |
-| 6 | `test_full_work_order_part_lifecycle` | test_inventory.py | Complete Request $\rightarrow$ Reserve $\rightarrow$ Issue $\rightarrow$ Consume $\rightarrow$ Return $\rightarrow$ Reconcile | PASS |
+| 6 | `test_full_work_order_part_lifecycle` | test_inventory.py | Complete Request -> Reserve -> Issue -> Consume -> Return -> Reconcile | PASS |
 | 7 | `test_cannot_issue_or_reserve_more_than_available` | test_inventory.py | Rejects attempts to reserve or issue quantities exceeding available stock | PASS |
 | 8 | `test_release_reservation_returns_available_stock` | test_inventory.py | Releasing a reservation restores available stock immediately | PASS |
 | 9 | `test_stock_movement_ledger_is_strictly_append_only` | test_inventory.py | Database-level and model-level blocks on updates or deletes to movements | PASS |

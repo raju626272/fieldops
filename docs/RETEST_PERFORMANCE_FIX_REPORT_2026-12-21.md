@@ -28,8 +28,8 @@
 
 | Check | Scope | Result |
 |---|---|---|
-| `ruff check` | All 17 modified/added Python files (`src/apps/...` and `tests/test_retest_report_perf_fixes.py`) | ✅ **All checks passed!** |
-| `pytest` (via `run_with_pg.py`, PostgreSQL 17) | 14 suites: `tests/test_retest_report_perf_fixes.py`, `tests/test_advanced_performance_report_fixes.py`, `tests/test_workflow_verification_defects.py`, `tests/test_incidents.py`, `tests/test_m04_ui.py`, `tests/test_ui_actions.py`, `tests/test_m15_audit.py`, `tests/test_audit.py`, `tests/test_portal_request_creation.py`, `tests/test_portal_request_site_filter.py`, `tests/test_portal_request_tracking.py`, `tests/test_portal_m13_remediation_regressions.py`, `tests/test_portal_asset_association.py`, `src/apps/sla/tests.py` | ✅ **229 passed**, 0 failed in **58.30s** |
+| `ruff check` | All 17 modified/added Python files (`src/apps/...` and `tests/test_retest_report_perf_fixes.py`) | PASS **All checks passed!** |
+| `pytest` (via `run_with_pg.py`, PostgreSQL 17) | 14 suites: `tests/test_retest_report_perf_fixes.py`, `tests/test_advanced_performance_report_fixes.py`, `tests/test_workflow_verification_defects.py`, `tests/test_incidents.py`, `tests/test_m04_ui.py`, `tests/test_ui_actions.py`, `tests/test_m15_audit.py`, `tests/test_audit.py`, `tests/test_portal_request_creation.py`, `tests/test_portal_request_site_filter.py`, `tests/test_portal_request_tracking.py`, `tests/test_portal_m13_remediation_regressions.py`, `tests/test_portal_asset_association.py`, `src/apps/sla/tests.py` | PASS **229 passed**, 0 failed in **58.30s** |
 
 ## Files Modified / Added
 

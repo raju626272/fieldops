@@ -2,7 +2,7 @@
 
 **Module:** FON-M08 Inspection & Checklist Engine (templates, dynamic question items, version freeze, response validation, pass/fail exception scoring, evidence gating, finding lifecycle)
 
-**Environment:** Python 3.14 / Django 5.2.18, pytest 9.1.1, PostgreSQL 16 (Docker container; dedicated `test_*` DB created by pytest). Branch: `feature/m08-checklists` / `dev`.
+**Environment:** Historical run: Python 3.14, Django 5.2.18, pytest 9.1.1, PostgreSQL 16 (current repo stack: Python 3.12, Django 5.2.20, DRF 3.18.3, PostgreSQL 16) (Docker container; dedicated `test_*` DB created by pytest). Branch: `feature/m08-checklists` / `dev`.
 
 **Scope:** Service layer rules, database models, constraint validation, version locking, scoring calculations, exception evaluation, finding resolution, and atomic state transitions (no HTTP / API layer).
 
@@ -20,11 +20,11 @@ pytest tests/checklists/test_m08_checklists.py -k "not api and not tenant and no
 
 | # | Test Name | File | Covers / Rule Verified | Result |
 |---|---|---|---|---|
-| 1 | `test_template_lifecycle_items_reorder_and_audit` | test_m08_checklists.py | Template draft $\rightarrow$ active transition, item reordering, and audit logging | PASS |
+| 1 | `test_template_lifecycle_items_reorder_and_audit` | test_m08_checklists.py | Template draft -> active transition, item reordering, and audit logging | PASS |
 | 2 | `test_empty_template_cannot_be_activated` | test_m08_checklists.py | Enforces at least 1 item before template activation | PASS |
 | 3 | `test_item_configuration_is_validated[numeric_bounds]` | test_m08_checklists.py | Numeric question bounds (`min_value <= max_value`) validation | PASS |
 | 4 | `test_item_configuration_is_validated[selection_options]` | test_m08_checklists.py | Selection question options and exception configuration validation | PASS |
-| 5 | `test_active_template_is_frozen_and_new_version_keeps_history` | test_m08_checklists.py | Active template immutability (frozen) & versioning (`v1` $\rightarrow$ `v2`) | PASS |
+| 5 | `test_active_template_is_frozen_and_new_version_keeps_history` | test_m08_checklists.py | Active template immutability (frozen) & versioning (`v1` -> `v2`) | PASS |
 | 6 | `test_deactivated_template_cannot_start_new_inspections` | test_m08_checklists.py | Deactivated templates cannot be used for new inspections | PASS |
 | 7 | `test_template_work_type_applicability` | test_m08_checklists.py | Filtering templates matching work order work type | PASS |
 | 8 | `test_responses_persist_validate_and_flag_exceptions` | test_m08_checklists.py | Pass/fail exception scoring across boolean, numeric bounds, and selection | PASS |

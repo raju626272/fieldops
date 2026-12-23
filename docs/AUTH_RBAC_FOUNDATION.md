@@ -73,40 +73,40 @@ delegated administration, no permission expiry and no custom role templates -- s
 
 ```
                      +---------------------------------------------+
-                     |  accounts.User            (IDENTITY ONLY)    |
-                     |  pk UUID, email UNIQUE (Lower) , is_active,  |
-                     |  is_platform_admin                         |
+                     | accounts.User            (IDENTITY ONLY)    |
+                     | pk UUID, email UNIQUE (Lower) , is_active,  |
+                     | is_platform_admin                         |
                      +----------------------+----------------------+
                                             | 1
                                             |
                     +-----------------------*-----------------------+
-                    |  tenancy.Membership                            |
-                    |  UNIQUE (user_id, organization_id)             |
-                    |  status: INVITED | ACTIVE | SUSPENDED          |
+                    | tenancy.Membership                            |
+                    | UNIQUE (user_id, organization_id)             |
+                    | status: INVITED | ACTIVE | SUSPENDED          |
                     +-----------------------+-----------------------+
                                             | 1
                                             |
                     +-----------------------*-----------------------+
-                    |  rbac.MembershipRole                           |
-                    |  site_id NULL = organization-wide              |
-                    |  site_id SET   = that site only               |
+                    | rbac.MembershipRole                           |
+                    | site_id NULL = organization-wide              |
+                    | site_id SET   = that site only               |
                     +-----------------------+-----------------------+
                                             | n
                     +-----------------------*-----------------------+
-                    |  rbac.Role   (TENANT-OWNED, per organization) |
-                    |  UNIQUE (organization, Lower(name))           |
-                    |  UNIQUE (organization, system_key) WHERE <> '' |
-                    |  is_owner -> implicitly holds every code      |
+                    | rbac.Role   (TENANT-OWNED, per organization) |
+                    | UNIQUE (organization, Lower(name))           |
+                    | UNIQUE (organization, system_key) WHERE <> '' |
+                    | is_owner -> implicitly holds every code      |
                     +-----------------------+-----------------------+
                                             | n
                     +-----------------------*-----------------------+
-                    |  rbac.RolePermission                         |
-                    |  UNIQUE (role_id, permission_id)             |
+                    | rbac.RolePermission                         |
+                    | UNIQUE (role_id, permission_id)             |
                     +-----------------------+-----------------------+
                                             | n
                     +-----------------------*-----------------------+
-                    |  rbac.Permission     (GLOBAL, no tenant FK)  |
-                    |  code UNIQUE -- mirror of rbac.catalog        |
+                    | rbac.Permission     (GLOBAL, no tenant FK)  |
+                    | code UNIQUE -- mirror of rbac.catalog        |
                     +----------------------------------------------+
 ```
 
@@ -667,14 +667,13 @@ reviewer sees only their sites' rows (D-053).
 
 ## 10. Evidence
 
-### 10.1 Live test run, recorded on the reviewed branch
+### 10.1 Historical test run snapshot (earlier branch)
 
-Executed in a throwaway container from the project's own image against a dedicated PostgreSQL 16 test
-database, with the working tree mounted. Settings module `config.settings.test`. **No assertion was skipped,
-deselected or xfailed.**
+Recorded on an earlier branch in a throwaway container against a dedicated PostgreSQL 16 test database
+(`config.settings.test`). Current pinned versions are Python `3.12` and Django `5.2.20` (see [README.md](../README.md)).
 
 ```
-Django 5.2.17 | pytest 9.1.1 | PostgreSQL 16
+Historical run: Django 5.2.17 | pytest 9.1.1 | PostgreSQL 16
 
 tests/test_rbac.py                    17 passed
 tests/test_tenant_isolation.py        18 passed

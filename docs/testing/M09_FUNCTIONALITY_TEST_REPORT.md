@@ -2,7 +2,7 @@
 
 **Module:** FON-M09 Spare Parts & Inventory (Business workflows, stock actions, warehouse operations, part lifecycle state machine)
 
-**Environment:** Python 3.14 / Django 5.2.17, pytest 9.1.1, PostgreSQL 16 (Docker container; dedicated `test_*` DB). Branch: `feature/m09-inventory`.
+**Environment:** Historical run: Python 3.14, Django 5.2.17, pytest 9.1.1, PostgreSQL 16 (current repo stack: Python 3.12, Django 5.2.20, DRF 3.18.3, PostgreSQL 16) (Docker container; dedicated `test_*` DB). Branch: `feature/m09-inventory`.
 
 ---
 
@@ -16,7 +16,7 @@
 | **Cycle Adjustments** | Inventory count discrepancies (+/- deltas), protection against dipping into reserved quantities. | **PASS** |
 | **Scrap / Decommissioning** | Damaged/expired stock write-offs, immutable `SCRAP` movement records, reason capture. | **PASS** |
 | **Inter-Warehouse Transfers** | Stock transfers between site warehouses, balanced paired ledger movements (`TRANSFER_OUT` / `TRANSFER_IN`). | **PASS** |
-| **Work Order Part Lifecycle** | 6-stage lifecycle: `REQUESTED` $\rightarrow$ `RESERVED` $\rightarrow$ `ISSUED` $\rightarrow$ `CONSUMED` / `RETURNED` $\rightarrow$ `RECONCILED`. | **PASS** |
+| **Work Order Part Lifecycle** | 6-stage lifecycle: `REQUESTED` -> `RESERVED` -> `ISSUED` -> `CONSUMED` / `RETURNED` -> `RECONCILED`. | **PASS** |
 | **Reorder Replenishment Alerts** | Min-max calculation, Celery notification dispatch, duplicate alert suppression. | **PASS** |
 
 ---

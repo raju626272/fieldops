@@ -6,7 +6,7 @@ Part of **FieldOps Nexus ERP** (`HPE-PRD-2026-FOPS02`). Owns the authoritative W
 
 ## 1. Responsibilities & Core Architecture
 
-* **Work Order Lifecycle (`workflow.py`, `services.py`):** Enforces server-validated transitions `DRAFT` $\rightarrow$ `PLANNED` $\rightarrow$ `ASSIGNED` $\rightarrow$ `DISPATCHED` $\rightarrow$ `IN_PROGRESS` $\leftrightarrow$ `ON_HOLD` $\rightarrow$ `COMPLETED` $\rightarrow$ `SUPERVISOR_REVIEW` $\rightarrow$ `CLOSED` (or `CANCELLED` pre-start, plus rework back to `IN_PROGRESS`).
+* **Work Order Lifecycle (`workflow.py`, `services.py`):** Enforces server-validated transitions `DRAFT` -> `PLANNED` -> `ASSIGNED` -> `DISPATCHED` -> `IN_PROGRESS` $\leftrightarrow$ `ON_HOLD` -> `COMPLETED` -> `SUPERVISOR_REVIEW` -> `CLOSED` (or `CANCELLED` pre-start, plus rework back to `IN_PROGRESS`).
 * **Assignment & Conflict Checks (`assignment_rules.py`, `services.py`):** Validates technician active status, site permission (`work_order.start`), shift compatibility, and overlapping planned windows (`WorkOrderAssignment`).
 * **Closure Quality Gates (`services.py`, `checklist_adapter.py`):** Enforces resolution notes, labor entries, evidence attachments (for corrective/installation), M08 completed required checklists & resolved findings, and M09 reconciled spare parts before closure (`ClosureApproval`, `WorkOrderSignoff`).
 

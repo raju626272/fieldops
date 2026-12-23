@@ -26,7 +26,7 @@ In an enterprise asset management environment, maintenance cannot simply be "mar
   * **Free Text**: Captures qualitative remarks, serial numbers, and technician notes.
 * **Version Locking & Freezing**:
   * Once a template transitions from `DRAFT` to `ACTIVE`, its structure is **frozen**.
-  * Any edit creates an auto-incremented new version (e.g. `v1` $\rightarrow$ `v2`), preserving historical integrity for past audits.
+  * Any edit creates an auto-incremented new version (e.g. `v1` -> `v2`), preserving historical integrity for past audits.
 * **Work Type & Asset Category Applicability**:
   * Templates can be targeted to specific work order types (`PM`, `BREAKDOWN`, `SAFETY`, `COMMISSIONING`) and asset categories.
 

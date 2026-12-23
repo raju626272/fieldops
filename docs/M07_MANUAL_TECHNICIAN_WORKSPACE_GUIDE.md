@@ -81,7 +81,7 @@ Before turning a single screw, technicians often have to drive across town or na
    - **Duration:** e.g., `45 minutes` (or `0.75 hours`).
    - **Distance:** e.g., `25 km`.
    - **Route Notes (Optional):** e.g., *"Transit from central depot via highway."*
-3. **What the system does automatically:**  
+3. **What the system does automatically:**
    The travel time is automatically added to the job's official labor records. Technicians don't need to save paper fuel receipts or fill out manual travel logs at the end of the week.
 
 ---
@@ -90,8 +90,8 @@ Before turning a single screw, technicians often have to drive across town or na
 
 Once standing in front of the machinery:
 1. **Verify the Location:** The screen displays the exact location breadcrumbs:  
-   **`Colombo HQ › Plant Building 4 › Sub-Level 1 › Pump Room 2`**.
-2. **Scan the Asset QR Code:**  
+**`Colombo HQ › Plant Building 4 › Sub-Level 1 › Pump Room 2`**.
+2. **Scan the Asset QR Code:**
    The technician can point their mobile camera at the machine’s QR sticker to instantly confirm they are working on the correct equipment and not an adjacent unit.
 3. **Tap "Start Job":**
    - The technician clicks the green **Start Job** button.
@@ -110,14 +110,14 @@ Here they handle all in-progress details in one touch:
 #### A. The Mandatory Safety Checklist (Lockout / Tagout)
 Industrial safety is strictly enforced by the system:
 - The technician checks off safety verification items:
-  - ☑ *Main electrical power isolated and padlocked*
-  - ☑ *Hydraulic/pneumatic pressure released*
-  - ☑ *Safety glasses, gloves, and steel-toe boots verified*
+  - [x] *Main electrical power isolated and padlocked*
+  - [x] *Hydraulic/pneumatic pressure released*
+  - [x] *Safety glasses, gloves, and steel-toe boots verified*
 - **Safety Rule:** If any mandatory safety check is left blank, the system will **physically block** the technician from closing the job later. Safety cannot be skipped!
 
 #### B. Consuming Allocated Inventory Parts & Logging Materials
 
-FieldOps Nexus provides a seamless, dual-track parts tracking system right inside the technician cockpit:
+FieldOps Nexus tracks both stocked and non-stocked parts inside the technician workspace:
 
 ##### 1. Allocated Warehouse Parts (Pre-Issued & Tracked Inventory)
 When the maintenance planner or storekeeper has already reserved and issued specific spare parts from a warehouse (e.g., *Mechanical Pump Seal 20mm* or *Heavy Duty Ball Bearings*):
@@ -140,7 +140,7 @@ When the maintenance planner or storekeeper has already reserved and issued spec
      - The used count immediately increases in the **Allocated Parts Ledger**.
      - The remaining balance drops in real time.
      - When all units are consumed, the badge turns green (`CONSUMED`) and the system displays a clear confirmation notice:  
-       *✔ All warehouse parts allocated for this job have been consumed or returned.*
+       *All warehouse parts allocated for this job have been consumed or returned.*
      - An official material usage entry is written for accounting without requiring manual re-entry.
 
 ##### 2. Quick-Consume via the Slide-In Execution Drawer
@@ -163,7 +163,7 @@ If the technician needs to step away for lunch or wait for an overhead crane:
 
 #### D. Photo Evidence & Work Notes
 - **Technician Notes:** Type a quick discovery note (e.g., *"Found severe cavitation on impeller stage 2"*).
-- **Photo Evidence:** Snap a photo on their phone camera of the repaired pump or pressure gauge reading and upload it. The photo becomes a permanent, tamper-proof record attached to the work order.
+- **Photo Evidence:** Snap a photo on their phone camera of the repaired pump or pressure gauge reading and upload it. The photo becomes a permanent, append-only record attached to the work order.
 
 ---
 
@@ -188,7 +188,7 @@ Once on-site repair and testing are complete, field technicians tap **"Complete 
 │    - Customer / Representative Full Name & Title       │
 │    - Customer Acceptance Remarks (Optional)           │
 │    - High-DPI Digital Signature Canvas Pad             │
-│      [ ✍️ Please sign in box ] -> [ ✓ Captured ]       │
+│      [  Please sign in box ] -> [ [x] Captured ]       │
 │                                                        │
 │ [ Sign & Confirm Job Completion ]                      │
 └────────────────────────────────────────────────────────┘
@@ -217,7 +217,7 @@ Hand the phone or tablet to the facility representative or customer:
 4. **Digital Signature Canvas:**
    - Draw directly with a finger, stylus pen, or mouse.
    - High-DPI auto-scaling ensures sharp, legally defensible signature rendering.
-   - Real-time indicator toggles from `✍️ Please sign in box` to green `✓ Signature Captured`.
+   - Real-time indicator toggles from ` Please sign in box` to green `[x] Signature Captured`.
    - **Clear Signature** button allows easy re-signing if needed.
 
 #### D. Confirmation & Verified Read-Only Certificate

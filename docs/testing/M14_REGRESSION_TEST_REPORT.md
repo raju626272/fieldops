@@ -4,14 +4,14 @@
 **Module:** M14 — Operational Dashboards (`apps.dashboards`)  
 **Test Lead:** QA Engineering Lead  
 **Execution Timestamp:** 2026-10-13 14:15:22 UTC  
-**Target Environment:** PostgreSQL 16 (`test_fieldops` in Docker container `fieldops_nexus_internal-web-1`)  
-**Overall Regression Outcome:** 🟢 **100% PASS (Zero Regressions, Zero Schema Drift)**  
+**Target Environment:** PostgreSQL 16 (`test_fieldops` in Docker container `web`)  
+**Overall Regression Outcome:****100% PASS (Zero Regressions, Zero Schema Drift)**
 
 ---
 
-## 1. Executive Summary
+## 1. Summary
 
-A comprehensive regression audit was conducted following the implementation of **Module M14: Operational Dashboards** (`apps.dashboards`). The objective of this campaign was to certify that the read-only calculation engine, REST API endpoints, server-rendered views, pure CSS visualizations, and shell sidebar navigation introduce zero functional regressions, zero database performance degradation, and zero state mutations across all upstream modules:
+A full regression audit was conducted following the implementation of **Module M14: Operational Dashboards** (`apps.dashboards`). The objective of this campaign was to certify that the read-only calculation engine, REST API endpoints, server-rendered views, pure CSS visualizations, and shell sidebar navigation introduce zero functional regressions, zero database performance degradation, and zero state mutations across all upstream modules:
 
 * [**M01 Site Location Master**](../modules/M01_SITE_LOCATION.md) (`apps.sites`)
 * [**M02 Asset Registry**](../modules/M02_ASSET_REGISTRY.md) & [**M03 Asset Hierarchy**](../modules/M03_ASSET_HIERARCHY.md) (`apps.assets`)
@@ -28,22 +28,22 @@ A comprehensive regression audit was conducted following the implementation of *
 
 ```
 +--------------------------------------------------------------------------+
-|                     MODULE M14 ARCHITECTURAL FOOTPRINT                   |
-|                                                                          |
-|   +------------------------------------------------------------------+   |
-|   |                        apps.dashboards                           |   |
-|   |  - metrics.py (Pure Read-Only In-Memory PostgreSQL Aggregation)   |   |
-|   |  - api_views.py & api_urls.py (/api/v1/dashboards/)              |   |
-|   |  - views.py & urls.py (/app/dashboards/)                         |   |
-|   |  - templates/dashboards/ (Pure HTML5 + Bootstrap 5 CSS Bars)     |   |
-|   +------------------------------------------------------------------+   |
-|                                 |                                        |
-|                     READ-ONLY QUERIES (NO MUTATIONS)                     |
-|                                 v                                        |
-|   +------------------------------------------------------------------+   |
-|   | Upstream Modules: M01, M02, M05, M06, M07, M08, M09, M11         |   |
-|   | Status: ZERO migrations, ZERO table alters, ZERO dirty writes    |   |
-|   +------------------------------------------------------------------+   |
+| MODULE M14 ARCHITECTURAL FOOTPRINT                   |
+| |
+| +------------------------------------------------------------------+   |
+| | apps.dashboards                           | |
+| | - metrics.py (Pure Read-Only In-Memory PostgreSQL Aggregation)   | |
+| | - api_views.py & api_urls.py (/api/v1/dashboards/)              | |
+| | - views.py & urls.py (/app/dashboards/)                         | |
+| | - templates/dashboards/ (Pure HTML5 + Bootstrap 5 CSS Bars)     | |
+| +------------------------------------------------------------------+   |
+| | |
+| READ-ONLY QUERIES (NO MUTATIONS)                     |
+| v                                        |
+| +------------------------------------------------------------------+   |
+| | Upstream Modules: M01, M02, M05, M06, M07, M08, M09, M11         | |
+| | Status: ZERO migrations, ZERO table alters, ZERO dirty writes    | |
+| +------------------------------------------------------------------+   |
 +--------------------------------------------------------------------------+
 ```
 
@@ -69,14 +69,14 @@ A comprehensive regression audit was conducted following the implementation of *
 
 | Upstream Module | Dependent Entities Queried | Regression Invariant Tested | Test Verification | Status |
 | :--- | :--- | :--- | :--- | :---: |
-| **M01 Sites** | `Site` | Geographic site scoping filter (`site=<uuid>`); multi-site organizational hierarchy remains untouched. | `test_api_site_filter_uuid_and_code`, `test_api_unauthorized_site_rejected` | 🟢 **PASS** |
-| **M02 / M03 Assets** | `Asset`, `AssetCategory` | Total asset counters, active equipment states, category grouping, and top-failing outage ranking. | `test_mtbf_calculation`, `test_api_assets_section_success`, `test_hub_view_assets_renders` | 🟢 **PASS** |
-| **M05 Incidents** | `ServiceRequest`, `Downtime` | Outage duration overlaps, MTTR averages, open incident counts, and severity badges. | `test_mttr_calculation_happy_and_zero_records`, `test_downtime_hours_overlap_calculation` | 🟢 **PASS** |
-| **M06 Work Orders** | `WorkOrder`, `WorkOrderLabor` | Status backlog counts (open, overdue), work type mix (PM vs Corrective), priority distribution, and technician labor hours. | `test_work_order_snapshots`, `test_pm_compliance_calculation`, `test_technician_utilization_calculation` | 🟢 **PASS** |
-| **M07 Workspace** | `Membership`, `TravelLog`, `WorkNote` | Technician workload cockpit links directly to M07 execution drawer without interfering with M07 state machine or locks. | `test_my_work_dashboard_aggregation`, `test_api_my_work_accessible_by_technician`, `test_my_work_view_renders_for_technician` | 🟢 **PASS** |
-| **M08 Checklists** | `ChecklistExecution` | Completion blockers and checklist execution states remain authoritative and unaffected. | Indirect integration via M06 work order completion state | 🟢 **PASS** |
-| **M09 Inventory** | `Part`, `Warehouse`, `StockBalance`, `StockMovement` | Real-time stock lines, low stock threshold warnings (`on_hand <= min_level`), and net parts consumption (`ISSUE - RETURN`). | `test_parts_consumption_calculation`, `test_api_inventory_section_success`, `test_hub_view_inventory_renders` | 🟢 **PASS** |
-| **M11 SLAs** | `SLAProfile`, `SLATracking`, `SLABreach` | Open SLA breach counters, target state tracking (`BREACHED`), and resolution deadlines. | `test_api_operations_section_success`, `test_api_service_section_success` | 🟢 **PASS** |
+| **M01 Sites** | `Site` | Geographic site scoping filter (`site=<uuid>`); multi-site organizational hierarchy remains untouched. | `test_api_site_filter_uuid_and_code`, `test_api_unauthorized_site_rejected` | PASS |
+| **M02 / M03 Assets** | `Asset`, `AssetCategory` | Total asset counters, active equipment states, category grouping, and top-failing outage ranking. | `test_mtbf_calculation`, `test_api_assets_section_success`, `test_hub_view_assets_renders` | PASS |
+| **M05 Incidents** | `ServiceRequest`, `Downtime` | Outage duration overlaps, MTTR averages, open incident counts, and severity badges. | `test_mttr_calculation_happy_and_zero_records`, `test_downtime_hours_overlap_calculation` | PASS |
+| **M06 Work Orders** | `WorkOrder`, `WorkOrderLabor` | Status backlog counts (open, overdue), work type mix (PM vs Corrective), priority distribution, and technician labor hours. | `test_work_order_snapshots`, `test_pm_compliance_calculation`, `test_technician_utilization_calculation` | PASS |
+| **M07 Workspace** | `Membership`, `TravelLog`, `WorkNote` | Technician workload cockpit links directly to M07 execution drawer without interfering with M07 state machine or locks. | `test_my_work_dashboard_aggregation`, `test_api_my_work_accessible_by_technician`, `test_my_work_view_renders_for_technician` | PASS |
+| **M08 Checklists** | `ChecklistExecution` | Completion blockers and checklist execution states remain authoritative and unaffected. | Indirect integration via M06 work order completion state | PASS |
+| **M09 Inventory** | `Part`, `Warehouse`, `StockBalance`, `StockMovement` | Real-time stock lines, low stock threshold warnings (`on_hand <= min_level`), and net parts consumption (`ISSUE - RETURN`). | `test_parts_consumption_calculation`, `test_api_inventory_section_success`, `test_hub_view_inventory_renders` | PASS |
+| **M11 SLAs** | `SLAProfile`, `SLATracking`, `SLABreach` | Open SLA breach counters, target state tracking (`BREACHED`), and resolution deadlines. | `test_api_operations_section_success`, `test_api_service_section_success` | PASS |
 
 ---
 

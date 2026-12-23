@@ -11,7 +11,7 @@
 ## 1. Executive Overview & Problem Statement
 
 ### The Problem
-Industrial operations require structured visibility into complex physical machines. A chiller unit contains compressors; a compressor contains active magnetic bearings; bearings require scheduled lubrication or replacement. Without a robust hierarchy model:
+Industrial operations require structured visibility into complex physical machines. A chiller unit contains compressors; a compressor contains active magnetic bearings; bearings require scheduled lubrication or replacement. Without a reliable hierarchy model:
 1. Technicians cannot determine which parent machine a failed component belongs to.
 2. Accidental circular references ($A \to B \to C \to A$) crash database queries and UI render trees.
 3. Spare parts in inventory (M09) are disconnected from installed equipment in the field.
@@ -150,15 +150,10 @@ timeline
   - Asset Detail Parent Card (`detail.html`)
   - Quick-View Inspection Modal (`_detail_modal.html`)
   - Component Master List (`component_list.html`)
-* Universal URL Sanitization: Uses Django `|urlencode` / `urllib.parse.quote(..., safe="")` to safely encode complex part numbers (e.g. `VALVE/HYD-100` $\to$ `VALVE%2FHYD-100`).
+* Universal URL sanitization: uses Django `|urlencode` / `urllib.parse.quote(..., safe="")` for part numbers (e.g. `VALVE/HYD-100` -> `VALVE%2FHYD-100`).
 
-### Phase 4: Comprehensive QA & Verification Suites
-* Automated verification across positive, negative, and boundary test cases.
-* Verified 100% pass rate across all 4 testing suites:
-  - Unit Tests: `scripts/run_m03_unit_tests.py` (11/11 Pass)
-  - Integration Tests: `scripts/run_m03_integration_tests.py` (6/6 Pass)
-  - REST API Tests: `scripts/verify_m03_api.py` (11/11 Pass)
-  - Regression Tests: `scripts/verify_phase1_error_handling.py`, `verify_hierarchy_phases.py`, `verify_phase2_breadcrumbs.py`, `verify_phase3_parts_bridge.py`, `verify_hierarchy_ui.py` (31/31 Pass)
+### Phase 4: Verification Suites
+* Note: the standalone M03 runner scripts (`scripts/run_m03_unit_tests.py`, `scripts/run_m03_integration_tests.py`, `scripts/verify_m03_api.py`, `scripts/verify_phase1_error_handling.py`, `scripts/verify_hierarchy_phases.py`, `scripts/verify_phase2_breadcrumbs.py`, `scripts/verify_phase3_parts_bridge.py`, `scripts/verify_hierarchy_ui.py`) were removed in PR #83 (`f08bd36`). Active pytest coverage lives in `tests/test_hierarchy_phases.py`, `tests/test_hierarchy_ui.py`, `tests/test_assets.py`, and `src/apps/assets/tests.py`.
 
 ---
 
@@ -203,23 +198,23 @@ All test suites executed against the production database confirmed **zero defect
 
 | Quality Test Suite | Report Document | Test Result |
 | :--- | :--- | :---: |
-| **Full Regression Suite** | [M03_REGRESSION_TEST_REPORT.md](../testing/M03_REGRESSION_TEST_REPORT.md) | 🟢 **31 / 31 (100% PASS)** |
-| **Unit Test Suite** | [M03_UNIT_TEST_REPORT.md](../testing/M03_UNIT_TEST_REPORT.md) | 🟢 **11 / 11 (100% PASS)** |
-| **REST API Test Suite** | [M03_API_TEST_REPORT.md](../testing/M03_API_TEST_REPORT.md) | 🟢 **11 / 11 (100% PASS)** |
-| **Cross-Module Integration** | [M03_INTEGRATION_TEST_REPORT.md](../testing/M03_INTEGRATION_TEST_REPORT.md) | 🟢 **6 / 6 (100% PASS)** |
+| **Full Regression Suite** | [M03_REGRESSION_TEST_REPORT.md](../testing/M03_REGRESSION_TEST_REPORT.md) | 31 / 31 PASS |
+| **Unit Test Suite** | [M03_UNIT_TEST_REPORT.md](../testing/M03_UNIT_TEST_REPORT.md) | 11 / 11 PASS |
+| **REST API Test Suite** | [M03_API_TEST_REPORT.md](../testing/M03_API_TEST_REPORT.md) | 11 / 11 PASS |
+| **Cross-Module Integration** | [M03_INTEGRATION_TEST_REPORT.md](../testing/M03_INTEGRATION_TEST_REPORT.md) | 6 / 6 PASS |
 
 ---
 
-## 8. Summary of Created Files & Artifacts
+## 8. Source Files
 
 | File / Component | Purpose |
 | :--- | :--- |
-| [`apps/assets/hierarchy.py`](../../src/apps/assets/hierarchy.py) | Core domain engine: Graph algorithms, 10 integrity guardrails, locking |
+| [`apps/assets/hierarchy.py`](../../src/apps/assets/hierarchy.py) | Graph rules, integrity checks (`MAX_DEPTH = 8`), per-org advisory lock |
 | [`apps/assets/api_views.py`](../../src/apps/assets/api_views.py) | REST API endpoints for tree, validation, components, move, replace |
-| [`apps/assets/views.py`](../../src/apps/assets/views.py) | Web UI views for Hierarchy Hub, Tree renderer, Component CRUD |
-| [`apps/ui/templatetags/ui_tags.py`](../../src/apps/ui/templatetags/ui_tags.py) | `hierarchy_trail` breadcrumb tag & vector SVG icon engine |
-| [`templates/assets/hierarchy_hub.html`](../../src/templates/assets/hierarchy_hub.html) | Hierarchy Hub command center template |
-| [`templates/assets/_tree_node.html`](../../src/templates/assets/_tree_node.html) | Glassmorphic tree node template with action dropdowns & catalog links |
-| [`scripts/run_m03_unit_tests.py`](../../scripts/run_m03_unit_tests.py) | Automated unit test runner |
-| [`scripts/run_m03_integration_tests.py`](../../scripts/run_m03_integration_tests.py) | Cross-module integration test runner |
-| [`scripts/verify_m03_api.py`](../../scripts/verify_m03_api.py) | Automated REST API test runner |
+| [`apps/assets/views.py`](../../src/apps/assets/views.py) | Web UI views for Hierarchy Hub, tree view, component CRUD |
+| [`apps/ui/templatetags/ui_tags.py`](../../src/apps/ui/templatetags/ui_tags.py) | `hierarchy_trail` breadcrumb tag and inline SVG icons |
+| [`templates/assets/hierarchy_hub.html`](../../src/templates/assets/hierarchy_hub.html) | Hierarchy Hub template |
+| [`templates/assets/_tree_node.html`](../../src/templates/assets/_tree_node.html) | Tree node partial with action dropdowns and catalog links |
+| [`tests/test_hierarchy_phases.py`](../../tests/test_hierarchy_phases.py) | Pytest hierarchy workflow tests |
+| [`tests/test_hierarchy_ui.py`](../../tests/test_hierarchy_ui.py) | Pytest hierarchy UI tests |
+| [`tests/test_assets.py`](../../tests/test_assets.py) | Pytest asset and API tests |

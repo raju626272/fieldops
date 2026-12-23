@@ -1,6 +1,8 @@
-# FieldOps Nexus — Release Hardening Changelog
+# Changelog
 
-## [1.1.0-hardening] — 2026-12-01
+Note: entries below record what shipped at each milestone. For current pinned versions, migration counts, and CI config, see [README.md](../README.md) and [HANDOVER_KT_AND_RISKS.md](HANDOVER_KT_AND_RISKS.md).
+
+## [1.1.0-hardening] - 2026-12-01
 
 ### Security & Dependency Remediation
 - **Dependency Lockfile Sync (`requirements.txt`, `requirements.lock`):** Upgraded pinned runtime packages to `Django==5.2.19`, `djangorestframework==3.18.3`, `pillow==13.0.0`, `celery==5.7.0`, `django-axes==9.1.0`, `gunicorn==27.0.1`, `psycopg==3.3.9`, `redis==8.2.0`, `reportlab==5.1.2`, and supporting libraries, clearing all 45 advisories reported by `pip-audit`.
@@ -54,7 +56,7 @@
 - **Per-Request RBAC & JWT Memoization (`src/apps/rbac/`, `src/apps/accounts/`):** Cached membership/role permission lookups within request scope and batched JWT/org header authentication lookups.
 - **Versioned API Read Cache & Dashboard Consolidation (`src/apps/core/read_cache.py`, `src/apps/dashboards/metrics.py`):** Added org-version-keyed response caching with mutation invalidation across work orders, incidents, SLA, sites, inventory, and dashboard aggregations, plus consolidated SQL count/metric queries across `sites`, `inventory`, `contracts`, and `dashboards`.
 - **Read-Pure SLA Listing & Checklist Prefetch Reuse (`src/apps/sla/api_views.py`, `src/apps/checklists/services.py`, `src/apps/workorders/checklist_adapter.py`):** Eliminated implicit write side effects on `GET` breach endpoints, batched contract exports, and updated `checklist_blockers` / `get_checklist_status` to reuse prefetched `inspections` cleanly.
-- **Render Free Thread & WSGI Tuning (`Dockerfile`, `scripts/render_start.py`):** Switched Docker Gunicorn command to `gthread` (`--workers 3 --threads 4`) and aligned Render startup worker thread settings alongside `Django==5.2.20`.
+- **Render Free Thread & WSGI Tuning (`scripts/render_start.py`):** Configured Render startup Gunicorn with `gthread` (`WEB_CONCURRENCY=1`, `GUNICORN_THREADS=10` in `render.yaml`, default `12`) alongside `Django==5.2.20`. (The root `Dockerfile` runs Gunicorn with `--workers 3`.)
 
 ### Database Constraints & Composite Indexes
 - **Integrity Constraints & Composite Indexes (`124` migrations across `21` first-party apps):** Reconciled legacy FK/nullability/precision constraints, added `CheckConstraint` guards on `Zone` and `WorkNote`, and added composite `(organization, ...)` / `(organization, created_at)` indexes across `workorders`, `sites`, `contracts`, `portal`, `checklists`, and `incidents`.
@@ -74,4 +76,13 @@
 
 ### API Routing & Documentation Deliverables
 - **PM Work-Order Generation & Client Status Endpoints (`src/apps/maintenance/api_views.py`, `src/apps/portal/api_views.py`, `src/apps/portal/api_urls.py`, `src/apps/tenancy/api.py`, `src/config/urls.py`):** Exposed `POST /api/v1/maintenance-plans/generate-work-orders/`, `POST /api/v1/maintenance-plans/{id}/generate-work-orders/`, `/api/v1/client/` routing alias, `GET /api/v1/client/status/` (and `/api/v1/portal/status/`), and `GET /api/v1/client/requests/{id}/status/` (and `/api/v1/portal/requests/{id}/status/`).
-- **Module READMEs & Handover Documentation (`src/apps/*/README.md`, `docs/`):** Added dedicated `README.md` guides across all `21` modules in `src/apps/`, corrected API/test/link references across `README.md`, `docs/`, `docs/modules/`, `docs/testing/`, and `qa/reports/`, and added `docs/RBAC_MATRIX.md`, `docs/OPERATIONS_ADMIN_GUIDE.md`, and `docs/HANDOVER_KT_AND_RISKS.md`.
+- **Module READMEs & Handover Documentation (`src/apps/*/README.md`, `docs/`):** Added dedicated `README.md` guides across all `21` modules in `src/apps/`, corrected API/test/link references across `README.md`, `docs/`, `docs/modules/`, and `docs/testing/`, and added `docs/RBAC_MATRIX.md`, `docs/OPERATIONS_ADMIN_GUIDE.md`, and `docs/HANDOVER_KT_AND_RISKS.md`.
+
+---
+
+## [1.2.2] - 2026-12-23
+
+- **RBAC matrix v2 (`rbac/migrations/0003_sync_rbac_matrix_v2.py`):** Synced `12` system role templates across `102` registered permissions (`93` site-scoped, `9` org-wide; added `asset.category.view`, `inventory.warehouse.view`, `sla.profile.view`). Total migrations: `125`.
+- **Submission cleanup (PR #83, `f08bd36`):** Removed obsolete standalone M03/hierarchy/QA setup scripts (`run_m03_*.py`, `verify_m03_api.py`, `verify_hierarchy_*.py`, `verify_phase[123]_*.py`, `seed_demo_asset.py`, `setup_qa_db.py`) and `.github/workflows/tests.yml`; kept SonarQube Cloud scanning in `.github/workflows/ci.yml` and Render health pings in `.github/workflows/keepalive.yml`.
+- **Performance & caching (PRs #77 - #82):** Expanded read caching, batched RBAC bundle lookups and schedule warning checks, and removed redundant queries across `core`, `ui`, `accounts`, `incidents`, `workorders`, `contracts`, and `dashboards`.
+- **Documentation sync:** Updated version references, migration/permission counts, RBAC matrix, CI notes, and removed stale script/test references and formatting noise across `README.md`, `docs/`, and `src/apps/*/README.md`.

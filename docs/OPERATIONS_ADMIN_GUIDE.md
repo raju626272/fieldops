@@ -1,4 +1,4 @@
-# FieldOps Nexus — Operations & Administration Guide
+# Operations & Administration Guide
 
 Operator runbook covering tenant/user/role administration, Supabase PostgreSQL provisioning and backup/restore, Celery/Redis asynchronous operations, Render runtime tuning, and incident troubleshooting. For base topology and initial environment provisioning, see [DEPLOYMENT.md](DEPLOYMENT.md) and [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -18,7 +18,7 @@ Operator runbook covering tenant/user/role administration, Supabase PostgreSQL p
    python manage.py resync_system_roles --no-prune      # additive sync only
    python manage.py resync_system_roles --org <slug>    # target a single organization
    ```
-   See [RBAC_MATRIX.md](RBAC_MATRIX.md) for the complete 12-role × 99-permission matrix.
+   See [RBAC_MATRIX.md](RBAC_MATRIX.md) for the full 12-role x 102-permission matrix.
 4. **External Client Portal access:** Grant requester portal access (`PortalAccount` + `PortalAssetGrant`) via `/app/portal/accounts/` or synchronize asset grants with:
    ```powershell
    python manage.py grant_portal_assets
@@ -80,9 +80,9 @@ FieldOps tables reside inside a dedicated `fieldops` schema (excluded from Supab
 
 ### 3.1 Process Topology & Queues
 
-- **Local Docker Compose (`docker-compose.yml`):** Dedicated `web` (Gunicorn), `worker` (`celery -A config worker -Q default,integrations -l info`), `beat` (`celery -A config beat -l info --schedule /tmp/celerybeat-schedule`), `nginx`, `db`, and `redis`.
+- **Local Docker Compose (`docker-compose.yml`):** Dedicated `web` (Gunicorn, `3` workers), `worker` (`celery -A config worker -Q default,integrations -l info`), `beat` (`celery -A config beat -l info --schedule /tmp/celerybeat-schedule`), `nginx`, `db`, and `redis`.
 - **Render Free (`render.yaml` + `scripts/render_start.py`):** Runs both Gunicorn and a combined Celery worker + embedded Beat scheduler (`-Q default,integrations`, concurrency `1`) under a fail-fast supervisor inside one container (`512 MiB` RAM, `0.1 vCPU` shared).
-  - Recommended `render.yaml` concurrency guards: `WEB_CONCURRENCY=1`, `GUNICORN_THREADS=10`, `ARGON2_MAX_CONCURRENT=2` (caps simultaneous `19 MiB` native Argon2id hashes to prevent OOM bursts).
+  - `render.yaml` concurrency guards: `WEB_CONCURRENCY=1`, `GUNICORN_THREADS=10` (`scripts/render_start.py` defaults to `12`), `ARGON2_MAX_CONCURRENT=2` (caps simultaneous `19 MiB` native Argon2id hashes inside the `512 MiB` container).
   - Keepalive: [`.github/workflows/keepalive.yml`](../.github/workflows/keepalive.yml) pings `https://fieldops-9j45.onrender.com/health/live/` every 5 minutes to reduce Render Free idle sleep windows.
 
 ### 3.2 Periodic Beat Schedule & Environment Controls

@@ -2,7 +2,7 @@
 
 **Module:** FON-M09 Spare Parts & Inventory (Cross-module Work Orders, Materials tracking, Assets, Audit, and Notifications)
 
-**Environment:** Python 3.14 / Django 5.2.17, pytest 9.1.1, PostgreSQL 16 (Docker container; dedicated `test_*` DB). Branch: `feature/m09-inventory`.
+**Environment:** Historical run: Python 3.14, Django 5.2.17, pytest 9.1.1, PostgreSQL 16 (current repo stack: Python 3.12, Django 5.2.20, DRF 3.18.3, PostgreSQL 16) (Docker container; dedicated `test_*` DB). Branch: `feature/m09-inventory`.
 
 ---
 

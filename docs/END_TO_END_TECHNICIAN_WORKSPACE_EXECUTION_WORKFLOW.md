@@ -6,11 +6,11 @@
 **Downstream Authorities:** M01 (Sites), M02/M03 (Assets), M06 (Work Orders), M08 (Checklists), M09 (Inventory), apps.files (Evidence), M15 (Audit)  
 **Author / Engineering Lead:** Veeresh  
 **Lead QA Reviewer:** Lead QA Test Engineering Specialist  
-**Status:** **100% Implemented, Verified, and Production-Ready**  
+**Status:** **100% Implemented, Verified, and Production-Ready**
 
 ---
 
-## 📑 Table of Contents
+## Table of Contents
 1. [Core Mental Model & Terminology](#1-core-mental-model--terminology)
 2. [End-to-End Workflow Architecture Map](#2-end-to-end-workflow-architecture-map)
 3. [Stage 1: Work Order Creation, Planning & Dispatch (M06)](#stage-1-work-order-creation-planning--dispatch-m06)
@@ -39,7 +39,7 @@
 | **Dispatched Job** | A work order planned, scheduled, and formally allocated to a specific field technician. | Emergency Mechanical Seal Leak on Centrifugal Booster Pump 02. |
 | **Technician Cockpit** | Mobile-first execution hub (`/app/workspace/`) showing assigned jobs filtered by status. | Technician's active job board on a rugged field tablet. |
 | **Execution Drawer** | Slide-in drawer component providing stopwatch controls, travel tracking, notes, and parts. | HTMX drawer containing action buttons, timers, and upload forms. |
-| **Rule `D-041`** | Architectural rule stating M07 orchestrates actions without creating a second lifecycle. | M07 calls `wo_services.start_work_order()` directly; does not store duplicate status. |
+| **Rule `D-041`** | Architectural rule stating M07 coordinates actions without creating a second lifecycle. | M07 calls `wo_services.start_work_order()` directly; does not store duplicate status. |
 | **Travel Log** | Authoritative record of technician travel time, distance, and route; auto-bridges to labor. | 1.5 hours travel (42.5 km) from Regional Depot to Alpha Plant. |
 | **Append-Only Note** | Immutable, timestamped note capturing observations and field diagnostic findings. | "Disassembled pump casing; discovered cracked silicon carbide seal ring." |
 | **Closure Blocker** | Policy gate preventing job completion until mandatory safety checklists are certified. | Attempting completion fails with HTTP 409 until Lockout/Tagout checklist is signed. |
@@ -251,7 +251,7 @@ Authorization: Bearer <JWT_ACCESS_TOKEN>
 
 **System Behavior & Verification:**
 1. Verifies caller is assigned technician (`technician_id == membership.pk`).
-2. Transitions work order status: `DISPATCHED` $\to$ `IN_PROGRESS`.
+2. Transitions work order status: `DISPATCHED` -> `IN_PROGRESS`.
 3. Sets `started_at = timezone.now()`.
 4. Emits `workspace.job_started` audit record.
 
@@ -274,7 +274,7 @@ Authorization: Bearer <JWT_ACCESS_TOKEN>
 
 **Guardrail Enforcement:**
 * Attempting to submit an empty or blank reason fails with `ValidationFailed("A reason is required to pause the job.")`.
-* On valid input: transitions status `IN_PROGRESS` $\to$ `ON_HOLD`.
+* On valid input: transitions status `IN_PROGRESS` -> `ON_HOLD`.
 * Persists hold reason and emits `workspace.job_paused` audit record.
 
 ---
@@ -290,7 +290,7 @@ Authorization: Bearer <JWT_ACCESS_TOKEN>
 ```
 
 **System Behavior:**
-1. Transitions status `ON_HOLD` $\to$ `IN_PROGRESS`.
+1. Transitions status `ON_HOLD` -> `IN_PROGRESS`.
 2. Clears hold reason field.
 3. Emits `workspace.job_resumed` audit record.
 
@@ -452,7 +452,7 @@ Authorization: Bearer <JWT_ACCESS_TOKEN>
 **System Behavior & Verification (HTTP 200 OK):**
 1. M08 checklist verification passes clean.
 2. M06 `complete_work_order()` executes:
-   * Status transitions `IN_PROGRESS` $\to$ `COMPLETED`.
+   * Status transitions `IN_PROGRESS` -> `COMPLETED`.
    * Sets `completed_at = timezone.now()`.
    * Stores resolution notes.
 3. Emits `workspace.job_completed` audit record in M15.

@@ -1,12 +1,12 @@
-# Senior QA REST API Test Report: Module M03 (Asset Hierarchy)
+# REST API Test Report: Module M03 (Asset Hierarchy)
 
 **Project:** FieldOps Nexus ERP  
 **Module:** M03 — Asset Hierarchy API (`apps/assets/api_views.py`, `AssetViewSet`, `ComponentViewSet`)  
-**Test Suite Script:** `FieldOps_Nexus_Internal/scripts/verify_m03_api.py`  
-**Test Lead:** Senior QA / Test Engineering Specialist  
+**Historical Script:** `scripts/verify_m03_api.py` (removed in PR #83, `f08bd36`; current tests in `tests/test_assets.py` and `tests/test_hierarchy_phases.py`)  
+**Test Lead:** QA  
 **Execution Timestamp:** 2026-10-09 11:55:00 UTC  
 **Environment:** REST Framework / PostgreSQL (Supabase Connected)  
-**Overall Status:** 🟢 **ALL 11 REST API TESTS PASSED (100% PASS RATE)**
+**Overall Status:****ALL 11 REST API TESTS PASSED (100% PASS RATE)**
 
 ---
 
@@ -14,17 +14,17 @@
 
 | Test ID | HTTP Method & Endpoint | Target Operation | Status Code | Actual Result | Status |
 | :--- | :--- | :--- | :---: | :--- | :---: |
-| **API-01** | `POST /api/v1/assets/{id}/components/` | Attach child asset under parent | `201 Created` | Returns serialized `AssetComponent` with parent/child tags, quantity, part # | 🟢 **PASS** |
-| **API-02** | `GET /api/v1/assets/{id}/components/` | List direct children of parent asset | `200 OK` | Paginated list of child components attached to target asset | 🟢 **PASS** |
-| **API-03** | `GET /api/v1/assets/{id}/tree/` | Retrieve complete tree & ancestor path | `200 OK` | Returns nested subtree JSON and reversed ancestor path array | 🟢 **PASS** |
-| **API-04** | `GET /api/v1/assets/{id}/validate/` | Validate subtree integrity | `200 OK` | Returns `{"valid": true, "nodes": N, "issues": []}` integrity report | 🟢 **PASS** |
-| **API-05** | `POST /api/v1/assets/{id}/validate-link/` | Dry-run link validation (no DB mutation) | `200 OK` | Returns `{"valid": false, "code": "self_parent"}` on invalid candidate | 🟢 **PASS** |
-| **API-06** | `GET /api/v1/asset-components/` | Filter component links by `?parent=` / `?child=` | `200 OK` | Correctly filters global component registry by parent or child UUIDs | 🟢 **PASS** |
-| **API-07** | `PATCH /api/v1/asset-components/{id}/` | Update component relationship/quantity/notes | `200 OK` | Updates fields and emits `asset.component_updated` audit log | 🟢 **PASS** |
-| **API-08** | `POST /api/v1/asset-components/{id}/move/` | Re-parent component to a new parent | `200 OK` | Re-parents edge with cycle re-validation and audit logging | 🟢 **PASS** |
-| **API-09** | `POST /api/v1/asset-components/{id}/replace/` | Atomic replacement of component | `200 OK` | Swaps installed component, preserves position, and updates notes | 🟢 **PASS** |
-| **API-10** | `DELETE /api/v1/asset-components/{id}/` | Detach component link | `204 No Content` | Removes relationship edge without deleting the child asset | 🟢 **PASS** |
-| **API-11** | `POST ...` & `GET ...` (Security / Negatives) | Cycle rejection & Unauthenticated access | `400 / 401` | Cycle attempts return `400 Bad Request` (`hierarchy_cycle`), unauth returns `401` | 🟢 **PASS** |
+| **API-01** | `POST /api/v1/assets/{id}/components/` | Attach child asset under parent | `201 Created` | Returns serialized `AssetComponent` with parent/child tags, quantity, part # | PASS |
+| **API-02** | `GET /api/v1/assets/{id}/components/` | List direct children of parent asset | `200 OK` | Paginated list of child components attached to target asset | PASS |
+| **API-03** | `GET /api/v1/assets/{id}/tree/` | Retrieve complete tree & ancestor path | `200 OK` | Returns nested subtree JSON and reversed ancestor path array | PASS |
+| **API-04** | `GET /api/v1/assets/{id}/validate/` | Validate subtree integrity | `200 OK` | Returns `{"valid": true, "nodes": N, "issues": []}` integrity report | PASS |
+| **API-05** | `POST /api/v1/assets/{id}/validate-link/` | Dry-run link validation (no DB mutation) | `200 OK` | Returns `{"valid": false, "code": "self_parent"}` on invalid candidate | PASS |
+| **API-06** | `GET /api/v1/asset-components/` | Filter component links by `?parent=` / `?child=` | `200 OK` | Correctly filters global component registry by parent or child UUIDs | PASS |
+| **API-07** | `PATCH /api/v1/asset-components/{id}/` | Update component relationship/quantity/notes | `200 OK` | Updates fields and emits `asset.component_updated` audit log | PASS |
+| **API-08** | `POST /api/v1/asset-components/{id}/move/` | Re-parent component to a new parent | `200 OK` | Re-parents edge with cycle re-validation and audit logging | PASS |
+| **API-09** | `POST /api/v1/asset-components/{id}/replace/` | Atomic replacement of component | `200 OK` | Swaps installed component, preserves position, and updates notes | PASS |
+| **API-10** | `DELETE /api/v1/asset-components/{id}/` | Detach component link | `204 No Content` | Removes relationship edge without deleting the child asset | PASS |
+| **API-11** | `POST ...` & `GET ...` (Security / Negatives) | Cycle rejection & Unauthenticated access | `400 / 401` | Cycle attempts return `400 Bad Request` (`hierarchy_cycle`), unauth returns `401` | PASS |
 
 ---
 
@@ -91,7 +91,7 @@ OK (100% PASS RATE)
 
 ---
 
-## 4. Senior QA Sign-Off Decision
+## 4. QA Sign-Off Decision
 
-> **MODULE M03 REST API: 100% VERIFIED & PRODUCTION READY** 🚀  
+> **MODULE M03 REST API: 100% VERIFIED & PRODUCTION READY**
 > All 11 REST API endpoints operate according to enterprise specifications with strict RBAC, tenant isolation, and atomic data integrity guarantees.

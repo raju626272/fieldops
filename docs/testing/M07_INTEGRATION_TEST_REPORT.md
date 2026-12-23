@@ -4,15 +4,15 @@
 **Module:** M07 Technician Workspace (`apps.workspace`)  
 **Test Suite:** [`tests/test_workspace_integration.py`](../../tests/test_workspace_integration.py), [`tests/test_workspace_execution.py`](../../tests/test_workspace_execution.py)  
 **Date:** October 12, 2026  
-**Status:** **PASSED (100% Green)**  
+**Status:** **PASSED (100% Green)**
 
 ---
 
-## 1. Executive Summary
+## 1. Summary
 
-This report documents the integration and end-to-end regression testing of **Module 07: Technician Workspace**. Module 07 provides the technician execution cockpit and orchestrates field actions across upstream context providers and downstream transactional authorities while respecting architectural boundary rule **`D-041`** (M07 does not create a second Work Order lifecycle; it orchestrates M06).
+This report documents the integration and end-to-end regression testing of **Module 07: Technician Workspace**. Module 07 provides the technician execution cockpit and coordinates field actions across upstream context providers and downstream transactional authorities while respecting architectural boundary rule **`D-041`** (M07 does not create a second Work Order lifecycle; it coordinates M06).
 
-Testing was executed against the active Docker environment (`fieldops_nexus_internal-web-1`) on PostgreSQL 16.
+Testing was executed against the active Docker environment (`web`) on PostgreSQL 16.
 
 ### Summary Metrics
 * **Total Integration & Execution Tests:** 21
@@ -105,7 +105,7 @@ M15 Audit ◄── M06 Complete ◄── M08 Checklist ◄── Files Upload 
 
 ```
 +--------------------------------------------------------------------------+
-|                        CONNECTIVE MODULE VERIFICATION                    |
+| CONNECTIVE MODULE VERIFICATION                    |
 +--------------------------------------------------------------------------+
 | M01 Site & Location Master          | Verified via route_context         |
 | M02 Asset Registry & M03 Hierarchy  | Verified via Target Asset Context  |

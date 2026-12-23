@@ -4,7 +4,7 @@
 
 **Test Execution Date:** October 2026
 
-**Test Environment:** Python 3.14 / Django 5.2.18, pytest 9.1.1, PostgreSQL 16 (Docker container; port 5432).
+**Test Environment:** Historical run: Python 3.14, Django 5.2.18, pytest 9.1.1, PostgreSQL 16 (current repo stack: Python 3.12, Django 5.2.20, DRF 3.18.3, PostgreSQL 16) (Docker container; port 5432).
 
 ---
 
@@ -28,10 +28,10 @@ pytest tests/checklists/ -v --tb=short
 
 | Test Suite File | Layer / Scope | Tests | Pass Rate | Status |
 |---|---|---|---|---|
-| `tests/checklists/test_m08_checklists.py` | Domain models, versioning, state machine, REST APIs, RBAC, multi-tenancy | 45 | 100% | ✅ PASS |
-| `tests/checklists/test_m08_integration.py` | Cross-module Work Order gate, defect escalation, asset immutability | 2 | 100% | ✅ PASS |
-| `tests/checklists/test_m08_ui_views.py` | Web UI rendering, dynamic runner, finding modals, photo dropzones | 4 | 100% | ✅ PASS |
-| **Total** | **End-to-End FON-M08 Coverage** | **51** | **100%** | **✅ PASS** |
+| `tests/checklists/test_m08_checklists.py` | Domain models, versioning, state machine, REST APIs, RBAC, multi-tenancy | 45 | 100% | PASS |
+| `tests/checklists/test_m08_integration.py` | Cross-module Work Order gate, defect escalation, asset immutability | 2 | 100% | PASS |
+| `tests/checklists/test_m08_ui_views.py` | Web UI rendering, dynamic runner, finding modals, photo dropzones | 4 | 100% | PASS |
+| **Total** | **End-to-End FON-M08 Coverage** | **51** | **100%** | **PASS** |
 
 ---
 

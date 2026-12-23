@@ -6,11 +6,11 @@
 **Architectural Rule:** Enforces Rule **`D-052`** (Pure PostgreSQL aggregation over transactional records; zero duplicate tables; pure CSS bars without external chart libraries; strict intersection of `report.view` and section data permissions)  
 **Author / Engineering Lead:** Lead Test Engineer & ERP Core Architect  
 **Lead QA Reviewer:** Lead QA Test Engineering Specialist  
-**Status:** **100% Implemented, Verified, and Production-Ready**  
+**Status:** **100% Implemented, Verified, and Production-Ready**
 
 ---
 
-## 1. Executive Summary & Architectural Mandate
+## 1. Summary & Architectural Mandate
 
 ### 1.1 The Challenge
 Industrial field operations and maintenance management require continuous visibility into equipment health, technician productivity, preventive maintenance schedules, and contract SLA performance. Legacy ERPs frequently suffer from:
@@ -78,14 +78,14 @@ In strict compliance with **`D-052`**, no metrics are hardcoded. Every metric ma
 
 ### 3.1 Mean Time To Repair (MTTR)
 * **Section:** Operations / Assets  
-* **Formula:**  
+* **Formula:**
   $$\text{MTTR} = \frac{\sum (\text{ended\_at} - \text{started\_at})}{N_{\text{closed\_outages}} \times 3600}$$
 * **Source Records:** `apps.incidents.models.Downtime` where `ended_at IS NOT NULL` within the window.
 * **Unit:** Hours (formatted to 2 decimal places). Returns `"n/a"` if zero closed outages occurred.
 
 ### 3.2 Mean Time Between Failures (MTBF)
 * **Section:** Assets  
-* **Formula:**  
+* **Formula:**
   $$\text{Operating Hours} = (N_{\text{assets}} \times \text{Window Hours}) - \text{Downtime Hours}$$
   $$\text{MTBF} = \frac{\text{Operating Hours}}{N_{\text{breakdowns\_started\_in\_window}}}$$
 * **Source Records:** `apps.assets.models.Asset` and `apps.incidents.models.Downtime`.
@@ -93,13 +93,13 @@ In strict compliance with **`D-052`**, no metrics are hardcoded. Every metric ma
 
 ### 3.3 Equipment Downtime Hours
 * **Section:** Operations / Assets  
-* **Formula:**  
+* **Formula:**
   $$\text{Total Downtime} = \sum \max\left(0, \min(\text{ended\_at}, T_{\text{end}}) - \max(\text{started\_at}, T_{\text{start}})\right)$$
 * **Source Records:** `apps.incidents.models.Downtime` overlapping $[T_{\text{start}}, T_{\text{end}}]$. Open outages calculate elapsed time up to current clock time.
 
 ### 3.4 Open Work Orders & Overdue Work Orders (Snapshot KPIs)
 * **Section:** Operations  
-* **Formulas:**  
+* **Formulas:**
   $$\text{Open WOs} = \text{COUNT}(\text{status} \in \{\text{DRAFT, PLANNED, ASSIGNED, DISPATCHED, IN\_PROGRESS, ON\_HOLD}\})$$
   $$\text{Overdue WOs} = \text{COUNT}(\text{open WOs with } \text{planned\_end} < \text{NOW}())$$
 * **Source Records:** `apps.workorders.models.WorkOrder`.
@@ -107,26 +107,26 @@ In strict compliance with **`D-052`**, no metrics are hardcoded. Every metric ma
 
 ### 3.5 Technician Capacity Utilization
 * **Section:** Operations / My Work  
-* **Formula:**  
+* **Formula:**
   $$\text{Capacity} = N_{\text{active\_technicians}} \times \text{Workdays} \times 8.0\text{ hours}$$
   $$\text{Utilization} = \frac{\sum \text{WorkOrderLabor.hours}}{\text{Capacity}} \times 100\%$$
 * **Source Records:** `apps.workorders.models.WorkOrderLabor`.
 
 ### 3.6 Preventive Maintenance (PM) Compliance
 * **Section:** Maintenance  
-* **Formula:**  
+* **Formula:**
   $$\text{PM Compliance} = \frac{N_{\text{on\_time\_pm}}}{N_{\text{on\_time\_pm}} + N_{\text{late\_pm}} + N_{\text{missed\_pm}}} \times 100\%$$
 * **Source Records:** `apps.workorders.models.WorkOrder` with `work_type=PREVENTIVE`.
 
 ### 3.7 Net Spare Parts Consumption
 * **Section:** Inventory  
-* **Formula:**  
+* **Formula:**
   $$\text{Parts Consumed} = \sum \text{StockMovement}(\text{ISSUE}) - \sum \text{StockMovement}(\text{RETURN})$$
 * **Source Records:** `apps.inventory.models.StockMovement` ledger entries.
 
 ### 3.8 SLA Commitment Breaches
 * **Section:** Service  
-* **Formula:**  
+* **Formula:**
   $$\text{Total Breaches} = \text{COUNT}(\text{SLABreach records where } \text{breached\_at} \in [T_{\text{start}}, T_{\text{end}}])$$
 * **Source Records:** `apps.sla.models.SLABreach`.
 
@@ -140,12 +140,12 @@ Module M14 enforces defense-in-depth permission resolution under Rule `D-052`:
 2. **Permission Intersection:** To access a section, the user's role must possess both:
    * Organization-wide or site-specific `report.view` permission.
    * The section's data view permission:
-     * Operations $\to$ `work_order.view`
-     * Assets $\to$ `asset.view`
-     * Maintenance $\to$ `work_order.view`
-     * Service $\to$ `incident.view` (or `work_order.view`)
-     * Inventory $\to$ `inventory.part.view` (or `work_order.view`)
-3. **Site Boundary Resolution:**  
+     * Operations -> `work_order.view`
+     * Assets -> `asset.view`
+     * Maintenance -> `work_order.view`
+     * Service -> `incident.view` (or `work_order.view`)
+     * Inventory -> `inventory.part.view` (or `work_order.view`)
+3. **Site Boundary Resolution:**
    $$\text{Permitted Sites} = \text{SiteScope}(\text{report.view}) \cap \text{SiteScope}(\text{section\_permission})$$
    If a user requests a site outside this intersection, access is rejected immediately with HTTP 403 Forbidden.
 
@@ -169,5 +169,5 @@ To comply with performance mandates and eliminate external chart JavaScript vuln
 ## 6. Verification Summary
 
 * **Automated Unit Tests:** 34 tests passing (100% Green).
-* **Database Target:** PostgreSQL 16 on Docker container `fieldops_nexus_internal-web-1`.
+* **Database Target:** PostgreSQL 16 on Docker container `web`.
 * **Execution Duration:** 67.357 seconds.

@@ -1,6 +1,6 @@
 # Use of Module M07 (Technician Workspace) in FieldOps Nexus
 
-## 1. Executive Summary & Core Purpose
+## 1. Summary & Core Purpose
 
 **Module M07 (Technician Workspace)** is the front-line mobile operational execution cockpit of the **FieldOps Nexus Enterprise Operations & Field Service Management ERP**.
 

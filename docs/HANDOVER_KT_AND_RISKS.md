@@ -1,42 +1,38 @@
-# FieldOps Nexus — Handover, Knowledge Transfer & Risks Register
+# Handover, KT & Risks
 
-Technical handover and Knowledge Transfer (KT) package summarizing architecture, module documentation across all 21 Django apps, QA/CI gates, security controls, and open operational risks.
+Summary of architecture, app-level docs across all 21 Django apps, verification checks, security controls, and open operational risks.
 
----
+## 1. System overview
 
-## 1. System & Architecture Walkthrough
+- **Stack:** Python `3.12` (`.python-version` `3.12.8`, Docker `python:3.12-slim`), Django `5.2.20`, DRF `3.18.3`, `drf-spectacular==0.30.0`, `djangorestframework_simplejwt==5.5.1`, `django-axes==9.1.0`, PostgreSQL `16` locally / Supabase PG `17` in production (`fieldops` schema), Redis `7` (`redis==8.2.0` Python client), Celery `5.7.0`, Gunicorn `27.0.1`, WhiteNoise `6.12.0`, Bootstrap `5.3.3` + HTMX `2.0.4`, `reportlab==5.1.2`, `openpyxl==3.1.5`, `segno==1.6.6`, `python-barcode==0.16.1`.
+- **Reference docs:**
+  - [Root README](../README.md): local setup, demo accounts, and test commands.
+  - [Architecture](ARCHITECTURE.md): request pipeline, tenant isolation, platform vs tenant routes, frontend stack.
+  - [Domain Model](DOMAIN_MODEL.md): models (`77` concrete), migrations (`125`), constraints, and seeding.
+  - [RBAC Matrix](RBAC_MATRIX.md): `12` system roles x `102` permissions (`MATRIX_VERSION = 2026.12.21-rbac-v2`).
+  - [Operations & Admin Guide](OPERATIONS_ADMIN_GUIDE.md): user/org admin, DB role split, backups, Celery Beat, Redis/Axes/email/S3, troubleshooting.
+  - [Deployment](DEPLOYMENT.md): Docker Compose, Render Free setup, Supabase S3, DB hardening.
+  - [Source of Truth](PROJECT_SOURCE_OF_TRUTH.md), [Decisions Log](DECISIONS.md), and [Requirements Traceability Matrix](REQUIREMENTS_TRACEABILITY_MATRIX.md).
 
-- **Platform:** Multi-tenant Enterprise Asset Management, Preventive Maintenance & Field Service ERP built on **Python 3.12**, **Django 5.2**, **Django REST Framework**, **drf-spectacular** (OpenAPI 3 schema), **PostgreSQL 17** (`fieldops` schema), **Redis 7**, **Celery 5**, and **Bootstrap + HTMX** server-rendered templates (with `reportlab`, `openpyxl`, `segno`, and `python-barcode` for reports and asset labels).
-- **Entry & Reference Guides:**
-  - [Project Root README](../README.md) — Quickstart, demo credentials, API/test summary.
-  - [Architecture Overview](ARCHITECTURE.md) — Request pipeline, tenant isolation (`TenantContextMiddleware`, `TenantAPIMixin`, `TenantManager`), HTML vs API layers, platform console boundaries.
-  - [Domain Model](DOMAIN_MODEL.md) — Multi-tenant data model, migrations, immutability guarantees, and constraints.
-  - [RBAC Permission Matrix](RBAC_MATRIX.md) — Complete 12 system roles × 99 permissions matrix and implication rules.
-  - [Operations & Admin Guide](OPERATIONS_ADMIN_GUIDE.md) — Onboarding, `fieldops_migrator`/`fieldops_app` role split, backups, Celery Beat intervals, Redis/Axes/Brevo/S3 ops, and troubleshooting.
-  - [Deployment & Environments](DEPLOYMENT.md) — Docker Compose, Render Free topology, Supabase S3, and DB hardening steps.
-  - [Project Source of Truth](PROJECT_SOURCE_OF_TRUTH.md), [Decisions Log](DECISIONS.md), and [Requirements Traceability Matrix](REQUIREMENTS_TRACEABILITY_MATRIX.md).
+## 2. Module index (21 apps)
 
----
+Every app under `src/apps/` has a `README.md` listing its models, permissions, services, tasks, commands, routes, and tests.
 
-## 2. Complete 21-Module Index & Codebase Map
+### Foundation and UI (`7` apps)
 
-Every Django app inside `src/apps/` provides a dedicated module `README.md` detailing its models, permissions, service functions, Celery tasks, management commands, UI/API routes, and test coverage.
-
-### 2.1 Platform, Security & Presentation Foundation (`7` apps)
-
-| App | Module Guide | Core Responsibility |
+| App | Guide | Responsibility |
 |---|---|---|
-| `core` | [`src/apps/core/README.md`](../src/apps/core/README.md) | `TenantOwnedModel`, `TenantManager`, `StateMachine`, `RequestIdMiddleware`, `IntegrationEvent` transactional outbox, Brevo email backend |
-| `accounts` | [`src/apps/accounts/README.md`](../src/apps/accounts/README.md) | Custom `User`, session + JWT auth, bounded-concurrency Argon2id hasher, `django-axes` integration, invitation activation |
-| `tenancy` | [`src/apps/tenancy/README.md`](../src/apps/tenancy/README.md) | `Organization`, `Membership`, active tenant resolution middleware & DRF mixin, org scheduling/deletion |
-| `rbac` | [`src/apps/rbac/README.md`](../src/apps/rbac/README.md) | 99-code permission catalog, 12 system role templates, short-TTL Redis permission cache & mutation invalidation |
-| `files` | [`src/apps/files/README.md`](../src/apps/files/README.md) | Centralized `Attachment` storage (local or private Supabase S3) and per-target RBAC download guards |
-| `notifications` | [`src/apps/notifications/README.md`](../src/apps/notifications/README.md) | In-app notifications, email dispatch wrapper, header polling badge |
-| `ui` | [`src/apps/ui/README.md`](../src/apps/ui/README.md) | `shell.html` layout, role-filtered navigation registry, HTMX search/switchers, public marketing & legal pages |
+| `core` | [`src/apps/core/README.md`](../src/apps/core/README.md) | `TenantOwnedModel`, `TenantManager`, `StateMachine`, `RequestIdMiddleware`, `IntegrationEvent` outbox, Brevo email backend |
+| `accounts` | [`src/apps/accounts/README.md`](../src/apps/accounts/README.md) | Custom `User`, session + JWT auth, concurrency-capped Argon2id hasher, `django-axes` hooks, invitations |
+| `tenancy` | [`src/apps/tenancy/README.md`](../src/apps/tenancy/README.md) | `Organization`, `Membership`, tenant middleware & DRF mixin, scheduled deletion |
+| `rbac` | [`src/apps/rbac/README.md`](../src/apps/rbac/README.md) | `102`-code permission catalog, `12` system role templates, short-TTL Redis cache & invalidation |
+| `files` | [`src/apps/files/README.md`](../src/apps/files/README.md) | `Attachment` storage (local or private Supabase S3) and per-target download guards |
+| `notifications` | [`src/apps/notifications/README.md`](../src/apps/notifications/README.md) | In-app notifications, email wrapper, header unread badge |
+| `ui` | [`src/apps/ui/README.md`](../src/apps/ui/README.md) | `shell.html`, permission-filtered nav registry, HTMX switchers/search, public pages |
 
-### 2.2 Functional ERP Domain Modules (`14` apps + `M01`–`M15` Specs)
+### Domain apps (`14` apps, M01 - M15)
 
-| Module ID | App(s) | App Code Guide | Functional Spec |
+| Module ID | App | Code Guide | Spec |
 |---|---|---|---|
 | **M01** | `sites` | [`src/apps/sites/README.md`](../src/apps/sites/README.md) | [M01 Site & Location](modules/M01_SITE_LOCATION.md) |
 | **M02 / M03** | `assets` | [`src/apps/assets/README.md`](../src/apps/assets/README.md) | [M02 Asset Registry](modules/M02_ASSET_REGISTRY.md), [M03 Asset Hierarchy](modules/M03_ASSET_HIERARCHY.md) |
@@ -53,43 +49,37 @@ Every Django app inside `src/apps/` provides a dedicated module `README.md` deta
 | **M14** | `dashboards` | [`src/apps/dashboards/README.md`](../src/apps/dashboards/README.md) | [M14 Dashboards & Analytics](modules/M14_DASHBOARDS.md) |
 | **M15** | `audit` | [`src/apps/audit/README.md`](../src/apps/audit/README.md) | [M15 Audit & Compliance](modules/M15_AUDIT.md) |
 
----
+## 3. CI and verification
 
-## 3. Quality, CI & Verification Gates
+- **GitHub Actions (`.github/workflows/`):**
+  - [`ci.yml`](../.github/workflows/ci.yml): SonarQube Cloud scan when `SONAR_TOKEN` is configured.
+  - [`keepalive.yml`](../.github/workflows/keepalive.yml): scheduled `/health/live/` probe every 5 minutes for Render.
+  - Note: automated pytest/ruff/pip-audit CI workflows (including the former `tests.yml`) were removed in PR #83 (`f08bd36`); run those checks locally before releases.
+- **Test suites:** `173` non-Playwright `test_*.py` files under `tests/`, `3` app-embedded suites in `src/apps/{assets,sla,workspace}/tests.py`, and `16` Playwright `test_*.py` files under `tests/qa_playwright/` (`run_multi_browser.py` covers Chrome/Edge/Firefox).
+- **Pre-release checks:**
+  - `python manage.py makemigrations --check --dry-run`
+  - `DJANGO_SETTINGS_MODULE=config.settings.prod python manage.py check --deploy --fail-level ERROR`
+  - `python manage.py spectacular --validate --file /dev/null`
+  - `ruff check src tests manage.py`
+  - `pip-audit -r requirements.lock` and `bandit -r src -q -ll`
 
-- **Automated CI Workflows (`.github/workflows/`):**
-  - [`ci.yml`](../.github/workflows/ci.yml) — Lint (`ruff`), migration drift (`makemigrations --check --dry-run`), `manage.py check --deploy`, OpenAPI validation, test suite, `pip-audit`, `gitleaks`, and Docker build checks.
-  - [`tests.yml`](../.github/workflows/tests.yml) — Full pytest test execution against PostgreSQL.
-  - [`keepalive.yml`](../.github/workflows/keepalive.yml) — Scheduled `/health/live/` probe for Render staging.
-- **Test Suites:** Unit, API, RBAC/tenant-isolation, query-budget, and regression tests reside under `tests/` and `src/apps/{assets,sla,workspace}/tests.py`, plus browser E2E suites in `tests/qa_playwright/` (`run_multi_browser.py` supports Chrome/Edge/Firefox). Latest verified baselines are tracked in the [Project Root README](../README.md).
-- **Pre-Release Verification Checklist:**
-  - `python manage.py makemigrations --check --dry-run` returns zero drift.
-  - `DJANGO_SETTINGS_MODULE=config.settings.prod python manage.py check --deploy --fail-level ERROR` exits cleanly.
-  - `python manage.py spectacular --validate --file NUL` reports zero OpenAPI schema errors.
-  - `ruff check src tests manage.py` passes with zero errors.
-  - Security checks (`pip-audit`, `bandit`, `gitleaks`) show zero unresolved Critical/High issues.
+## 4. Security controls
 
----
-
-## 4. Security Controls Verification Summary
-
-| Control Domain | Implementation | Evidence / Code Reference |
+| Area | Implementation | Code / Reference |
 |---|---|---|
-| Tenant data isolation | Default `TenantManager` fails closed without active `tenant_context` | `src/apps/core/tenant.py`, `src/apps/tenancy/middleware.py`, `src/apps/tenancy/api.py` |
-| Role & site authorization | 99 registered permissions (`90` site-scoped, `9` org-wide) enforced server-side on HTML, DRF, and object layers | `src/apps/rbac/services.py`, `src/apps/ui/mixins.py`, `src/apps/core/apiutils.py`, [RBAC_MATRIX.md](RBAC_MATRIX.md) |
-| Password hashing & brute force | Argon2id (`ARGON2_MAX_CONCURRENT` bounded semaphore) + `django-axes` Redis `AxesCacheHandler` (fallback DB handler) | `src/apps/accounts/hashers.py`, `src/config/settings/base.py` |
-| Audit log immutability | Append-only `AuditLog` protected by PostgreSQL trigger `audit_auditlog_immutable` + `fieldops_app` role split | `src/apps/audit/models.py`, [`scripts/harden_db_roles.py`](../scripts/harden_db_roles.py) |
-| Private attachment delivery | Private Supabase S3 bucket (`fieldops-uploads`) + per-target authorization checks before file streaming | `src/apps/files/access.py`, `src/apps/files/views.py` |
-| Safe exports & integrity | Formula-injection prefix neutralization in CSV/XLSX and SHA-256 checksum manifests in ZIP evidence packs | `src/apps/audit/exports.py`, `src/apps/audit/evidence.py`, `src/apps/contracts/exports.py` |
+| Tenant isolation | `TenantManager` fails closed without an active `tenant_context` | `src/apps/core/tenant.py`, `src/apps/tenancy/middleware.py`, `src/apps/tenancy/api.py` |
+| RBAC & site scope | `102` registered permissions (`93` site-scoped, `9` org-wide) checked on HTML, DRF, and object layers | `src/apps/rbac/services.py`, `src/apps/ui/mixins.py`, `src/apps/core/apiutils.py`, [RBAC_MATRIX.md](RBAC_MATRIX.md) |
+| Passwords & lockout | Argon2id (`ARGON2_MAX_CONCURRENT` semaphore) + `django-axes` Redis `AxesCacheHandler` (DB fallback when Redis is unset) | `src/apps/accounts/hashers.py`, `src/config/settings/base.py` |
+| Audit immutability | Append-only `AuditLog` with PostgreSQL trigger `audit_auditlog_immutable` + `fieldops_app` role split | `src/apps/audit/models.py`, [`scripts/harden_db_roles.py`](../scripts/harden_db_roles.py) |
+| File downloads | Private Supabase S3 bucket (`fieldops-uploads`) + per-target authorization checks before streaming | `src/apps/files/access.py`, `src/apps/files/views.py` |
+| Export safety | Formula-injection prefix neutralization in CSV/XLSX and SHA-256 manifests in ZIP evidence packs | `src/apps/audit/exports.py`, `src/apps/audit/evidence.py`, `src/apps/contracts/exports.py` |
 
----
+## 5. Open operational risks
 
-## 5. Known Operational Risks & Handover Actions
-
-| Risk ID | Severity | Area | Description & Current Mitigation / Required Action |
+| Risk ID | Severity | Area | Status & action |
 |---|---|---|---|
-| `KT-R01` | **High** | Database Privilege Split | Confirm [`scripts/harden_db_roles.py`](../scripts/harden_db_roles.py) has been executed against production Supabase (`rnfguqxrrbrjtqhwjlbo`) so runtime role `fieldops_app` cannot execute `TRUNCATE` on `audit_auditlog`, and rotate the Supabase `postgres` admin password while deleting any unused paused `ap-south-1` project. |
-| `KT-R02` | **Medium** | Hosting Tier Capacity | Live staging [`render.yaml`](../render.yaml) runs on Render Free (`0.1 vCPU`, `512 MiB` RAM, idle sleep after ~15 min, outbound SMTP ports `25`/`465`/`587` blocked). Tune defaults (`GUNICORN_THREADS=6`, `ARGON2_MAX_CONCURRENT=2`, `CELERY_SLA_MONITOR_SECONDS=180`, `CELERY_OUTBOX_POLL_SECONDS=180`, `keepalive.yml`, Brevo port `2525` or HTTPS API) keep the Free plan stable; upgrade to paid dedicated web + worker plans before production multi-user load. |
-| `KT-R03` | **Medium** | Database Region Latency | Confirm Render production `DATABASE_URL` points to the **Singapore (`ap-southeast-1`)** Supabase pooler matching the Render Singapore service rather than `ap-south-1` to avoid cross-region round-trip amplification on synchronous auth and Celery polling. |
-| `KT-R04` | **Low** | Public Landing Video Assets | Hero video media in `src/static/images/` (`rafieldopusnexus.mp4` ~43.5 MiB, `rafieldopusnexus.webm` ~19.3 MiB) increases initial public landing transfer size on cold connections; retain asset or move behind CDN/compressed streaming if strict public-page LCP targets apply. |
-| `KT-R05` | **Low** | Production Runtime Env Hygiene | Verify Render environment sets `RUN_MIGRATIONS_ON_START=false` on stable deployments, private Supabase S3 `AWS_*` keys for `fieldops-uploads`, and valid `BrevoAPIEmailBackend` or port `2525` SMTP credentials. |
+| `KT-R01` | High | DB privilege split | Confirm [`scripts/harden_db_roles.py`](../scripts/harden_db_roles.py) has been run on production Supabase (`rnfguqxrrbrjtqhwjlbo`) so `fieldops_app` cannot `TRUNCATE audit_auditlog`. Rotate the Supabase `postgres` admin password and delete any unused paused `ap-south-1` project. |
+| `KT-R02` | Medium | Hosting tier | [`render.yaml`](../render.yaml) runs on Render Free (`0.1 vCPU`, `512 MiB` RAM, idle sleep after ~15 min, SMTP ports `25`/`465`/`587` blocked). Current settings (`WEB_CONCURRENCY=1`, `GUNICORN_THREADS=10`, `ARGON2_MAX_CONCURRENT=2`, `CELERY_SLA_MONITOR_SECONDS=180`, `CELERY_OUTBOX_POLL_SECONDS=180`, `keepalive.yml`, Brevo port `2525` or HTTPS API) keep it within Free limits; move to paid web + worker instances before sustained multi-user load. |
+| `KT-R03` | Medium | DB region latency | Confirm production `DATABASE_URL` uses the **Singapore (`ap-southeast-1`)** Supabase pooler matching the Render Singapore service rather than `ap-south-1` to avoid cross-region latency on auth and Celery tasks. |
+| `KT-R04` | Low | Landing page video size | Hero video assets in `src/static/images/` (`rafieldopusnexus.mp4` ~43.5 MiB, `rafieldopusnexus.webm` ~19.3 MiB) increase cold transfer size. Move to a CDN or compressed stream if tighter LCP targets are required. |
+| `KT-R05` | Low | Production env hygiene | Verify Render sets `RUN_MIGRATIONS_ON_START=false` on steady deploys, `AWS_*` keys for `fieldops-uploads`, and valid `BrevoAPIEmailBackend` or port `2525` SMTP credentials. |
