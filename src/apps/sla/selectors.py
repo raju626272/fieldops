@@ -51,10 +51,11 @@ def get_profile(org, pk) -> SLAProfile:
 # --- trackings ------------------------------------------------------------------------------------------------------------
 
 
-def trackings_for(membership, org):
+def trackings_for(membership, org, *, include_pauses: bool = True):
     scope = rbac.site_scope(membership, "sla.view")
-    qs = SLATracking.objects.for_organization(org).select_related("profile", "request", "work_order", "site").prefetch_related(
-        "pause_events__paused_by", "pause_events__approved_by")
+    qs = SLATracking.objects.for_organization(org).select_related("profile", "request", "work_order", "site")
+    if include_pauses:
+        qs = qs.prefetch_related("pause_events__paused_by", "pause_events__approved_by")
     return scope.filter(qs, "site_id")
 
 

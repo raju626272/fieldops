@@ -263,7 +263,7 @@ def has_permission(membership, code: str | tuple | list | set, site=None) -> boo
     Without ``site`` only organization-wide grants count (strict)."""
     if membership is None:
         return False
-    if isinstance(code, (tuple, list, set)):
+    if isinstance(code, tuple | list | set):
         return any(has_permission(membership, c, site=site) for c in code)
     if code == "__member__":
         return getattr(membership, "is_active", False)
@@ -282,7 +282,7 @@ _SITE_CUSTOM_READ_CODES = frozenset({"user.view", "role.view", "checklist.view",
 def has_permission_anywhere(membership, code: str | tuple | list | set) -> bool:
     """Granted organization-wide OR for at least one site: the gate for list/detail endpoints, which must then
     restrict data with ``site_scope``."""
-    if isinstance(code, (tuple, list, set)):
+    if isinstance(code, tuple | list | set):
         return any(has_permission_anywhere(membership, c) for c in code)
     if code == "__member__":
         return getattr(membership, "is_active", False)

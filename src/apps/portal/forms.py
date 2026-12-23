@@ -129,10 +129,39 @@ class PortalServiceRequestForm(BootstrapFormMixin, forms.Form):
         widget=forms.HiddenInput(),
     )
 
+    @staticmethod
+    def _build_site_choices(sites_qs, empty_label: str | None) -> list:
+        site_rows = list(sites_qs.values_list("id", "code", "name"))
+        return [("", empty_label or "---------")] + [
+            (sid, f"{code} · {name}" if code and name else (name or code))
+            for sid, code, name in site_rows
+        ]
+
     def __init__(self, *args, organization=None, membership=None, **kwargs):
         super().__init__(*args, **kwargs)
         org = organization or (membership.organization if membership else None)
-        if membership:
+        form_cache_key = None
+        cached_payload = None
+        if membership and not self.is_bound:
+            from apps.core import read_cache
+
+            if read_cache.is_enabled() and org is not None:
+                try:
+                    ver_tag = read_cache.scoped_version_tag(org.pk, membership.pk)
+                    form_cache_key = f"rc:portal:req_form:{org.pk}:{membership.pk}:{ver_tag}"
+                    hit = read_cache.get_versioned_entry(form_cache_key)
+                    if isinstance(hit, tuple) and len(hit) == 2:
+                        cached_payload = hit
+                except Exception:
+                    form_cache_key = None
+
+        if cached_payload is not None:
+            asset_rows, site_choices = cached_payload
+            asset_ids = [row[0] for row in asset_rows]
+            site_ids_in_choices = [sid for sid, _lbl in site_choices[1:] if sid]
+            asset_qs = Asset.objects.for_organization(org).filter(id__in=asset_ids).order_by("asset_tag") if org else Asset.objects.filter(id__in=asset_ids).order_by("asset_tag")
+            sites = Site.objects.for_organization(org).filter(id__in=site_ids_in_choices).order_by("name", "code") if org else Site.objects.filter(id__in=site_ids_in_choices).order_by("name", "code")
+        elif membership:
             from . import selectors
             from .services import _portal_account_site_ids
 
@@ -171,6 +200,17 @@ class PortalServiceRequestForm(BootstrapFormMixin, forms.Form):
                     sites = active_sites_qs.order_by("name", "code")
                 else:
                     sites = active_sites_qs.filter(id__in=visible_site_ids).order_by("name", "code")
+
+            site_choices = self._build_site_choices(sites, self.fields["site"].empty_label)
+            if form_cache_key:
+                from apps.core import read_cache
+
+                try:
+                    # sync_portal_grants_for_account may have bumped biz_ver if it auto-granted assets.
+                    store_key = f"rc:portal:req_form:{org.pk}:{membership.pk}:{read_cache.scoped_version_tag(org.pk, membership.pk)}"
+                    read_cache.set_versioned_entry(store_key, (asset_rows, site_choices))
+                except Exception:
+                    pass
         elif organization:
             asset_qs = (
                 Asset.objects.for_organization(organization)
@@ -182,14 +222,17 @@ class PortalServiceRequestForm(BootstrapFormMixin, forms.Form):
                 asset_qs.values_list("pk", "asset_tag", "name", "site_id", "site__name", "site__code")
             )
             sites = Site.objects.for_organization(organization).filter(status=Site.Status.ACTIVE).order_by("name", "code")
+            site_choices = self._build_site_choices(sites, self.fields["site"].empty_label)
         else:
             asset_qs = Asset.objects.none()
             asset_rows = []
             sites = Site.objects.none()
+            site_choices = [("", self.fields["site"].empty_label or "---------")]
 
         self.asset_count = len(asset_rows)
         self.fields["asset"].queryset = asset_qs
         self.fields["site"].queryset = sites
+        self.fields["site"].widget.choices = site_choices
         self.fields["site"].label_from_instance = lambda s: f"{s.code} · {s.name}" if s.code and s.name else (s.name or s.code)
         self.fields["asset"].widget.option_data = {
             str(pk): {"data-site-id": str(site_id)} for pk, _tag, _name, site_id, _sn, _sc in asset_rows

@@ -114,7 +114,7 @@ class HasOrgPermission(permissions.BasePermission):
         if code is None:
             return False  # unmapped action -> deny
         if code != MEMBER_ONLY:
-            if isinstance(code, (tuple, list, set)):
+            if isinstance(code, tuple | list | set):
                 if not any(rbac.catalog.is_registered(c) for c in code):
                     return False
             elif not rbac.catalog.is_registered(code):
@@ -125,7 +125,7 @@ class HasOrgPermission(permissions.BasePermission):
             if request.path.startswith(("/api/v1/portal/", "/api/v1/client/", "/api/v1/portal-accounts/")):
                 if code == MEMBER_ONLY:
                     return membership.is_active
-                if isinstance(code, (tuple, list, set)):
+                if isinstance(code, tuple | list | set):
                     return any(rbac.has_permission_anywhere(membership, c) for c in code)
                 return rbac.has_permission_anywhere(membership, code)
 
@@ -137,7 +137,7 @@ class HasOrgPermission(permissions.BasePermission):
             if any(request.path.startswith(pfx) for pfx in client_allowed_prefixes):
                 if code == MEMBER_ONLY:
                     return membership.is_active
-                if isinstance(code, (tuple, list, set)):
+                if isinstance(code, tuple | list | set):
                     return any(rbac.has_permission_anywhere(membership, c) for c in code)
                 return rbac.has_permission_anywhere(membership, code)
 
@@ -147,7 +147,7 @@ class HasOrgPermission(permissions.BasePermission):
             return False
         if code == MEMBER_ONLY:
             return membership.is_active  # self-scoped resources (own notifications)
-        if isinstance(code, (tuple, list, set)):
+        if isinstance(code, tuple | list | set):
             return any(rbac.has_permission_anywhere(membership, c) for c in code)
         return rbac.has_permission_anywhere(membership, code)
 

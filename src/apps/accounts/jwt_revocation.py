@@ -15,7 +15,7 @@ def get_jwt_revocation_timeout() -> int:
     lifetime = simple_jwt.get("ACCESS_TOKEN_LIFETIME")
     if lifetime is not None and hasattr(lifetime, "total_seconds"):
         return max(1, int(lifetime.total_seconds()))
-    if isinstance(lifetime, (int, float)) and lifetime > 0:
+    if isinstance(lifetime, int | float) and lifetime > 0:
         return int(lifetime)
     return JWT_REVOCATION_TIMEOUT
 
@@ -28,7 +28,7 @@ def get_refresh_revocation_timeout() -> int:
     lifetime = simple_jwt.get("REFRESH_TOKEN_LIFETIME")
     if lifetime is not None and hasattr(lifetime, "total_seconds"):
         return max(1, int(lifetime.total_seconds()))
-    if isinstance(lifetime, (int, float)) and lifetime > 0:
+    if isinstance(lifetime, int | float) and lifetime > 0:
         return int(lifetime)
     return REFRESH_REVOCATION_TIMEOUT
 
@@ -177,3 +177,24 @@ def get_cached_jwt_user(user_id, loader, *, preloaded_ver: int | None = None):
     if req_users is not None:
         req_users[uid_str] = user_obj
     return user_obj
+
+
+def prime_cached_user(user_obj) -> None:
+    """Populate the short-TTL versioned auth user cache right after login."""
+    if not getattr(user_obj, "is_active", False):
+        return
+    user_id = getattr(user_obj, "pk", None)
+    if not user_id:
+        return
+    from apps.rbac import cache as rbac_cache
+
+    if not rbac_cache.can_populate_shared_cache():
+        return
+    ver = rbac_cache._get_version(_auth_user_ver_key(user_id))
+    try:
+        cache.set(_auth_user_obj_key(user_id, ver), user_obj, timeout=rbac_cache.CACHE_TTL)
+    except Exception:
+        pass
+    req_users = rbac_cache.get_request_bucket("jwt_users")
+    if req_users is not None:
+        req_users[str(user_id)] = user_obj

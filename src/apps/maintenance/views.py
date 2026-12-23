@@ -17,12 +17,13 @@ from django.views import View
 from apps.assets import selectors as asset_selectors
 from apps.assets.models import AssetMeter
 from apps.checklists.models import ChecklistTemplate
+from apps.core import read_cache
 from apps.core.exceptions import DomainError
 from apps.rbac import services as rbac
 from apps.sites import selectors as site_selectors
 from apps.sites.views import need, or404
 from apps.ui.mixins import TenantPermissionMixin
-from apps.ui.pagination import KnownCountPaginator
+from apps.ui.pagination import CachedPageSummary, KnownCountPaginator
 
 from . import selectors, services
 from .forms import PlanForm, ScheduleForm
@@ -69,6 +70,11 @@ def _fail(request, exc):
 class PlanListView(PmBase):
     def get(self, request):
         m, org = request.membership, request.organization
+        cache_key, cached_ctx = read_cache.view_cache_key(request, "rc:pm:plans", include_user_perm=True)
+        if cached_ctx is not None:
+            cached_ctx["filters"] = request.GET
+            return render(request, "maintenance/plans.html", cached_ctx)
+
         base_plans = selectors.plans_for(m, org)
         qs = selectors.filter_plans(base_plans, request.GET)
         agg = base_plans.order_by().aggregate(
@@ -81,11 +87,22 @@ class PlanListView(PmBase):
         disabled_plans = agg["disabled"] or 0
         has_filters = any((request.GET.get(k) or "").strip() for k in ("q", "site", "asset", "active"))
         known_count = None if has_filters else total_plans
+        page = KnownCountPaginator(qs, 20, total_count=known_count).get_page(request.GET.get("page"))
+        sites = list(site_selectors.sites_for(m, org, "maintenance.view").order_by("code"))
+        can_create = rbac.has_permission_anywhere(m, "maintenance.create")
+        read_cache.store_view_cache(cache_key, {
+            "page": CachedPageSummary(page, include_items=True),
+            "sites": sites,
+            "can_create": can_create,
+            "total_plans": total_plans,
+            "active_plans": active_plans,
+            "disabled_plans": disabled_plans,
+        })
         return render(request, "maintenance/plans.html", {
-            "page": KnownCountPaginator(qs, 20, total_count=known_count).get_page(request.GET.get("page")),
+            "page": page,
             "filters": request.GET,
-            "sites": site_selectors.sites_for(m, org, "maintenance.view").order_by("code"),
-            "can_create": rbac.has_permission_anywhere(m, "maintenance.create"),
+            "sites": sites,
+            "can_create": can_create,
             "total_plans": total_plans,
             "active_plans": active_plans,
             "disabled_plans": disabled_plans})
@@ -390,10 +407,17 @@ class HistoryView(PmBase):
     def get(self, request):
         m = request.membership
         org = request.organization or getattr(m, "organization", None)
+        cache_key, cached_ctx = read_cache.view_cache_key(request, "rc:pm:hist")
+        if cached_ctx is not None:
+            cached_ctx["filters"] = request.GET
+            return render(request, "maintenance/history.html", cached_ctx)
+
+        had_error = False
         try:
             cycles_qs = selectors.cycles_for(m, org)
             qs = selectors.filter_cycles(cycles_qs, request.GET)
         except Exception as exc:
+            had_error = True
             logger.exception("Error loading cycles: %s", exc)
             from .models import MaintenanceCycle
             qs = MaintenanceCycle.objects.none()
@@ -401,6 +425,7 @@ class HistoryView(PmBase):
         try:
             compliance = selectors.pm_compliance_ratio(m, org, plan_id=request.GET.get("plan"))
         except Exception as exc:
+            had_error = True
             logger.exception("Error loading PM compliance ratio: %s", exc)
             compliance = {
                 "scheduled": 0, "on_time": 0, "overdue": 0, "skipped": 0,
@@ -411,14 +436,23 @@ class HistoryView(PmBase):
             page = _paged(request, qs, 25)
             page.object_list = _with_state(page.object_list)
         except Exception as exc:
+            had_error = True
             logger.exception("Error paginating cycles: %s", exc)
             page = Paginator([], 25).get_page(1)
 
         try:
-            plans = selectors.plans_for(m, org).order_by("name")
+            plans = list(selectors.plans_for(m, org).order_by("name"))
         except Exception as exc:
+            had_error = True
             logger.exception("Error loading plans for history: %s", exc)
             plans = []
+
+        if not had_error:
+            read_cache.store_view_cache(cache_key, {
+                "page": CachedPageSummary(page, include_items=True),
+                "plans": plans,
+                "compliance": compliance,
+            })
 
         return render(request, "maintenance/history.html", {
             "page": page, "filters": request.GET,

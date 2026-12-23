@@ -17,13 +17,14 @@ from django.views import View
 
 from apps.assets import selectors as asset_selectors
 from apps.audit import services as audit
+from apps.core import read_cache
 from apps.core.exceptions import DomainError
 from apps.rbac import services as rbac
 from apps.sites import selectors as site_selectors
 from apps.sites.views import form_page, need, or404
 from apps.sla.models import SLAProfile
 from apps.ui.mixins import TenantPermissionMixin
-from apps.ui.pagination import KnownCountPaginator
+from apps.ui.pagination import CachedPageSummary, KnownCountPaginator
 from apps.workorders import selectors as wo_selectors
 
 from . import exports, selectors, services
@@ -59,6 +60,21 @@ class AgreementListView(CBase):
     def get(self, request):
         m, org = request.membership, request.organization
         today = datetime.date.today()
+        is_export = bool(
+            request.GET.get("format")
+            or request.GET.get("export") == "csv"
+            or request.GET.get("download") in ("1", "csv", "true")
+        )
+        cache_key = None
+        if not is_export:
+            cache_key, cached_ctx = read_cache.view_cache_key(
+                request, "rc:contracts:list", include_user_perm=True, extra=today.isoformat()
+            )
+            if cached_ctx is not None:
+                cached_ctx["filters"] = request.GET
+                return render(request, "contracts/agreements.html", cached_ctx)
+
+        had_error = False
         try:
             base_agreements = selectors.agreements_for(m, org)
             # Single SQL aggregate replaces loading every agreement + exclusion + covered asset into Python
@@ -74,6 +90,7 @@ class AgreementListView(CBase):
             upcoming_agreements = kpi["upcoming"] or 0
             qs = selectors.filter_agreements(base_agreements, request.GET)
         except Exception as exc:
+            had_error = True
             logger.exception("Error loading warranty agreements: %s", exc)
             base_agreements = CoverageAgreement.objects.none()
             total_agreements = active_agreements = expired_agreements = upcoming_agreements = 0
@@ -96,22 +113,39 @@ class AgreementListView(CBase):
                 except Exception:
                     a.current_state = "ACTIVE" if getattr(a, "is_active", True) else "INACTIVE"
         except Exception as exc:
+            had_error = True
             logger.exception("Error paginating warranty agreements: %s", exc)
             page = []
 
         try:
-            sites = site_selectors.sites_for(m, org, "contract.view").order_by("code")
+            sites = list(site_selectors.sites_for(m, org, "contract.view").order_by("code"))
         except Exception:
+            had_error = True
             sites = []
         try:
-            providers = selectors.providers_for(org).order_by("name")
+            providers = list(selectors.providers_for(org).order_by("name"))
         except Exception:
+            had_error = True
             providers = []
 
         try:
             can_create = rbac.has_permission_anywhere(m, "contract.create")
         except Exception:
             can_create = False
+
+        if not had_error and not isinstance(page, list):
+            read_cache.store_view_cache(cache_key, {
+                "page": CachedPageSummary(page, include_items=True),
+                "kinds": CoverageAgreement.Kind.choices,
+                "states": ("ACTIVE", "UPCOMING", "EXPIRED", "INACTIVE"),
+                "sites": sites,
+                "providers": providers,
+                "can_create": can_create,
+                "total_agreements": total_agreements,
+                "active_agreements": active_agreements,
+                "expired_agreements": expired_agreements,
+                "upcoming_agreements": upcoming_agreements,
+            })
 
         return render(request, "contracts/agreements.html", {
             "page": page,

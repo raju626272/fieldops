@@ -49,6 +49,18 @@ def _web_login_ip_cache():
     return _WEB_LOGIN_FALLBACK_CACHE
 
 
+def _user_exists_for_login_id(login_id: str) -> bool:
+    """Return True when a user matches ``login_id`` case-insensitively."""
+    try:
+        from django.contrib.auth import get_user_model
+
+        user_model = get_user_model()
+        lookup = {f"{user_model.USERNAME_FIELD}__iexact": login_id}
+        return user_model.objects.filter(**lookup).exists()
+    except Exception:
+        return False
+
+
 def _web_login_ip_key(request) -> str | None:
     """Throttle bucket for a web-login attempt (DEF-009).
 
@@ -63,16 +75,8 @@ def _web_login_ip_key(request) -> str | None:
     if not ip:
         return None
     login_id = axes_username(request)
-    if login_id:
-        try:
-            from django.contrib.auth import get_user_model
-
-            user_model = get_user_model()
-            lookup = {f"{user_model.USERNAME_FIELD}__iexact": login_id}
-            if user_model.objects.filter(**lookup).exists():
-                return f"web_login_ip_user:{ip}:{login_id}"
-        except Exception:
-            pass  # fall back to the legacy pure-IP bucket on any lookup error
+    if login_id and _user_exists_for_login_id(login_id):
+        return f"web_login_ip_user:{ip}:{login_id}"
     return f"web_login_ip:{ip}"
 
 
@@ -83,6 +87,9 @@ def _clear_web_login_user_failure(request, user) -> None:
     ip = client_ip(request) or request.META.get("REMOTE_ADDR")
     login_id = (getattr(user, "get_username", lambda: "")() or "").strip().lower()
     if not ip or not login_id:
+        return
+    # Skip cache DELETE when dispatch already verified no failure bucket existed for this user.
+    if getattr(request, "_web_login_user_failure_present", None) is False and (axes_username(request) or "") == login_id:
         return
     try:
         _web_login_ip_cache().delete(f"web_login_ip_user:{ip}:{login_id}")
@@ -114,13 +121,29 @@ def _render_web_login_lockout(request):
 def _is_web_login_ip_blocked(request) -> bool:
     if not _web_login_throttle_enabled():
         return False
-    key = _web_login_ip_key(request)
-    if not key:
+    ip = client_ip(request) or request.META.get("REMOTE_ADDR")
+    if not ip:
         return False
     limit, _ = _web_login_ip_limits()
+    backend = _web_login_ip_cache()
+    ip_key = f"web_login_ip:{ip}"
+    login_id = axes_username(request)
     try:
-        count = _web_login_ip_cache().get(key) or 0
-        return int(count) >= limit
+        if not login_id:
+            count = backend.get(ip_key) or 0
+            return int(count) >= limit
+        user_key = f"web_login_ip_user:{ip}:{login_id}"
+        counts = backend.get_many([user_key, ip_key])
+        user_count = counts.get(user_key)
+        if user_count is not None:
+            request._web_login_user_failure_present = True
+            return int(user_count) >= limit
+        request._web_login_user_failure_present = False
+        ip_count = counts.get(ip_key)
+        if ip_count is None or int(ip_count) < limit:
+            return False
+        # IP spray bucket reached limit: query DB only now to exempt valid accounts on shared NAT.
+        return not _user_exists_for_login_id(login_id)
     except Exception:
         return False
 
@@ -184,7 +207,17 @@ class LoginView(auth_views.LoginView):
         if user:
             services.activate_pending_memberships(user, request=self.request)
         _clear_web_login_user_failure(self.request, user)
-        response = super().form_valid(form)
+        # When no persisted anonymous session exists yet, defer session creation to SessionMiddleware
+        # so auth_login's cycle_key() + form_valid session keys write django_session once instead of twice.
+        sess = self.request.session
+        defer_create = getattr(sess, "session_key", None) is None
+        if defer_create:
+            sess.cycle_key = lambda: None
+        try:
+            response = super().form_valid(form)
+        finally:
+            if defer_create:
+                sess.__dict__.pop("cycle_key", None)
         self.request.session["_last_activity_ts"] = int(time.time())
         # Remember me cookie persistence: 0 = browser session cookie when unticked
         if not self.request.POST.get("remember"):
@@ -213,7 +246,14 @@ class LoginView(auth_views.LoginView):
         if redirect_to and (redirect_to == "/app/portal" or redirect_to.startswith("/app/portal/")) and is_platform:
             redirect_to = None
 
-        if redirect_to and not is_platform:
+        is_default_dest = (
+            not redirect_to
+            or redirect_to in ("/", "/accounts/login/", "/accounts/logout/")
+            or redirect_to.startswith("/accounts/")
+            or redirect_to == "/app"
+        )
+
+        if not is_platform:
             from apps.tenancy import selectors
             from apps.ui.utils import is_client_membership
 
@@ -225,14 +265,13 @@ class LoginView(auth_views.LoginView):
             if membership is None and len(memberships) == 1:
                 membership = memberships[0]
 
-            if membership is not None:
-                is_client = is_client_membership(membership)
-                is_portal_target = redirect_to == "/app/portal" or redirect_to.startswith("/app/portal/")
-                if not is_portal_target and redirect_to.startswith("/app/") and is_client:
-                    redirect_to = "/app/portal/"
+            if membership is not None and is_client_membership(membership):
+                is_portal_target = redirect_to == "/app/portal" or redirect_to.startswith("/app/portal/") if redirect_to else False
+                if is_default_dest or (not is_portal_target and redirect_to.startswith("/app/")):
+                    return "/app/portal/"
 
         # Ignore empty, root (/), or auth loop destinations; standard login always lands at /app/
-        if not redirect_to or redirect_to in ("/", "/accounts/login/", "/accounts/logout/") or redirect_to.startswith("/accounts/") or redirect_to == "/app":
+        if is_default_dest:
             return reverse("ui:home")
 
         return redirect_to

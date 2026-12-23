@@ -291,8 +291,8 @@ def test_int_def_006_site_and_part_validation_allows_alphanumeric_rejects_pure_d
     root = Path(__file__).resolve().parent.parent
     app_js = (root / "src" / "static" / "js" / "app.js").read_text(encoding="utf-8")
     form_html = (root / "src" / "templates" / "ui" / "form_page.html").read_text(encoding="utf-8")
-    assert "if (!/[\\p{L}]/u.test(name))" in app_js
-    assert "if (!/[\\p{L}]/u.test(val))" in form_html
+    assert "if (!/\\p{L}/u.test(name))" in app_js
+    assert "if (!/\\p{L}/u.test(val))" in form_html
 
 
 def test_int_def_007_client_incidents_dashboard_uses_portal_asset_grants(

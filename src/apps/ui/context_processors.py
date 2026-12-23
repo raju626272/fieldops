@@ -1,3 +1,6 @@
+import threading
+import time
+
 from django.conf import settings
 from django.urls import NoReverseMatch, reverse
 
@@ -5,6 +8,33 @@ from apps.rbac import services as rbac
 from apps.tenancy import selectors
 
 from .utils import is_client_membership
+
+_LOCAL_SHELL_NAV: dict[str, tuple[float, dict]] = {}
+_LOCAL_SHELL_NAV_MAX = 2048
+_LOCAL_SHELL_NAV_LOCK = threading.Lock()
+_LOCAL_SHELL_NAV_TTL = 300
+
+
+def _local_nav_get(key: str):
+    hit = _LOCAL_SHELL_NAV.get(key)
+    if hit is None:
+        return None
+    expires, raw = hit
+    if expires < time.monotonic():
+        _LOCAL_SHELL_NAV.pop(key, None)
+        return None
+    return raw
+
+
+def _local_nav_put(key: str, raw: dict) -> None:
+    with _LOCAL_SHELL_NAV_LOCK:
+        if len(_LOCAL_SHELL_NAV) >= _LOCAL_SHELL_NAV_MAX:
+            now = time.monotonic()
+            for k in [k for k, (exp, _v) in _LOCAL_SHELL_NAV.items() if exp < now]:
+                _LOCAL_SHELL_NAV.pop(k, None)
+            if len(_LOCAL_SHELL_NAV) >= _LOCAL_SHELL_NAV_MAX:
+                _LOCAL_SHELL_NAV.clear()
+        _LOCAL_SHELL_NAV[key] = (time.monotonic() + _LOCAL_SHELL_NAV_TTL, raw)
 
 PREFIX_PORTAL_ACCOUNTS = "/app/portal/accounts"
 LABEL_PORTAL_ACCOUNTS = "Portal Accounts"
@@ -677,15 +707,21 @@ def shell(request):
     org_ver, mem_ver = rbac_cache.get_membership_nav_versions(membership)
     nav_cache_key = (
         f"shell_nav_raw:{membership.pk}:v{org_ver}:{mem_ver}"
-        if isinstance(getattr(membership, "pk", None), (uuid.UUID, int, str))
+        if isinstance(getattr(membership, "pk", None), uuid.UUID | int | str)
         else None
     )
-    raw_sections = cache.get(nav_cache_key) if nav_cache_key else None
+    raw_sections = _local_nav_get(nav_cache_key) if nav_cache_key else None
+    if raw_sections is None and nav_cache_key:
+        raw_sections = cache.get(nav_cache_key)
+        if raw_sections is not None and not getattr(settings, "TESTING", False):
+            _local_nav_put(nav_cache_key, raw_sections)
 
     if raw_sections is None:
         raw_sections = _build_tenant_nav(membership, is_owner)
         if nav_cache_key:
             cache.set(nav_cache_key, raw_sections, timeout=300)
+            if not getattr(settings, "TESTING", False):
+                _local_nav_put(nav_cache_key, raw_sections)
 
     sections = copy.deepcopy(raw_sections)
     _resolve_active(sections, req_path)

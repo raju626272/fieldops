@@ -9,6 +9,7 @@ import logging
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.db.models import Count, Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -16,6 +17,7 @@ from django.views import View
 
 from apps.assets.models import Asset, AssetCategory
 from apps.contracts.models import CoverageAgreement
+from apps.core import read_cache
 from apps.core.exceptions import DomainError
 from apps.rbac import services as rbac
 from apps.rbac.models import Role
@@ -24,6 +26,7 @@ from apps.sites.models import OperatingCalendar, Site
 from apps.sites.views import need, or404
 from apps.tenancy.models import Membership
 from apps.ui.mixins import TenantPermissionMixin
+from apps.ui.pagination import CachedPageSummary, KnownCountPaginator
 
 from . import selectors, services
 from .forms import (
@@ -142,21 +145,37 @@ BREACH_STATUS_OPTIONS = (
 class TrackingListView(SlaBase):
     def get(self, request):
         m, org = request.membership, request.organization
-        base_trackings = selectors.trackings_for(m, org)
+        cache_key, cached_ctx = read_cache.view_cache_key(request, "rc:sla:trackings", include_user_perm=True)
+        if cached_ctx is not None:
+            cached_ctx["filters"] = request.GET
+            return render(request, "sla/trackings.html", cached_ctx)
+
+        base_trackings = selectors.trackings_for(m, org, include_pauses=False)
         qs = selectors.filter_trackings(base_trackings, request.GET)
         can_manage = rbac.has_permission_anywhere(m, PERM_SLA_MANAGE)
+        can_process = rbac.has_permission_anywhere(m, "sla.process")
         summary = selectors.metrics_for_trackings(qs, m, org)
-        present_statuses = set(base_trackings.values_list("status", flat=True).distinct())
+        present_statuses = set(base_trackings.order_by().values_list("status", flat=True).distinct())
         selected_status = (request.GET.get("status") or "").strip()
         status_choices = [
             (val, label) for val, label in TRACKING_STATUS_OPTIONS
             if val in present_statuses or val == selected_status
         ]
-        return render(request, "sla/trackings.html", {
-            "page": _paged(request, qs), "filters": request.GET,
-            "sites": site_selectors.sites_for(m, org, PERM_SLA_VIEW).order_by("code"),
+        page = KnownCountPaginator(qs, 25, total_count=summary["trackings"]).get_page(request.GET.get("page"))
+        sites = list(site_selectors.sites_for(m, org, PERM_SLA_VIEW).order_by("code"))
+        read_cache.store_view_cache(cache_key, {
+            "page": CachedPageSummary(page, include_items=True),
+            "sites": sites,
             "status_choices": status_choices,
-            "can_process": rbac.has_permission_anywhere(m, "sla.process"),
+            "can_process": can_process,
+            "can_manage": can_manage,
+            "summary": summary,
+        })
+        return render(request, "sla/trackings.html", {
+            "page": page, "filters": request.GET,
+            "sites": sites,
+            "status_choices": status_choices,
+            "can_process": can_process,
             "can_manage": can_manage,
             "summary": summary})
 
@@ -174,25 +193,46 @@ class TrackingDetailView(SlaBase):
 class BreachListView(SlaBase):
     def get(self, request):
         m, org = request.membership, request.organization
+        cache_key, cached_ctx = read_cache.view_cache_key(request, "rc:sla:breaches", include_user_perm=True)
+        if cached_ctx is not None:
+            cached_ctx["filters"] = request.GET
+            return render(request, "sla/breaches.html", cached_ctx)
+
         base_breaches = selectors.breaches_for(m, org)
         filtered_breaches = selectors.filter_breaches(base_breaches, request.GET)
-        total_breaches = filtered_breaches.count()
-        open_breaches = filtered_breaches.filter(status="OPEN").count()
-        ack_breaches = filtered_breaches.filter(status="ACKNOWLEDGED").count()
-        page = _paged(request, filtered_breaches)
+        agg = filtered_breaches.order_by().aggregate(
+            total=Count("pk"),
+            open_count=Count("pk", filter=Q(status="OPEN")),
+            ack_count=Count("pk", filter=Q(status="ACKNOWLEDGED")),
+        )
+        total_breaches = agg["total"] or 0
+        open_breaches = agg["open_count"] or 0
+        ack_breaches = agg["ack_count"] or 0
+        page = KnownCountPaginator(filtered_breaches, 25, total_count=total_breaches).get_page(request.GET.get("page"))
         for breach in page:
             breach.can_ack = rbac.has_permission(m, PERM_SLA_ACK, breach.site_id)
-        present_statuses = set(base_breaches.values_list("status", flat=True).distinct())
+        present_statuses = set(base_breaches.order_by().values_list("status", flat=True).distinct())
         selected_status = (request.GET.get("status") or "").strip()
         status_choices = [
             (val, label) for val, label in BREACH_STATUS_OPTIONS
             if val in present_statuses or val == selected_status
         ]
+        sites = list(site_selectors.sites_for(m, org, PERM_SLA_VIEW).order_by("code"))
+        can_manage = rbac.has_permission_anywhere(m, PERM_SLA_MANAGE)
+        read_cache.store_view_cache(cache_key, {
+            "page": CachedPageSummary(page, include_items=True),
+            "sites": sites,
+            "status_choices": status_choices,
+            "can_manage": can_manage,
+            "total_breaches": total_breaches,
+            "open_breaches": open_breaches,
+            "ack_breaches": ack_breaches,
+        })
         return render(request, "sla/breaches.html", {
             "page": page, "filters": request.GET,
-            "sites": site_selectors.sites_for(m, org, PERM_SLA_VIEW).order_by("code"),
+            "sites": sites,
             "status_choices": status_choices,
-            "can_manage": rbac.has_permission_anywhere(m, PERM_SLA_MANAGE),
+            "can_manage": can_manage,
             "total_breaches": total_breaches,
             "open_breaches": open_breaches,
             "ack_breaches": ack_breaches,

@@ -6,11 +6,11 @@ from __future__ import annotations
 import logging
 
 from django.contrib import messages
-from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.shortcuts import redirect, render
 from django.views import View
 
+from apps.core import read_cache
 from apps.core.apiutils import htmx_success
 from apps.core.exceptions import DomainError
 from apps.rbac import services as rbac
@@ -19,6 +19,7 @@ from apps.sites.selectors import scoped_get
 from apps.sites.views import form_page, need, or404
 from apps.ui.forms import ReasonForm
 from apps.ui.mixins import TenantPermissionMixin
+from apps.ui.pagination import CachedPageSummary, KnownCountPaginator
 
 from . import selectors, services
 from .forms import ItemForm, TemplateForm
@@ -56,29 +57,44 @@ class TemplateListView(_View):
 
     def get(self, request):
         m = request.membership
+        cache_key, cached_ctx = read_cache.view_cache_key(request, "rc:chk:list", include_user_perm=True)
+        if cached_ctx is not None:
+            cached_ctx["filters"] = request.GET
+            return render(request, "checklists/list.html", cached_ctx)
+
         all_templates = selectors.templates_for(request.organization)
         qs = selectors.filter_templates(all_templates, request.GET)
         if hasattr(qs, "annotate"):
             qs = qs.annotate(item_count=Count("items"))
-        page = Paginator(qs, 20).get_page(request.GET.get("page"))
-        can_view_inspections = (
-            rbac.has_permission_anywhere(m, "inspection.view")
-            or rbac.has_permission_anywhere(m, "inspection.execute")
-        )
         tpl_agg = all_templates.aggregate(
             total=Count("pk"),
             active=Count("pk", filter=Q(status="ACTIVE")),
         )
+        unfiltered = not any((request.GET.get("status"), request.GET.get("q")))
+        total_for_page = (tpl_agg["total"] or 0) if unfiltered else None
+        page = KnownCountPaginator(qs, 20, total_count=total_for_page).get_page(request.GET.get("page"))
+        can_view_inspections = (
+            rbac.has_permission_anywhere(m, "inspection.view")
+            or rbac.has_permission_anywhere(m, "inspection.execute")
+        )
+        kpis = {
+            "total": tpl_agg["total"] or 0,
+            "active": tpl_agg["active"] or 0,
+            "inspections": Inspection.objects.filter(organization=request.organization).count(),
+            "open_findings": Finding.objects.filter(organization=request.organization, status="OPEN").count(),
+        }
+        can_manage = rbac.has_permission_anywhere(m, "checklist.manage")
+        read_cache.store_view_cache(cache_key, {
+            "page": CachedPageSummary(page, include_items=True),
+            "kpis": kpis,
+            "can_view_inspections": can_view_inspections,
+            "can_manage": can_manage,
+        })
         return render(request, "checklists/list.html", {
             "page": page, "filters": request.GET,
-            "kpis": {
-                "total": tpl_agg["total"] or 0,
-                "active": tpl_agg["active"] or 0,
-                "inspections": Inspection.objects.filter(organization=request.organization).count(),
-                "open_findings": Finding.objects.filter(organization=request.organization, status="OPEN").count(),
-            },
+            "kpis": kpis,
             "can_view_inspections": can_view_inspections,
-            "can_manage": rbac.has_permission_anywhere(m, "checklist.manage")})
+            "can_manage": can_manage})
 
 
 class TemplateCreateView(_View):
@@ -296,20 +312,40 @@ class InspectionListView(_View):
 
     def get(self, request):
         m, org = request.membership, request.organization
+        cache_key, cached_ctx = read_cache.view_cache_key(request, "rc:insp:list", include_user_perm=True)
+        if cached_ctx is not None:
+            cached_ctx["filters"] = request.GET
+            return render(request, "checklists/inspections.html", cached_ctx)
+
         all_inspections = selectors.inspections_for(m, org)
         qs = selectors.filter_inspections(all_inspections, request.GET)
-        page = Paginator(qs, 20).get_page(request.GET.get("page"))
+        insp_agg = all_inspections.order_by().aggregate(
+            total=Count("pk"),
+            in_progress=Count("pk", filter=Q(status="IN_PROGRESS")),
+            completed=Count("pk", filter=Q(status="COMPLETED")),
+        )
+        unfiltered = not any((request.GET.get("site"), request.GET.get("status"), request.GET.get("q"), request.GET.get("findings"), request.GET.get("work_order")))
+        total_for_page = insp_agg["total"] if unfiltered else None
+        page = KnownCountPaginator(qs, 20, total_count=total_for_page).get_page(request.GET.get("page"))
         can_view = rbac.has_permission_anywhere(m, "inspection.view")
         site_perm = "inspection.view" if can_view else "inspection.execute"
+        kpis = {
+            "total": insp_agg["total"] or 0,
+            "in_progress": insp_agg["in_progress"] or 0,
+            "completed": insp_agg["completed"] or 0,
+            "open_findings": selectors.findings_for(m, org).filter(status="OPEN").count(),
+        }
+        sites = list(site_selectors.sites_for(m, org, site_perm).order_by("code"))
+        read_cache.store_view_cache(cache_key, {
+            "page": CachedPageSummary(page, include_items=True),
+            "kpis": kpis,
+            "sites": sites,
+        })
         return render(request, "checklists/inspections.html", {
             "page": page, "filters": request.GET,
-            "kpis": {
-                "total": all_inspections.count(),
-                "in_progress": all_inspections.filter(status="IN_PROGRESS").count(),
-                "completed": all_inspections.filter(status="COMPLETED").count(),
-                "open_findings": selectors.findings_for(m, org).filter(status="OPEN").count(),
-            },
-            "sites": site_selectors.sites_for(m, org, site_perm).order_by("code")})
+            "kpis": kpis,
+            "sites": sites,
+        })
 
 
 class InspectionDetailView(_View):

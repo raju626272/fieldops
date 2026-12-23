@@ -14,12 +14,14 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views import View
 
+from apps.core import read_cache
 from apps.core.apiutils import htmx_success
 from apps.core.exceptions import DomainError, NotFound, ValidationFailed
 from apps.rbac import services as rbac
 from apps.sites import selectors as site_selectors
 from apps.sites.views import need, or404
 from apps.ui.mixins import TenantPermissionMixin
+from apps.ui.pagination import CachedPageSummary, KnownCountPaginator
 
 from . import attributes, hierarchy, selectors, services
 from .forms import (
@@ -86,7 +88,24 @@ class AssetHierarchyHubView(AssetBase):
     required_permission = "asset.view"
 
     def get(self, request):
+        from apps.core import read_cache
+
         m, org = request.membership, request.organization
+        root_id = (request.GET.get("root") or "").strip()
+        depth_param = (request.GET.get("depth") or "").strip()
+        full_param = (request.GET.get("full") or "").strip()
+
+        hub_cache_key = None
+        if read_cache.is_enabled():
+            try:
+                ver_tag = read_cache.scoped_version_tag(org.pk, m.pk)
+                hub_cache_key = f"rc:assets:hier:{org.pk}:{m.pk}:{ver_tag}:r{root_id}:d{depth_param}:f{full_param}"
+                cached_ctx = read_cache.get_versioned_entry(hub_cache_key)
+                if isinstance(cached_ctx, dict):
+                    return render(request, "assets/hierarchy_hub.html", cached_ctx)
+            except Exception:
+                hub_cache_key = None
+
         assets_qs = selectors.assets_for(m, org)
 
         # Consolidated AssetComponent KPI counts (1 query instead of 3)
@@ -105,7 +124,6 @@ class AssetHierarchyHubView(AssetBase):
         total_assemblies = len(roots)
 
         # Selected Root Asset for Tree View
-        root_id = (request.GET.get("root") or "").strip()
         if root_id:
             root_pk = selectors._uuid_or_none(root_id)
             selected_root = next((r for r in roots if r.pk == root_pk), None) if root_pk else None
@@ -116,15 +134,14 @@ class AssetHierarchyHubView(AssetBase):
 
         tree = hierarchy.build_tree(selected_root) if selected_root else None
         total_nodes = len(hierarchy.flatten(tree)) if tree else 0
-        if tree and total_nodes > 50 and request.GET.get("full") != "1":
-            depth_param = request.GET.get("depth")
+        if tree and total_nodes > 50 and full_param != "1":
             threshold = int(depth_param) if (depth_param and depth_param.isdigit()) else (1 if total_nodes > 200 else 2)
             active_ids = {selected_root.pk}
             _mark_lazy_nodes(tree, active_ids=active_ids, threshold_depth=threshold)
 
         can_manage = rbac.has_permission(m, "asset.hierarchy.manage", selected_root.site_id) if selected_root else False
 
-        return render(request, "assets/hierarchy_hub.html", {
+        ctx = {
             "total_assemblies": total_assemblies,
             "total_components": comp_stats["total_components"],
             "replaceable_parts": comp_stats["replaceable_parts"],
@@ -135,7 +152,10 @@ class AssetHierarchyHubView(AssetBase):
             "can_manage": can_manage,
             "can_create": rbac.has_permission_anywhere(m, "asset.create"),
             "total_nodes": total_nodes,
-        })
+        }
+        read_cache.set_versioned_entry(hub_cache_key, ctx)
+
+        return render(request, "assets/hierarchy_hub.html", ctx)
 
 
 class AssetListView(AssetBase):
@@ -143,10 +163,24 @@ class AssetListView(AssetBase):
 
     def get(self, request):
         m, org = request.membership, request.organization
+        is_csv = request.GET.get("export") == "csv" or request.GET.get("format") == "csv"
+        is_table_htmx = (
+            request.headers.get("HX-Request") == "true"
+            and request.headers.get("HX-Target") == "asset-list-card"
+        )
+        cache_key = None
+        if not is_csv:
+            cache_key, cached_ctx = read_cache.view_cache_key(
+                request, "rc:assets:list", include_user_perm=True, extra=str(int(is_table_htmx))
+            )
+            if cached_ctx is not None:
+                cached_ctx["filters"] = request.GET
+                return render(request, "assets/list.html", cached_ctx)
+
         base_assets = selectors.assets_for(m, org)
         qs = selectors.filter_assets(base_assets.select_related("parent_link__parent"), request.GET)
         # CSV Export Handling
-        if request.GET.get("export") == "csv" or request.GET.get("format") == "csv":
+        if is_csv:
             response = HttpResponse(content_type="text/csv; charset=utf-8")
             timestamp = timezone.now().strftime("%Y%m%d_%H%M%S")
             response["Content-Disposition"] = f'attachment; filename="assets_export_{org.slug}_{timestamp}.csv"'
@@ -183,7 +217,32 @@ class AssetListView(AssetBase):
                 ])
             return response
 
-        page = Paginator(qs, 20).get_page(request.GET.get("page"))
+        if is_table_htmx:
+            kpis = {"total_count": 0, "active_count": 0, "maintenance_count": 0, "out_of_service_count": 0}
+            sites = []
+            categories = []
+            known_total = None
+        else:
+            kpis = base_assets.aggregate(
+                total_count=Count("pk"),
+                active_count=Count("pk", filter=Q(status=ACTIVE)),
+                maintenance_count=Count("pk", filter=Q(status=UNDER_MAINTENANCE)),
+                out_of_service_count=Count("pk", filter=Q(status=OUT_OF_SERVICE)),
+            )
+            unfiltered = not any(
+                (request.GET.get("site"), request.GET.get("zone"), request.GET.get("category"),
+                 request.GET.get("owner"), request.GET.get("status"), request.GET.get("q"))
+            )
+            known_total = kpis["total_count"] if unfiltered else None
+            sites = list(site_selectors.sites_for(m, org, "asset.view").order_by("code"))
+            categories = list(selectors.categories_for(org))
+
+        paginator = (
+            KnownCountPaginator(qs, 20, total_count=known_total)
+            if known_total is not None
+            else Paginator(qs, 20)
+        )
+        page = paginator.get_page(request.GET.get("page"))
         page_items = list(page)
         root_ids = [a.pk for a in page_items if getattr(a, "parent_link", None) is None]
         counts_by_parent = (
@@ -198,30 +257,27 @@ class AssetListView(AssetBase):
         for a in page_items:
             a.child_count = counts_by_parent.get(a.pk, 0)
 
-        is_table_htmx = (
-            request.headers.get("HX-Request") == "true"
-            and request.headers.get("HX-Target") == "asset-list-card"
-        )
-        if is_table_htmx:
-            kpis = {"total_count": 0, "active_count": 0, "maintenance_count": 0, "out_of_service_count": 0}
-            sites = []
-            categories = []
-        else:
-            kpis = base_assets.aggregate(
-                total_count=Count("pk"),
-                active_count=Count("pk", filter=Q(status=ACTIVE)),
-                maintenance_count=Count("pk", filter=Q(status=UNDER_MAINTENANCE)),
-                out_of_service_count=Count("pk", filter=Q(status=OUT_OF_SERVICE)),
-            )
-            sites = site_selectors.sites_for(m, org, "asset.view").order_by("code")
-            categories = selectors.categories_for(org)
+        can_create = rbac.has_permission_anywhere(m, "asset.create")
+        can_categories = rbac.has_permission_anywhere(m, "asset.category.manage")
+        read_cache.store_view_cache(cache_key, {
+            "page": CachedPageSummary(page, include_items=True),
+            "sites": sites,
+            "categories": categories,
+            "statuses": Asset.Status.choices,
+            "can_create": can_create,
+            "can_categories": can_categories,
+            "total_count": kpis["total_count"],
+            "active_count": kpis["active_count"],
+            "maintenance_count": kpis["maintenance_count"],
+            "out_of_service_count": kpis["out_of_service_count"],
+        })
 
         return render(request, "assets/list.html", {
             "page": page, "filters": request.GET,
             "sites": sites,
             "categories": categories, "statuses": Asset.Status.choices,
-            "can_create": rbac.has_permission_anywhere(m, "asset.create"),
-            "can_categories": rbac.has_permission_anywhere(m, "asset.category.manage"),
+            "can_create": can_create,
+            "can_categories": can_categories,
             "total_count": kpis["total_count"],
             "active_count": kpis["active_count"],
             "maintenance_count": kpis["maintenance_count"],
